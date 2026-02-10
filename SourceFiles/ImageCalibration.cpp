@@ -7,7 +7,7 @@
 
 void ImageCalibrator::loadMasterDark() {
 
-	if (m_master_dark.exists() || !m_apply_dark || !std::filesystem::exists(m_dark_path))
+	if (m_master_dark.exists() || !std::filesystem::exists(m_dark_path))
 		return;
 
 	if (FITS::isFITS(m_dark_path)) {
@@ -28,7 +28,7 @@ void ImageCalibrator::loadMasterDark() {
 
 void ImageCalibrator::loadMasterFlat() {
 
-	if (m_master_flat.exists() || !m_apply_flat || !std::filesystem::exists(m_flat_path))
+	if (m_master_flat.exists() || !std::filesystem::exists(m_flat_path))
 		return;
 
 	if (FITS::isFITS(m_flat_path)) {
@@ -50,7 +50,6 @@ void ImageCalibrator::loadMasterFlat() {
 		m_flat_mean[ch] = m_master_flat.computeMean(ch);
 }
 
-
 void ImageCalibrator::calibrateImage(Image32& src) {
 
 	loadMasterDark();
@@ -58,10 +57,10 @@ void ImageCalibrator::calibrateImage(Image32& src) {
 
 	bool dark = false, flat = false;
 
-	if (m_apply_dark && m_master_dark.exists() && src.isSameShape(m_master_dark))
+	if (m_master_dark.exists() && src.isSameShape(m_master_dark))
 		dark = true;
 
-	if (m_apply_flat && m_master_flat.exists() && src.isSameShape(m_master_flat))
+	if (m_master_flat.exists() && src.isSameShape(m_master_flat))
 		flat = true;
 
 	for (int ch = 0; ch < src.channels(); ++ch)
@@ -180,7 +179,7 @@ void CCD::IntegrationGroupBox::addDarkCombo() {
 	m_dark_combo = new ComboBox(this);
 	m_dark_combo->addItems(m_methods);
 	m_dark_combo->move(300, 25);
-	m_dark_combo->addLabel(new QLabel("Dark Integration Method:   ", this));
+	addLabel(m_dark_combo, new QLabel("Dark Integration Method:"));
 	m_dark_combo->setCurrentIndex(int(m_dark_integration));
 
 	connect(m_dark_combo, &QComboBox::activated, this, [this](int index) { m_dark_integration = ImageStacking::Integration(index); });
@@ -191,7 +190,7 @@ void CCD::IntegrationGroupBox::addDarkFlatCombo() {
 	m_dflat_combo = new ComboBox(this);
 	m_dflat_combo->addItems(m_methods);
 	m_dflat_combo->move(300, 65);
-	m_dflat_combo->addLabel(new QLabel("Dark Flat Integration Method:   ", this));
+	addLabel(m_dflat_combo, new QLabel("Dark Flat Integration Method:"));
 	m_dflat_combo->setCurrentIndex(int(m_dflat_integration));
 
 	connect(m_dflat_combo, &QComboBox::activated, this, [this](int index) { m_dflat_integration = ImageStacking::Integration(index); });
@@ -202,7 +201,7 @@ void CCD::IntegrationGroupBox::addFlatCombo() {
 	m_flat_combo = new ComboBox(this);
 	m_flat_combo->addItems(m_methods);
 	m_flat_combo->move(300, 105);
-	m_flat_combo->addLabel(new QLabel("Flat Integration Method:   ", this));
+	addLabel(m_flat_combo, new QLabel("Flat Integration Method:"));
 	m_flat_combo->setCurrentIndex(int(m_flat_integration));
 
 	connect(m_flat_combo, &QComboBox::activated, this, [this](int index) { m_flat_integration = ImageStacking::Integration(index); });
@@ -301,7 +300,7 @@ void CCD::apply() {
 		is.setIntegrationMethod(m_integration_gb->darkIntegration());
 
 		std::cout << m_dark_gb->filePaths()[0] << "\n";
-		is.stackImages(m_dark_gb->filePaths(), master);
+		//is.stackImages(m_dark_gb->filePaths(), master);
 
 		ImageWindow32* iw32 = new ImageWindow32(std::move(master), "MasterDark", reinterpret_cast<Workspace*>(workspace()));
 	}
@@ -310,7 +309,7 @@ void CCD::apply() {
 	if (m_dflat_gb->filePaths().size() > 1) {
 
 		is.setIntegrationMethod(m_integration_gb->darkFlatIntegration());
-		is.stackImages(m_dflat_gb->filePaths(), dflat);
+		//is.stackImages(m_dflat_gb->filePaths(), dflat);
 
 		if (m_flat_gb->filePaths().size() == 0)
 			ImageWindow32* iw32 = new ImageWindow32(std::move(dflat), "MasterDarkFlat", reinterpret_cast<Workspace*>(workspace()));
@@ -329,14 +328,14 @@ void CCD::apply() {
 			for (auto file : m_flat_gb->filePaths()) {
 				ReadImageFile(file, master);
 				master -= dflat;
-				temp.writeTempFits(master, file);
+				//temp.writeTempFits(master, file);
 			}
 
-			is.stackImages(temp.filePaths(), master);
+			//is.stackImages(temp.filePaths(), master);
 		}
 
 		else 
-			is.stackImages(m_flat_gb->filePaths(), master);
+			//is.stackImages(m_flat_gb->filePaths(), master);
 
 		ImageWindow32* iw32 = new ImageWindow32(std::move(master), "MasterFlat", reinterpret_cast<Workspace*>(workspace()));
 	}

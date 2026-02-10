@@ -13,19 +13,21 @@ class Matrix {
 
 public:
     Matrix(int rows, int cols = 1) :m_rows(rows), m_cols(cols) {
+
         data.resize(rows * cols, 0);
     }
 
-    constexpr Matrix(int rows, int cols, std::initializer_list<double> list) :m_rows(rows), m_cols(cols) {
+    Matrix(int rows, int cols, std::initializer_list<double> list) :m_rows(rows), m_cols(cols) {
         data.resize(rows * cols);
         int size = (list.size() < data.size()) ? list.size() : data.size();
         for (int i = 0; i < size; ++i)
             data[i] = *(list.begin() + i);
     }
 
+
     Matrix() = default;
 
-    Matrix(const Matrix& other) {
+    /*Matrix(const Matrix& other) {
         m_rows = other.m_rows;
         m_cols = other.m_cols;
         data = other.data;
@@ -35,8 +37,7 @@ public:
         m_rows = other.m_rows;
         m_cols = other.m_cols;
         data = std::move(other.data);
-    }
-
+    }*/
 
     double& operator[](int el) { return data[el]; }
 
@@ -50,19 +51,20 @@ public:
         return data[row * m_cols + col];
     }
 
-    Matrix& operator=(const Matrix& other) {
-        data = other.data;
-        m_rows = other.m_rows;
-        m_cols = other.m_cols;
-        return *this;
-    }
+    /*Matrix& operator=(const Matrix& other) {
 
-    Matrix& operator=(const Matrix&& other)noexcept {
         data = other.data;
         m_rows = other.m_rows;
         m_cols = other.m_cols;
         return *this;
-    }
+    }*/
+
+    /*Matrix& operator=(const Matrix&& other)noexcept {
+        data = other.data;
+        m_rows = other.m_rows;
+        m_cols = other.m_cols;
+        return *this;
+    }*/
 
     Matrix operator*(const Matrix& other) {
         assert(m_cols == other.m_rows);
@@ -147,11 +149,10 @@ public:
         return *this;
     }
 
-    void operator=(std::initializer_list<double> list) {
+    /*void operator=(std::initializer_list<double> list) {
         assert(data.size() == list.size());
         data = list;
-    }
-
+    }*/
 
     int rows()const { return m_rows; }
 
@@ -172,7 +173,6 @@ public:
             std::cout << "\n";
         }
     }
-
 
     template<typename T>
     void fill(T value) {
@@ -207,7 +207,28 @@ public:
 
     void resize(int nrows, int ncols = 1);
 
-    Matrix identity()const;
+    static Matrix identity(int dimension);
 
     static Matrix leastSquares(const Matrix& A, const Matrix& b);
+};
+
+
+class HomographyMatrix : public Matrix {
+
+    //static int dim = 3;
+    using Matrix::resize;
+    using Matrix::identity;
+    using Matrix::leastSquares;
+
+public:
+    HomographyMatrix() : Matrix(3, 3) {}
+
+    static HomographyMatrix identity() {
+
+        HomographyMatrix h;
+        for (int i = 0; i < 3; ++i)
+            h(i, i) = 1;
+
+        return h;
+    }
 };

@@ -2,6 +2,10 @@
 #include "Bitmap.h"
 #include <iostream>
 
+Bitmap::Bitmap(const std::filesystem::path& path) : ImageFile(Type::BMP) {
+	this->open(path);
+}
+
 void Bitmap::ReadBitmapHeader() {
 	m_stream.seekg(0);
 	m_stream.read((char*)&m_bmp_header, 14);
@@ -247,7 +251,7 @@ template void Bitmap::Write8bitCompression(const Image8&);
 template void Bitmap::Write8bitCompression(const Image16&);
 template void Bitmap::Write8bitCompression(const Image32&);
 
-void Bitmap::Read(Image8& dst) {
+void Bitmap::read(Image8& dst) {
 
 	ReadBitmapHeader();
 	ReadInfoHeader();
@@ -283,11 +287,11 @@ void Bitmap::Read(Image8& dst) {
 		}
 	}
 
-	close();
+	//close();
 }
 
 template<typename T>
-void Bitmap::Write(const Image<T>& src, bool compression) {
+void Bitmap::write(const Image<T>& src, bool compression) {
 
 	if (compression && src.channels() == 1)
 		return Write8bitCompression(src);
@@ -308,6 +312,6 @@ void Bitmap::Write(const Image<T>& src, bool compression) {
 
 	close();
 }
-template void Bitmap::Write(const Image8&, bool);
-template void Bitmap::Write(const Image16&, bool);
-template void Bitmap::Write(const Image32&, bool);
+template void Bitmap::write(const Image8&, bool);
+template void Bitmap::write(const Image16&, bool);
+template void Bitmap::write(const Image32&, bool);

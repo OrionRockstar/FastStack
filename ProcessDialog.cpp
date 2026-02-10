@@ -102,24 +102,11 @@ void DialogToolbar::resizeEvent(QResizeEvent* e) {
 
 
 
+ProgressDialog::ProgressDialog(ProgressSignals* signal_object, QWidget* parent) : QProgressDialog(parent) {
 
-
-
-ProgressDialog::ProgressDialog(QWidget* parent) : QProgressDialog(parent) {
-
-	this->setRange(0, 100);
-	this->setModal(true);
-	this->setCancelButton(nullptr);
-
-	this->setMinimumDuration(0);
-	this->show();
-}
-
-ProgressDialog::ProgressDialog(ProgressSignal* signal_object, QWidget* parent) : QProgressDialog(parent) {
-
-	connect(signal_object, &ProgressSignal::emitProgress, this, &QProgressDialog::setValue);
-	connect(signal_object, &ProgressSignal::emitText, this, &QProgressDialog::setLabelText);
-	connect(signal_object, &ProgressSignal::finished, this, &QProgressBar::close);
+	connect(signal_object, &ProgressSignals::emitProgress, this, &QProgressDialog::setValue);
+	connect(signal_object, &ProgressSignals::emitText, this, &QProgressDialog::setLabelText);
+	connect(signal_object, &ProgressSignals::finished, this, &QProgressBar::close);
 
 	QPalette pal;
 	pal.setBrush(QPalette::Highlight, QColor(69,0,128));
@@ -174,6 +161,7 @@ void TextDisplay::displayMatrix(const Matrix& m) {
 }
 
 void TextDisplay::displayText(const QString& txt) {
+	m_pte->moveCursor(QTextCursor::StartOfLine);
 	m_pte->insertPlainText(txt + "\n");
 	m_pte->ensureCursorVisible();
 }
@@ -198,15 +186,9 @@ void TextDisplay::displayProgress(int progress) {
 	m_pte->ensureCursorVisible();
 }
 
-void TextDisplay::setTextLine(const QString& txt) {
-	m_pte->moveCursor(QTextCursor::StartOfLine);
-	m_pte->insertPlainText(txt);
-	m_pte->ensureCursorVisible();
-}
+void TextDisplay::displayPSFData(uint16_t star_nums, const PSF& psf) {
 
-void TextDisplay::displayPSFData(uint16_t size, const PSF& psf) {
-
-	m_pte->insertPlainText("Stars Detected:   " + QString::number(size) + "\n");
+	m_pte->insertPlainText("Stars Detected:   " + QString::number(star_nums) + "\n");
 
 	m_pte->insertPlainText("B:        " + QString::number(psf.B, 'f', 6) + "\n");
 	m_pte->insertPlainText("A:        " + QString::number(psf.A, 'f', 6) + "\n");
@@ -217,11 +199,6 @@ void TextDisplay::displayPSFData(uint16_t size, const PSF& psf) {
 	m_pte->insertPlainText("r:        " + QString::number(psf.roundness, 'f', 6) + "\n\n");
 	m_pte->ensureCursorVisible();
 }
-
-
-
-
-
 
 
 
@@ -263,8 +240,8 @@ void ProcessDialog::resizeDialog(const QSize& size) {
 
 	auto s = size + QSize(2 * m_border_width, DialogTitleBar::titleBarHeight() + DialogToolbar::toolbarHeight() + m_border_width);
 	QDialog::resize(s);
-	drawArea()->setGeometry(QRect({ m_border_width, DialogTitleBar::titleBarHeight() }, size));
-	m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom(), size.width());
+	//drawArea()->setGeometry(QRect({ m_border_width, DialogTitleBar::titleBarHeight() }, size));
+	//m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom() + 1, size.width());
 }
 
 bool ProcessDialog::isPreviewValid()const {
@@ -276,6 +253,22 @@ bool ProcessDialog::isPreviewValid()const {
 		return false;
 
 	return true;
+}
+
+void ProcessDialog::changeHeightBy(int delta) {
+	resizeDialog({ drawArea()->width(), drawArea()->height() + delta });
+}
+
+void ProcessDialog::connectCollapsableWidget(CollapsableWidget* cw) {
+
+	connect(cw, &CollapsableWidget::heightChanged, this, [this, cw](int delta) {
+		resizeDialog({ drawArea()->width(), drawArea()->height() + delta });
+		for (auto child : drawArea()->children()) {
+			QWidget* w = dynamic_cast<QWidget*>(child);
+			if (w)
+				if (w->y() > cw->y())
+					w->move(w->x(), w->y() + delta);
+		} });
 }
 
 void ProcessDialog::removePreview() {
@@ -307,6 +300,14 @@ void ProcessDialog::onZoomWindowCreated() {
 
 	connectZoomWindow();
 	applytoPreview();
+}
+
+void ProcessDialog::resizeEvent(QResizeEvent* e) {
+
+	QDialog::resizeEvent(e);
+	titlebar()->resize(width());
+	drawArea()->setGeometry(m_border_width, DialogTitleBar::titleBarHeight(), width() - 2 * m_border_width, height() - DialogTitleBar::titleBarHeight() - DialogToolbar::toolbarHeight() - m_border_width);
+	m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom() + 1, drawArea()->width());
 }
 
 void ProcessDialog::applytoPreview() {

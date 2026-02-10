@@ -189,6 +189,10 @@ void FITS::FITSHeader::write(std::fstream& stream) {
 }
 
 
+FITS::FITS(const std::filesystem::path& path) : ImageFile(Type::FITS) {
+	this->open(path);
+}
+
 ImageType FITS::imageTypefromFile() {
 
 	switch (m_fits_header.keywordValue("BITPIX")) {
@@ -294,7 +298,7 @@ void FITS::read(Image<T>& dst) {
 		dst.normalize();
 	}
 
-	close();
+	//close();
 }
 template void FITS::read(Image8&);
 template void FITS::read(Image16&);
@@ -348,7 +352,7 @@ void FITS::readAny(Image32& dst) {
 	}
 	}
 
-	close();
+	//close();
 }
 
 template<typename T>
@@ -360,7 +364,6 @@ void FITS::readRow(T* dst, uint32_t row, uint32_t channel) {
 }
 
 void FITS::readRow_toFloat(float* dst, uint32_t row, uint32_t channel) {
-
 	//if (row >= rows() || channel >= channels())
 		//return;
 

@@ -79,6 +79,9 @@ void TIFF::IFD::Write(std::fstream& stream) {
 }
 
 
+TIFF::TIFF(const std::filesystem::path& path) : ImageFile(Type::TIFF) {
+    this->open(path);
+}
 
 void TIFF::getStripVectors() {
 
@@ -233,6 +236,9 @@ void TIFF::open(std::filesystem::path path) {
     m_stream.seekg(header.offset);
     ifd.Read(m_stream, byteswap);
 
+    //std::cout << tiffValue(TIFFTAG::Compression) << '\n';
+
+
     m_rows = tiffValue(TIFFTAG::ImageLength);
     m_cols = tiffValue(TIFFTAG::ImageWidth);
     m_channels = tiffValue(TIFFTAG::SamplesPerPixel);
@@ -245,7 +251,7 @@ void TIFF::open(std::filesystem::path path) {
     m_px_count = m_rows * m_cols;
 
     getStripVectors();
-
+    //std::cout << stripByteCounts().size() << "\n";
     //SetBuffer();
     resizeBuffer(m_strip_byte_counts[0]);
 }
@@ -312,16 +318,21 @@ void TIFF::readScanLine_toFloat(float* dst, uint32_t row, uint32_t channel) {
 
 template<typename T>
 void TIFF::read(Image<T>& dst) {
-
     m_stream.seekg(dataPosition());
 
     dst = Image<T>(rows(), cols(), channels());
 
-    if (channels() == 1 || planarConfig() == PlanarConfig::Seperate) {
+    //std::cout << stripOffsets()[0] << '\n';
 
-        for (int ch = 0; ch < dst.channels(); ++ch) {
-            for (int row = 0; row < rows(); ++row) {
-                readScanLine(&dst(0, row, ch), row, ch);
+    if (channels() == 1 || planarConfig() == PlanarConfig::Seperate) {
+        if (stripByteCounts().size() == 1) 
+            m_stream.read((char*)&dst(0,0), stripByteCounts()[0]);
+        
+        else {
+            for (int ch = 0; ch < dst.channels(); ++ch) {
+                for (int row = 0; row < rows(); ++row) {
+                    readScanLine(&dst(0, row, ch), row, ch);
+                }
             }
         }
     }
@@ -345,7 +356,7 @@ void TIFF::read(Image<T>& dst) {
     if (dst.type() == ImageType::FLOAT)
         dst.normalize();
 
-    close();
+    //close();
 }
 template void TIFF::read(Image8&);
 template void TIFF::read(Image16&);
@@ -380,7 +391,7 @@ void TIFF::readAny(Image32& dst) {
         break;
     }
     }
-    close();
+    //close();
 }
 
 template<typename T>

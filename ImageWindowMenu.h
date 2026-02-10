@@ -7,7 +7,7 @@ class MaskSelectionDialog : Dialog {
 	QWidget* m_image_window = nullptr;
 
 	QLineEdit* m_current_mask;
-	ComboBox* m_new_mask;
+	ImageComboBox* m_new_mask;
 
 public:
 	MaskSelectionDialog(QWidget* image_window, QMdiArea* parent);
@@ -16,6 +16,19 @@ private:
 	void apply();
 };
 
+
+
+class RenameDialog : public Dialog {
+	Q_OBJECT
+private:
+	LineEdit* m_name_le = nullptr;
+
+public:
+	RenameDialog(const QString& current_name, QWidget* parent = nullptr);
+
+signals:
+	void renamed(const QString& name);
+};
 
 
 

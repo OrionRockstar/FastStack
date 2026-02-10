@@ -88,7 +88,7 @@ void RangeSlider::mouseMoveEvent(QMouseEvent* e) {
 
 		if (m_low_act) {
 
-			m_low.sliderValue = m_low.sliderPosition = x;
+			m_low.sliderValue = m_low.sliderPosition = x = math::min(x, maximum() - 1);
 			emit sliderMoved_low(x);
 
 			if (m_low.sliderPosition >= m_high.sliderPosition && m_low.sliderPosition < maximum())
@@ -98,10 +98,10 @@ void RangeSlider::mouseMoveEvent(QMouseEvent* e) {
 
 		if (m_high_act) {
 
-			m_high.sliderValue = m_high.sliderPosition = x;
+			m_high.sliderValue = m_high.sliderPosition = x = math::max(x,minimum() + 1);
 			emit sliderMoved_high(x);
 
-			if (x <= m_low.sliderPosition && x > minimum())
+			if (x <= m_low.sliderPosition && x >= minimum())
 				emit sliderMoved_low(m_low.sliderValue = m_low.sliderPosition = m_high.sliderPosition - 1);
 		}
 	}
@@ -136,9 +136,9 @@ void RangeSlider::paintEvent(QPaintEvent* event) {
 	m_low.rect = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle);
 	QRect low = r;
 	low.setRight(m_low.rect.left());
-	p.fillRect(low, opt.palette.color(QPalette::Highlight));
+	p.fillRect(low, QColor(83, 0, 176));
+	//p.fillRect(low, opt.palette.color(QPalette::Highlight));
 	drawHandle(p, opt);
-	//style()->drawComplexControl(QStyle::CC_Slider, &opt, &p, this);
 
 
 	//high handle
@@ -147,9 +147,9 @@ void RangeSlider::paintEvent(QPaintEvent* event) {
 	m_high.rect = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle);
 	QRect high = r;
 	high.setLeft(m_high.rect.right() - 1);
-	p.fillRect(high, opt.palette.color(QPalette::Highlight));
+	p.fillRect(high, QColor(163, 0, 255));
+	//p.fillRect(high, opt.palette.color(QPalette::Highlight));
 	drawHandle(p, opt);
-	//style()->drawComplexControl(QStyle::CC_Slider, &opt, &p, this);
 }
 
 
@@ -222,6 +222,7 @@ void RangeMaskDialog::addRangeSlider() {
 	m_high_le->setFixedWidth(m_le_width);
 
 	auto moved_high = [this](int value) {
+		//std::cout << value << "\n";
 		float high = float(value) / m_range_slider->maximum();
 		m_high_le->setValue(high);
 		m_rm.setHigh(high);

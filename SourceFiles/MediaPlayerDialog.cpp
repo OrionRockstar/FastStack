@@ -438,13 +438,8 @@ void SongList::dragEnterEvent(QDragEnterEvent* e) {
 
 void SongList::dragMoveEvent(QDragMoveEvent* e) {
 
-	//auto item = itemAt(e->pos());
 	QTableWidget::dragMoveEvent(e);
-
-	//if (e->mimeData()->hasUrls() || e->mimeData()->hasFormat(m_format))
 	e->acceptProposedAction();
-	//else
-		//e->ignore();
 }
 
 void SongList::dropEvent(QDropEvent* e) {
@@ -542,32 +537,45 @@ VolumeControl::VolumeControl(QWidget* parent) : QWidget(parent) {
 	m_volume = m_volume.convertedTo(QImage::Format_ARGB32);
 	m_label->setPixmap(QPixmap::fromImage(m_volume));
 	
-	m_tooltip = new ToolTip("100%");
+
+	m_tooltip = std::make_unique<ToolTip>("100%");
 	m_tooltip->hide();
 	
 	m_slider = new Slider(this);
-	m_slider->installEventFilter(this);
+	m_handle = new QWidget(m_slider);
+	m_handle->installEventFilter(this);
+	
 	m_slider->move(50, 10);
 	m_slider->setFixedWidth(100);
 	m_slider->setRange(0, 100);
 	m_slider->setValue(100);
+	m_handle->setGeometry(m_slider->handleRect());
 
-	connect(m_slider, &QSlider::actionTriggered, this, [this](int) {
-		int v = m_slider->sliderPosition();
-		m_tooltip->setText(QString::number(v)+"%");
-		m_label->setPixmap(adjustWaveOpacity(m_volume, v / 100.0)); });
+
+	connect(m_slider, &QSlider::actionTriggered, this, [this](int a) {
+
+		if (a != QAbstractSlider::SliderNoAction) {
+			int v = m_slider->sliderPosition();
+			m_tooltip->setText(QString::number(v) + "%");
+			m_label->setPixmap(adjustWaveOpacity(m_volume, v / 100.0));
+			m_handle->setGeometry(m_slider->handleRect());
+			m_tooltip->show();
+		}
+		});
+	
 }
 
 bool VolumeControl::eventFilter(QObject* obj, QEvent* e) {
 
-	if (obj == m_slider) {
-		if (m_slider->isMouseOverHandle()) {			
-			if (e->type() == QEvent::ToolTip || e->type() == QEvent::MouseMove)
-				m_tooltip->show();
-		}
-		else 
+	if (obj == m_handle) {
+		if (e->type() == QEvent::Enter)
+			m_tooltip->show();
+		if (e->type() == QEvent::Leave)
 			m_tooltip->hide();
+		if (e->type() == QEvent::MouseButtonPress)
+			e->ignore();
 	}
+
 	return false;
 }
 

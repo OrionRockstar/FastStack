@@ -72,15 +72,14 @@ void MorphologicalKernelScene::mousePressEvent(QGraphicsSceneMouseEvent* event) 
 using MT = MorphologicalTransformation;
 using MTD = MorphologicalTransformationDialog;
 
-MTD::MorphologicalTransformationDialog(Workspace* parent) : ProcessDialog("MorphologicalTransformation", QSize(310, 460), parent, false) {
+MTD::MorphologicalTransformationDialog(Workspace* parent) : ProcessDialog("MorphologicalTransformation", QSize(310, 465), parent, false) {
 
 	addKernelScene();
 	addKernelSizeCombo();
 
 	addKernelPB();
 	addFilterSelectionCombo();
-	addSelectionInputs();
-	addAmountInputs();
+	addInputs();
 
 	this->show();
 }
@@ -179,143 +178,84 @@ void MTD::addKernelScene() {
 
 void MTD::addKernelSizeCombo() {
 
-	m_kerenl_size_cb = new ComboBox(drawArea());
+	m_kerenl_size_combo = new ComboBox(drawArea());
 
 	for (int i = 3; i <= 25; i += 2) {
 
 		QString d = QString::number(i);
 		QString t = QString::number(i * i);
-		m_kerenl_size_cb->addItem(d + "x" + d + " (" + t + " elements)");
+		m_kerenl_size_combo->addItem(d + "x" + d + " (" + t + " elements)");
 	}
 	//kernel dim = 3 + index * 2
-	m_kerenl_size_cb->resize(175, 25);
-	m_kerenl_size_cb->move(120, 310);
+	m_kerenl_size_combo->resize(175, 25);
+	m_kerenl_size_combo->move(120, 310);
 
 	auto activate = [this](int index) {
 		m_mt.resizeKernel(3 + 2 * index);
 		m_mks->drawElements();
 	};
 
-	connect(m_kerenl_size_cb, &QComboBox::activated, this, activate);
+	connect(m_kerenl_size_combo, &QComboBox::activated, this, activate);
 }
 
 void MTD::addFilterSelectionCombo() {
 
-	m_filter_cb = new ComboBox(drawArea());
+	m_filter_combo = new ComboBox(drawArea());
+	using MTT = MorphologicalTransformation::Type;
+	m_filter_combo->addItem("Erosion", QVariant::fromValue(MTT::erosion));
+	m_filter_combo->addItem("Dialation", QVariant::fromValue(MTT::dialation));
+	m_filter_combo->addItem("Opening", QVariant::fromValue(MTT::opening));
+	m_filter_combo->addItem("Closing", QVariant::fromValue(MTT::closing));
+	m_filter_combo->addItem("Selection", QVariant::fromValue(MTT::selection));
+	m_filter_combo->addItem("Median", QVariant::fromValue(MTT::median));
+	m_filter_combo->addItem("Midpoint", QVariant::fromValue(MTT::midpoint));
 
-	m_filter_cb->addItem("Erosion");
-	m_filter_cb->addItem("Dialation");
-	m_filter_cb->addItem("Opening");
-	m_filter_cb->addItem("Closing");
-	m_filter_cb->addItem("Selection");
-	m_filter_cb->addItem("Median");
-	m_filter_cb->addItem("Midpoint");
-
-	m_filter_cb->resize(175, 25);
-	m_filter_cb->move(120, 345);
+	m_filter_combo->resize(175, 25);
+	m_filter_combo->move(120, 345);
 
 	auto activate = [this](int index) {
-
-		if (MT::Type(index) == MT::Type::selection) {
-			m_selection_le->setEnabled(true);
-			m_selection_slider->setEnabled(true);
-		}
-		else {
-			m_selection_le->setDisabled(true);
-			m_selection_slider->setDisabled(true);
-		}
-
-		m_mt.setMorphologicalFilter(MT::Type(index));
+		auto value = m_filter_combo->currentData().value<MTT>();
+		m_selection_inp->setEnabled(value == MTT::selection);
+		m_mt.setMorphologicalFilter(value);
 	};
 
-	connect(m_filter_cb, &QComboBox::activated, this, activate);
+	connect(m_filter_combo, &QComboBox::activated, this, activate);
 }
 
-void MTD::addSelectionInputs() {
+void MTD::addInputs() {
 
-	m_selection_le = new DoubleLineEdit(new DoubleValidator(0.00, 1.00, 2, this), drawArea());
-	m_selection_le->setValue(m_mt.selectionPoint());
-	m_selection_le->resize(50, 25);
-	m_selection_le->move(80, 385);
-	m_selection_le->setDisabled(true);
-	addLabel(m_selection_le, new QLabel("Selection:", drawArea()), 2);
+	m_selection_inp = new DoubleInput("Selection:  ", m_mt.selectionPoint(), new DoubleValidator(0.00, 1.00, 2, this), drawArea(), 100);
+	m_selection_inp->setLineEditWidth(50);
+	m_selection_inp->setSliderWidth(150);
+	m_selection_inp->move(80, 385);
+	m_selection_inp->setEnabled(false);
+	auto sel = [this]() { m_mt.setSelectionPoint(m_selection_inp->valuef()); };
+	connect(m_selection_inp, &InputBase::actionTriggered, this, sel);
+	connect(m_selection_inp, &InputBase::editingFinished, this, sel);
 
-	m_selection_slider = new Slider(drawArea());
-	m_selection_le->addSlider(m_selection_slider);
-
-	m_selection_slider->setRange(0, 100);
-	m_selection_slider->setValue(m_mt.selectionPoint() * m_selection_slider->maximum());
-	m_selection_slider->setFixedWidth(150);
-	m_selection_slider->setDisabled(true);
-
-	QPalette p;
-	p.setColor(QPalette::Disabled, QPalette::ColorRole::Highlight, Qt::gray);
-	m_selection_slider->setPalette(p);
-
-	auto action = [this](int) {
-
-		float sel = m_selection_slider->sliderPosition() / 100.0f;
-		m_selection_le->setText(QString::number(sel, 'f', 2));
-		m_mt.setSelectionPoint(sel);
-	};
-
-	auto edited = [this]() {
-
-		float val = m_selection_le->text().toFloat();
-		m_selection_slider->setValue(val * 100);
-		m_mt.setSelectionPoint(val);
-	};
-
-	connect(m_selection_slider, &QSlider::actionTriggered, this, action);
-	connect(m_selection_le, &QLineEdit::editingFinished, this, edited);
+	m_amount_inp = new DoubleInput("Amount:  ", m_mt.amount(), new DoubleValidator(0.00, 1.00, 2, this), drawArea(), 100);
+	m_amount_inp->setLineEditWidth(50);
+	m_amount_inp->setSliderWidth(150);
+	m_amount_inp->move(80, 425);
+	auto amount = [this]() { m_mt.setAmount(m_amount_inp->valuef()); };
+	connect(m_amount_inp, &InputBase::actionTriggered, this, amount);
+	connect(m_amount_inp, &InputBase::editingFinished, this, amount);
 }
-
-void MTD::addAmountInputs() {
-
-	m_amount_le = new DoubleLineEdit(new DoubleValidator(0.00, 1.00, 2, this), drawArea());
-	m_amount_le->setValue(m_mt.blendAmount());
-	m_amount_le->resize(50, 25);
-	m_amount_le->move(80, 420);
-	addLabel(m_amount_le, new QLabel("Amount:", drawArea()), 2);
-	const QString tt = "Blend amount between original pixel and new pixel value.";
-	m_amount_le->setToolTip(tt);
-
-	m_amount_slider = new Slider(drawArea());
-	m_amount_le->addSlider(m_amount_slider);
-	m_amount_slider->setRange(0, 100);
-	m_amount_slider->setValue(100);
-	m_amount_slider->setFixedWidth(150);
-
-	auto action = [this](int) {
-
-		float am = m_amount_slider->sliderPosition() / 100.0;
-		m_amount_le->setText(QString::number(am, 'f', 2));
-		m_mt.setBlendAmount(am);
-	};
-
-	auto edited = [this]() {
-
-		float val = m_amount_le->text().toFloat();
-		m_amount_slider->setValue(val * 100);
-		m_mt.setBlendAmount(val);
-	};
-
-	connect(m_amount_slider, &QSlider::valueChanged, this, action);
-	connect(m_amount_le, &QLineEdit::editingFinished, this, edited);
-}
-
 
 void MTD::resetDialog() {
 
 	m_mt = MorphologicalTransformation();
-	m_kerenl_size_cb->setCurrentIndex(0);
+	m_kerenl_size_combo->setCurrentIndex(0);
 	m_mks->drawElements();
 
-	m_selection_le->setValue(m_mt.selectionPoint());
-	m_selection_slider->setSliderPosition(m_mt.selectionPoint() * m_selection_slider->maximum());
 
-	m_amount_le->setValue(m_mt.blendAmount());
-	m_amount_slider->setSliderPosition(m_mt.blendAmount() * m_selection_slider->maximum());
+	m_selection_inp->reset();
+	m_amount_inp->reset();
+	//m_selection_le->setValue(m_mt.selectionPoint());
+	//m_selection_slider->setSliderPosition(m_mt.selectionPoint() * m_selection_slider->maximum());
+
+	//m_amount_le->setValue(m_mt.blendAmount());
+	//m_amount_slider->setSliderPosition(m_mt.blendAmount() * m_selection_slider->maximum());
 }
 
 void MTD::apply() {
@@ -327,7 +267,7 @@ void MTD::apply() {
 
 	std::unique_ptr<ProgressDialog> pd;
 	if (m_mt.kernelDimension() >= 9 || m_mt.morphologicalFilter() == MT::Type::selection)
-		pd = std::unique_ptr<ProgressDialog>(new ProgressDialog(m_mt.progressSignal()));
+		pd = std::make_unique<ProgressDialog>(m_mt.progressSignals());
 
 	switch (iwptr->type()) {
 	case ImageType::UBYTE: {

@@ -163,9 +163,6 @@ template void FastRotation::apply(Image32& src);
 
 
 
-
-
-
 template<typename T>
 void IntegerResample::downsample_average(Image<T>& src) {
 
@@ -352,10 +349,6 @@ template void IntegerResample::apply(Image32&);
 
 
 
-
-
-
-
 template<typename T>
 void Resize::apply(Image<T>& src) {
 
@@ -385,8 +378,6 @@ template void Resize::apply(Image32&);
 
 
 
-
-
 template<typename T>
 void Crop::apply(Image<T>& src) {
 
@@ -402,10 +393,6 @@ void Crop::apply(Image<T>& src) {
 template void Crop::apply(Image8&);
 template void Crop::apply(Image16&);
 template void Crop::apply(Image32&);
-
-
-
-
 
 
 
@@ -429,7 +416,7 @@ void HomographyTransformation::apply(Image<T>& src) {
 				double y_s = x * m_homography(1, 0) + yy + m_homography(1, 2);
 				double zed = x * m_homography(2, 0) + yz + m_homography(2, 2);
 
-				temp(x, y, ch) = Interpolator(m_type).interpolatePixel(src, { x_s / zed, y_s / zed, ch });
+				temp(x, y, ch) = m_interpolator.interpolatePixel(src, { x_s / zed, y_s / zed, ch });
 			}
 		}
 	}
@@ -439,5 +426,4 @@ void HomographyTransformation::apply(Image<T>& src) {
 template void HomographyTransformation::apply(Image8&);
 template void HomographyTransformation::apply(Image16&);
 template void HomographyTransformation::apply(Image32&);
-
 

@@ -4,7 +4,6 @@
 #include "ProcessDialog.h"
 
 class GaussianFilter {
-	std::vector<float> m_gaussian_kernel;
 	uint32_t m_kernel_dim = 14;
 	float m_sigma = 2.0;
 
@@ -58,7 +57,7 @@ public:
 
 	void setSigma(float sigma);
 
-	//void setKernelDimension(int kernel_dimension);
+	void setKernelDimension(int kernel_dimension);
 
 private:
 	std::vector<float> buildGaussianKernel_1D(uint32_t size, float sigma)const;

@@ -10,153 +10,47 @@
 #include "ImageWindow.h"
 
 
-StarDetectionGroupBox::StarDetectionGroupBox(StarDetector& star_detector, QWidget* parent, bool title) : m_sd(&star_detector), GroupBox(parent) {
 
-	this->setFixedSize(520, 150);
+FileLineEdit::FileLineEdit(QWidget* parent) : LineEdit(parent) {
 
-	if (title)
-		setTitle("Star Detection");
+	this->resize(390, 30);
+	this->setReadOnly(true);
+	this->setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu);
 
-	addThresholdInputs();
-	addRoundnessInputs();
-
-	m_max_star_sb = new SpinBox(m_maxstars, 50, 250, this);
-	m_max_star_sb->move(135, 105);
-	addLabel(m_max_star_sb, new QLabel("Max Stars:"));
-	connect(m_max_star_sb, &SpinBox::valueChanged, this, [this](int v) { m_maxstars = v; });
-
-	m_psf_combo = new ComboBox(this);
-	m_psf_combo->move(245, 105);
-	addLabel(m_psf_combo, new QLabel("PSF:"));
-	m_psf_combo->addItem("Gaussian", QVariant::fromValue(PSF::Type::gaussian));
-	m_psf_combo->addItem("Moffat", QVariant::fromValue(PSF::Type::moffat));
-	auto activate = [this]() {
-
-		auto psf_t = m_psf_combo->currentData().value<PSF::Type>();
-		m_sd->setPSF(psf_t);
-
-		if (psf_t == PSF::Type::moffat)
-			m_beta_sb->setEnabled(true);
-		else
-			m_beta_sb->setDisabled(true);
-	};
-	connect(m_psf_combo, &QComboBox::activated, this, activate);
-
-	m_beta_sb = new DoubleSpinBox(m_sd->beta(), 0.0, 10.0, 1, this);
-	m_beta_sb->move(395, 105);
-	addLabel(m_beta_sb, new QLabel("Beta:"));
-	m_beta_sb->setSingleStep(0.1);
-	connect(m_beta_sb, &QDoubleSpinBox::valueChanged, this, [this](double val) { m_sd->setBeta(val); });
-	activate();
-}
-
-void StarDetectionGroupBox::addThresholdInputs() {
-
-	QString txt = "Sets K value of star threshold defined as median + K * standard deviation.";
-
-	m_sigmaK_input = new DoubleInput("Star signal threshold:   ", m_sd->K(), new DoubleValidator(0.1, 5.0, 2), this, 20.0);
-	m_sigmaK_input->move(185, 25);
-	m_sigmaK_input->setToolTip(txt);
-	m_sigmaK_input->setSliderWidth(205);
-
-	auto func = [this]() {
-		double value = m_sigmaK_input->value();
-		m_sd->setK(value);
-	};
-
-	connect(m_sigmaK_input, &InputBase::actionTriggered, this, func);
-	connect(m_sigmaK_input, &InputBase::editingFinished, this, func);
-}
-
-void StarDetectionGroupBox::addRoundnessInputs() {
-
-	m_roundness_input = new DoubleInput("Roundness:   ", m_sd->roundness(), new DoubleValidator(0.05, 1.0, 2), this, 100.0);
-	m_roundness_input->move(185, 65);
-	m_roundness_input->setSliderWidth(205);
-
-	auto func = [this]() {
-		double value = m_roundness_input->value();
-		m_sd->setRoundness(value);
-	};
-
-	connect(m_roundness_input, &InputBase::actionTriggered, this, func);
-	connect(m_roundness_input, &InputBase::editingFinished, this, func);
-
-	/*m_roundness_le = new DoubleLineEdit(m_sd->roundness(), new DoubleValidator(0.0, 1.0, 2), this);
-	m_roundness_le->move(185, 65);
-	m_roundness_le->addLabel(new QLabel("Roundness threshold:   ", this));
-
-	m_roundness_slider = new Slider(this);
-	m_roundness_slider->setFixedWidth(205);
-	m_roundness_slider->setRange(0, 100);
-	m_roundness_slider->setValue(m_sd->roundness() * 100);
-	m_roundness_le->addSlider(m_roundness_slider);
-
-	auto action = [this](int) {
-		double value = m_roundness_slider->sliderPosition() / 100.0;
-		m_roundness_le->setValue(value);
-		m_sd->setRoundness(value);
-	};
-
-	auto edited = [this]() {
-		double value = m_roundness_le->value();
-		m_roundness_slider->setValue(value * 100);
-		m_sd->setRoundness(value);
-	};
-
-	connect(m_roundness_slider, &QSlider::actionTriggered, this, action);
-	connect(m_roundness_le, &QLineEdit::editingFinished, this, edited);*/
-}
-
-void StarDetectionGroupBox::reset() {
-
-	m_sigmaK_input->reset();
-	m_roundness_input->reset();
-
-	m_max_star_sb->setValue(200);
-	m_psf_combo->setCurrentIndex(0);
-	m_beta_sb->setValue(m_sd->beta());
+	auto context = [this](const QPoint& p) {
+		if (!this->text().isEmpty()) {
+			QMenu* menu = new QMenu(this);
+			menu->addAction("Delete", [this]() { this->clear(); });
+			menu->exec(this->mapToGlobal(p));
+		} };
+	connect(this, &QLineEdit::customContextMenuRequested, this, context);
 }
 
 
-
-
-ImageStackingDialog::FileSelectionGroupBox::FileSelectionGroupBox(ImageCalibrator& calibrator, QWidget* parent) : m_calibrator(&calibrator), GroupBox(parent) {
-
-	this->setMinimumHeight(315);
-	this->setMaximumWidth(520);
-
+FileSelectionDialog::FileSelectionDialog(const QString& name, int height, Workspace* parent) : ProcessDialog(name, QSize(540,height), parent, false, false) {
 
 	addFileSelection();
-	addMasterDarkSelection();
-	addMasterFlatSelection();
+	addMasterFrameSelection();
 }
 
-void ImageStackingDialog::FileSelectionGroupBox::addFileSelection() {
+void FileSelectionDialog::addFileSelection() {
 
-	m_file_list_view = new ListWidget(this);
-	m_file_list_view->move(15, 25);
-	m_file_list_view->resize(365, m_file_list_view->sizeHint().height());
+	m_file_list_view = new ListWidget(drawArea());
+	m_file_list_view->move(10, 10);
+	m_file_list_view->resize(390, 300);
+	m_file_list_view->setDragEnabled(false);
 
-	m_add_files_pb = new PushButton("Add Light Files", this);
-	m_add_files_pb->move(390, 25);
-	m_add_files_pb->setFixedWidth(m_button_width);
+	m_add_files_pb = new PushButton("Add Light Files", drawArea());
+	m_add_files_pb->move(415, 10);
+	m_add_files_pb->resize(bw, m_add_files_pb->height());
 
-	m_remove_file_pb = new PushButton("Remove Item", this);
-	m_remove_file_pb->move(390, 65);
-	m_remove_file_pb->setFixedWidth(m_button_width);
+	auto remove_file_pb = new PushButton("Remove Item", drawArea());
+	remove_file_pb->move(415, 50);
+	remove_file_pb->resize(bw, remove_file_pb->height());
 
-	m_clear_list_pb = new PushButton("Clear List", this);
-	m_clear_list_pb->move(390, 105);
-	m_clear_list_pb->setFixedWidth(m_button_width);
-
-	m_add_alignment_pb = new PushButton("Add Alignment", this);
-	m_add_alignment_pb->move(390, 145);
-	m_add_alignment_pb->setFixedWidth(m_button_width);
-
-	m_clear_alignment_pb = new PushButton("Clear Alignment", this);
-	m_clear_alignment_pb->move(390, 185);
-	m_add_alignment_pb->setFixedWidth(m_button_width);
+	auto clear_list_pb = new PushButton("Clear List", drawArea());
+	clear_list_pb->move(415, 90);
+	clear_list_pb->resize(bw, clear_list_pb->height());
 
 	auto addlightfiles = [this]() {
 
@@ -164,10 +58,10 @@ void ImageStackingDialog::FileSelectionGroupBox::addFileSelection() {
 
 		for (auto file : file_paths)
 			m_file_list_view->addItem(QFileInfo(file).fileName());
-		
+
 		for (int i = 0; i < file_paths.size(); ++i)
 			m_paths.push_back(file_paths[i].toStdString());
-	};
+		};
 
 	auto removefile = [this]() {
 
@@ -181,239 +75,73 @@ void ImageStackingDialog::FileSelectionGroupBox::addFileSelection() {
 
 		m_file_list_view->takeItem(index);
 		m_paths.erase(m_paths.begin() + index);
-	};
+		};
 
 	auto clearlist = [this]() {
 		m_file_list_view->clear();
 		m_paths.clear();
-	};
-
-	auto alignment = [this]() {
-
-		QStringList file_paths = QFileDialog::getOpenFileNames(this, tr("Open Alignment Files"), QString(), "INFO file(*.info)");
-
-		for (const auto file : file_paths) {
-			auto path = alignmentLightPath(file.toStdString());
-			for (int i = 0; i < m_paths.size(); ++i) {
-				if (path == m_paths[i]) {
-					m_file_list_view->item(i)->setIcon(m_pix);
-					m_alignment_paths.push_back(file.toStdString());
-				}
-			}
-		}
-	};
-
-	auto clearalignment = [this]() {
-
-		for (int i = 0; i < m_file_list_view->count(); ++i)
-			m_file_list_view->item(i)->setIcon(QPixmap());
-
-		m_alignment_paths.clear();
-	};
+		};
 
 	connect(m_add_files_pb, &QPushButton::pressed, this, addlightfiles);
-	connect(m_remove_file_pb, &QPushButton::pressed, this, removefile);
-	connect(m_clear_list_pb, &QPushButton::pressed, this, clearlist);
-	connect(m_add_alignment_pb, &QPushButton::pressed, this, alignment);
-	connect(m_clear_alignment_pb, &QPushButton::pressed, this, clearalignment);
+	connect(remove_file_pb, &QPushButton::pressed, this, removefile);
+	connect(clear_list_pb, &QPushButton::pressed, this, clearlist);
 }
 
-void ImageStackingDialog::FileSelectionGroupBox::addMasterDarkSelection() {
+void FileSelectionDialog::addMasterFrameSelection() {
 
-	m_dark_cb = new CheckBox("", this);
-	//m_dark_cb->setChecked(true);
-	m_dark_cb->move(10, 237);
+	m_dark_le = new FileLineEdit(drawArea());
+	m_dark_le->move(10, 320);
 
-	m_dark_file_le = new LineEdit(this);
-	m_dark_file_le->resize(345, 30);
-	m_dark_file_le->move(35, 230);
-
-	m_add_dark_pb = new PushButton("Master Dark", this);
-	m_add_dark_pb->move(390, 230);
-	m_add_dark_pb->setFixedWidth(m_button_width);
+	auto add_dark_pb = new PushButton("Master Dark", drawArea());
+	add_dark_pb->move(415, 320);
+	add_dark_pb->setFixedWidth(bw);
 
 	auto dark = [this]() {
-		QString file = QFileDialog::getOpenFileName(this, tr("Master Dark"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_typelist);
-		m_dark_file_le->setText(file);
-		m_calibrator->setMasterDarkPath(file.toStdString());
-	};
+		QString file = QFileDialog::getOpenFileName(this, tr("Master Dark"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_masterfile_typelist);
+		if (!file.isEmpty())
+			m_dark_le->setText(file);
+		};
+	connect(add_dark_pb, &PushButton::released, this, dark);
 
-	auto click = [this](bool v) {
-		m_dark_file_le->setEnabled(v);
-		m_add_dark_pb->setEnabled(v);
-		m_calibrator->setApplyMasterDark(v);
-	};
+	m_flat_le = new FileLineEdit(drawArea());
+	m_flat_le->move(10, 360);
 
-	connect(m_add_dark_pb, &QPushButton::pressed, this, dark);
-	connect(m_dark_cb, &QCheckBox::clicked, this, click);
-	m_dark_cb->clicked();
-}
-
-void ImageStackingDialog::FileSelectionGroupBox::addMasterFlatSelection() {
-
-	m_flat_cb = new CheckBox("", this);
-	m_flat_cb->move(10, 277);
-
-	m_flat_file_le = new LineEdit(this);
-	m_flat_file_le->resize(345, 30);
-	m_flat_file_le->move(35, 270);
-
-	m_add_flat_pb = new PushButton("Master Flat", this);
-	m_add_flat_pb->move(390, 270);
-	m_add_flat_pb->setFixedWidth(m_button_width);
+	auto add_flat_pb = new PushButton("Master Flat", drawArea());
+	add_flat_pb->move(415, 360);
+	add_flat_pb->setFixedWidth(bw);
 
 	auto flat = [this]() {
-		QString file = QFileDialog::getOpenFileName(this, tr("Master Flat"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_typelist);
-		m_flat_file_le->setText(file);
-		m_calibrator->setMasterFlatPath(file.toStdString());
-	};
-
-	auto click = [this](bool v) {
-		m_flat_file_le->setEnabled(v);
-		m_add_flat_pb->setEnabled(v);
-		m_calibrator->setApplyMasterFlat(v);
-	};
-
-	connect(m_add_flat_pb, &QPushButton::pressed, this, flat);
-	connect(m_flat_cb, &QCheckBox::clicked, this, click);
-	m_flat_cb->clicked();
+		QString file = QFileDialog::getOpenFileName(this, tr("Master Flat"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_masterfile_typelist);
+		if (!file.isEmpty())
+			m_flat_le->setText(file);
+		};
+	connect(add_flat_pb, &PushButton::released, this, flat);
 }
 
+void FileSelectionDialog::resetDialog() {
 
-ImageStackingDialog::IntegrationGroupBox::IntegrationGroupBox(ImageStacking& image_stacking, QWidget* parent) : m_is(&image_stacking), GroupBox(parent) {
-	
-	this->setFixedSize(520, 300);
+	m_paths.clear();
+	m_file_list_view->clear();
 
-	addCombos();
-	addSigmaInputs();
-
-	m_weight_maps = new CheckBox("Generate Weight Maps", this);
-	m_weight_maps->move(160, 265);
-	//m_weight_maps->setChecked(false);
-}
-
-void ImageStackingDialog::IntegrationGroupBox::addCombos() {
-
-	m_interpolation_combo = new InterpolationComboBox(this);
-	m_interpolation_combo->move(195, 25);
-	m_interpolation_combo->addLabel(new QLabel("Interpolation:   ", this));
-	connect(m_interpolation_combo, &QComboBox::activated, this, [this](int index) {});
-
-	m_integration_combo = new ComboBox(this);
-	m_integration_combo->move(195, 65);
-	m_integration_combo->addLabel(new QLabel("Integration Method:   ", this));
-	m_integration_combo->addItems({ "Average", "Median", "Max", "Min" });
-	connect(m_integration_combo, &QComboBox::activated, this, [this](int index) { m_is->setIntegrationMethod(ImageStacking::Integration(index)); });
-
-	m_normalization_combo = new ComboBox(this);
-	m_normalization_combo->move(195, 105);
-	m_normalization_combo->addLabel(new QLabel("Normalization Method:   ", this));
-	m_normalization_combo->addItems({ "No Normalization","Additive", "Multiplicative", "Additive Scaling", " Multiplicative Scaling" });
-	connect(m_normalization_combo, &QComboBox::activated, this, [this](int index) { m_is->setNormalation(ImageStacking::Normalization(index)); });
-
-	m_rejection_combo = new ComboBox(this);
-	m_rejection_combo->move(195, 145);
-	m_rejection_combo->addLabel(new QLabel("Pixel Rejection:   ", this));
-	m_rejection_combo->addItems({ "No Rejection", "Sigma Clipping", "Winsorized Sigma Clipping" });
-	connect(m_rejection_combo, &QComboBox::activated, this, [this](int index) { m_is->setRejectionMethod(ImageStacking::Rejection(index)); });
-}
-
-void ImageStackingDialog::IntegrationGroupBox::addSigmaInputs() {
-
-	int width = 60;
-
-	m_sigma_low_le = new DoubleLineEdit(m_is->sigmaLow(), new DoubleValidator(0.0, 10.0, 1), this);
-	m_sigma_low_le->move(195, 185);
-	m_sigma_low_le->setFixedWidth(width);
-	m_sigma_low_le->addLabel(new QLabel("Sigma Low:   ", this));
-
-	m_sigma_low_slider = new Slider(this);
-	m_sigma_low_slider->setFixedWidth(205);
-	m_sigma_low_slider->setRange(0, 100);
-	m_sigma_low_slider->setValue(m_is->sigmaLow() * 10);
-	m_sigma_low_le->addSlider(m_sigma_low_slider);
-
-	auto action_low = [this](int) {
-		float v = m_sigma_low_slider->sliderPosition() / 10.0;
-		m_sigma_low_le->setValue(v);
-		m_is->setSigmaLow(v);
-	};
-
-	auto edited_low = [this]() {
-		float v = m_sigma_low_le->valuef();
-		m_sigma_low_slider->setSliderPosition(v * 10);
-		m_is->setSigmaLow(v);
-	};
-
-	connect(m_sigma_low_slider, &QSlider::actionTriggered, this, action_low);
-	connect(m_sigma_low_le, &QLineEdit::editingFinished, this, edited_low);
-
-
-	m_sigma_high_le = new DoubleLineEdit(m_is->sigmaHigh(), new DoubleValidator(0.0, 10.0, 1), this);
-	m_sigma_high_le->move(195, 225);
-	m_sigma_high_le->setFixedWidth(width);
-	m_sigma_high_le->addLabel(new QLabel("Sigma High:   ", this));
-
-	m_sigma_high_slider = new Slider(this);
-	m_sigma_high_slider->setFixedWidth(205);
-	m_sigma_high_slider->setRange(0, 100);
-	m_sigma_high_slider->setValue(m_is->sigmaHigh() * 10);
-	m_sigma_high_le->addSlider(m_sigma_high_slider);
-
-	auto action_high = [this](int) {
-		float v = m_sigma_high_slider->sliderPosition() / 10.0;
-		m_sigma_high_le->setValue(v);
-		m_is->setSigmaHigh(v);
-	};
-
-	auto edited_high = [this]() {
-		float v = m_sigma_high_le->valuef();
-		m_sigma_high_slider->setSliderPosition(v * 10);
-		m_is->setSigmaHigh(v);
-	};
-
-	connect(m_sigma_high_slider, &QSlider::actionTriggered, this, action_high);
-	connect(m_sigma_high_le, &QLineEdit::editingFinished, this, edited_high);
-}
-
-void ImageStackingDialog::IntegrationGroupBox::reset() {
-
+	m_dark_le->clear();
+	m_flat_le->clear();
 }
 
 
 
+ImageStackingDialog::ImageStackingDialog(Workspace* parent): FileSelectionDialog("ImageStacking", 480, parent) {
 
+	m_stardetection_cw = new StarDetectionCollapsable(m_iip.starDetector(), drawArea());
+	m_stardetection_cw->move(10, 400);
+	m_stardetection_cw->setWidth(drawArea()->width() - 20);
+	m_stardetection_cw->collapse();
+	connectCollapsableWidget(m_stardetection_cw);
 
-ImageStackingDialog::ImageStackingDialog(Workspace* parent): ProcessDialog("ImageStacking", QSize(540,500), parent, false, false) {
-
-	m_toolbox = new QToolBox(drawArea());
-	m_toolbox->setFixedWidth(520);
-	m_toolbox->move(10, 0);
-
-	m_toolbox->setBackgroundRole(QPalette::Window);
-	QPalette pal;
-	pal.setColor(QPalette::ButtonText, Qt::white);
-	m_toolbox->setPalette(pal);
-
-	m_fileselection_gb = new FileSelectionGroupBox(m_iip.imageCalibrator());
-	m_toolbox->addItem(m_fileselection_gb, "File Selection");
-
-
-	m_stardetection_gb = new StarDetectionGroupBox(m_iip.starDetector());
-	m_toolbox->addItem(m_stardetection_gb, "Star Detection");
-
-	m_integration_gb = new IntegrationGroupBox(m_iip.imageStacker());
-	m_toolbox->addItem(m_integration_gb, "Alignment && Integration");
-	connect(m_integration_gb->weightsCheckbox(), &QCheckBox::clicked, this, [this](bool v) { m_iip.setGenerateWeightMaps(v); });
-
-	auto selected = [this](int index) {
-		m_toolbox->resize(520, m_toolbox->currentWidget()->minimumHeight() + 35 * m_toolbox->count());
-		resizeDialog({ m_toolbox->width() + 20, m_toolbox->height() + 15});
-	};
-
-	connect(m_toolbox, &QToolBox::currentChanged, this, selected);
-	m_toolbox->setCurrentIndex(0);
-	m_toolbox->currentChanged(0);
+	m_stacking_cw = new StackingCollapsable(m_iip.imageStacker(), drawArea());
+	m_stacking_cw->move(10, 440);
+	m_stacking_cw->setWidth(drawArea()->width() - 20);
+	m_stacking_cw->collapse();
+	connectCollapsableWidget(m_stacking_cw);
 
 	this->show();
 }
@@ -423,30 +151,33 @@ void ImageStackingDialog::showTextDisplay() {
 	if (m_text == nullptr) {
 		m_text = new TextDisplay("Image Stacking Info", this);
 		connect(m_text, &TextDisplay::onClose, this, [this]() { m_text = nullptr; });
-		connect(m_iip.imageStackingSignal(), &ImageStackingSignal::emitText, m_text, &TextDisplay::displayText);
-		connect(m_iip.imageStackingSignal(), &ImageStackingSignal::emitPSFData, m_text, &TextDisplay::displayPSFData);
-		connect(m_iip.imageStackingSignal(), &ImageStackingSignal::emitMatrix, m_text, &TextDisplay::displayMatrix);
-		connect(m_iip.imageStacker().imageStackingSignal(), &ImageStackingSignal::emitText, m_text, &TextDisplay::displayText);
-		connect(m_iip.imageStacker().imageStackingSignal(), &ImageStackingSignal::emitProgress, m_text, &TextDisplay::displayProgress);
+		connect(m_iip.processSignals(), &ProcessSignals::text, m_text, &TextDisplay::displayText);
+		connect(m_iip.processSignals(), &ProcessSignals::psfData, m_text, &TextDisplay::displayPSFData);
+		connect(m_iip.processSignals(), &ProcessSignals::matrix, m_text, &TextDisplay::displayMatrix);
+		connect(m_iip.imageStacker().processSignals(), &ProcessSignals::text, m_text, &TextDisplay::displayText);
+		connect(m_iip.imageStacker().processSignals(), &ProcessSignals::progress, m_text, &TextDisplay::displayProgress);
 	}
 }
 
 void ImageStackingDialog::resetDialog() {
-	m_iip.starDetector() = StarDetector();
-	m_stardetection_gb->reset();
+
+	FileSelectionDialog::resetDialog();
+
+	m_iip.reset();
+	m_stardetection_cw->reset();
+	m_stacking_cw->reset();
 }
 
 void ImageStackingDialog::apply() {
+
+	if (m_paths.empty())
+		return;
 
 	this->setEnabled(false);
 
 	showTextDisplay();
 
-	//m_iip.setLightPaths(m_fileselection_gb->lightPaths());
-	//m_iip.setAlignmentPaths(m_fileselection_gb->alignmentPaths());
-
-	m_iip.setPaths(m_fileselection_gb->lightPaths(), m_fileselection_gb->alignmentPaths());
-	m_iip.setMaxStars(m_stardetection_gb->maxStars());
+	m_iip.setPaths(m_paths, m_dark_le->path(), m_flat_le->path());
 
 	auto funca = [this]() {
 
@@ -478,260 +209,25 @@ void ImageStackingDialog::apply() {
 
 
 
+DrizzleIntegrationDialog::DrizzleIntegrationDialog(Workspace* parent) : FileSelectionDialog("Drizzle Integration", 480, parent) {
+
+	//only take in alignment files
+	m_typelist = QString::fromStdString(AlignmentFile::typelist);
+	m_add_files_pb->setText("Add Files");
+
+	m_dropsize_inp = new DoubleInput("Drop SIze:   ", m_dip.drizzle().dropSize(), new DoubleValidator(0.1, 1.0, 2), drawArea(), 100);
+	m_dropsize_inp->setSliderWidth(150);
+	m_dropsize_inp->move(270, 420);
+	auto func = [this]() { m_dip.drizzle().setDropSize(m_dropsize_inp->valuef()); };
+	connect(m_dropsize_inp, &InputBase::actionTriggered, this, func);
+	connect(m_dropsize_inp, &InputBase::editingFinished, this, func);
+
+	m_scale_factor_sb = new SpinBox(m_dip.drizzle().scaleFactor(), 1, 8, drawArea());
+	m_scale_factor_sb->move(120, 420);
+	m_scale_factor_sb->resize(50, m_scale_factor_sb->height());
+	m_scale_factor_sb->addLabel(new QLabel("Scale Factor:   ", drawArea()));
+	connect(m_scale_factor_sb, &QSpinBox::valueChanged, this, [this](int v) { m_dip.drizzle().setScaleFactor(v); });
 
-
-DrizzleIntegrationDialog::FileSelectionGroupBox::FileSelectionGroupBox(ImageCalibrator& calibrator, QWidget* parent) : m_calibrator(&calibrator), GroupBox(parent) {
-
-	this->setFixedSize(520, 390);
-
-	addFileSelection();
-	addAlignmentSelection();
-	addWeightMapSelection();
-	addMasterDarkSelection();
-	addMasterFlatSelection();
-}
-
-void DrizzleIntegrationDialog::FileSelectionGroupBox::addFileSelection() {
-
-	m_file_list_view = new ListWidget(this);
-	m_file_list_view->move(15, 25);
-	m_file_list_view->resize(365, 270);
-	m_file_list_view->setDropIndicatorShown(true);
-
-	m_add_files_pb = new PushButton("Add Light Files", this);
-	m_add_files_pb->move(390, 25);
-	m_add_files_pb->setFixedWidth(m_button_width);
-
-	m_remove_file_pb = new PushButton("Remove Item", this);
-	m_remove_file_pb->move(390, 65);
-	m_remove_file_pb->setFixedWidth(m_button_width);
-
-	m_clear_list_pb = new PushButton("Clear List", this);
-	m_clear_list_pb->move(390, 105);
-	m_clear_list_pb->setFixedWidth(m_button_width);
-
-	auto addlightfiles = [this]() {
-
-		QStringList file_paths = QFileDialog::getOpenFileNames(this, tr("Open Light Files"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_typelist);
-
-		for (auto file : file_paths)
-			m_file_list_view->addItem(QFileInfo(file).fileName());
-
-
-		for (int i = 0; i < file_paths.size(); ++i)
-			m_paths.push_back(file_paths[i].toStdString());
-	};
-
-	auto removefile = [this]() {
-
-		if (m_file_list_view->count() == 0)
-			return;
-
-		int index = m_file_list_view->currentIndex().row();
-
-		if (index == -1)
-			index += m_paths.size();
-
-		m_file_list_view->takeItem(index);
-		m_paths.erase(m_paths.begin() + index);
-	};
-
-	auto clearlist = [this]() {
-		m_file_list_view->clear();
-		m_paths.clear();
-	};
-
-	connect(m_add_files_pb, &QPushButton::released, this, addlightfiles);
-	connect(m_remove_file_pb, &QPushButton::released, this, removefile);
-	connect(m_clear_list_pb, &QPushButton::released, this, clearlist);
-}
-
-void DrizzleIntegrationDialog::FileSelectionGroupBox::addAlignmentSelection() {
-
-	m_add_alignment_pb = new PushButton("Add Alignment", this);
-	m_add_alignment_pb->move(390, 145);
-	m_add_alignment_pb->setFixedWidth(m_button_width);
-
-	m_clear_alignment_pb = new PushButton("Clear Alignment", this);
-	m_clear_alignment_pb->move(390, 185);
-	m_add_alignment_pb->setFixedWidth(m_button_width);
-
-	auto alignment = [this]() {
-
-		QStringList file_paths = QFileDialog::getOpenFileNames(this, tr("Open Alignment Files"), QString(), "INFO file(*.info)");
-
-		for (const auto file : file_paths) {
-			auto path = alignmentLightPath(file.toStdString());
-			for (int i = 0; i < m_paths.size(); ++i) {
-				if (path == m_paths[i]) {
-					m_file_list_view->item(i)->setIcon(m_pix);
-					m_alignment_paths.push_back(file.toStdString());
-					break;
-				}
-			}
-		}
-	};
-
-	auto clearalignment = [this]() {
-
-		for (int i = 0; i < m_file_list_view->count(); ++i)
-			m_file_list_view->item(i)->setIcon(QPixmap());
-
-		m_alignment_paths.clear();
-	};
-
-	connect(m_add_alignment_pb, &QPushButton::released, this, alignment);
-	connect(m_clear_alignment_pb, &QPushButton::released, this, clearalignment);
-}
-
-void DrizzleIntegrationDialog::FileSelectionGroupBox::addWeightMapSelection() {
-
-	m_add_weights_pb = new PushButton("Add Weights", this);
-	m_add_weights_pb->move(390, 225);
-	m_add_weights_pb->setFixedWidth(m_button_width);
-
-	m_clear_weights_pb = new PushButton("Clear Weights", this);
-	m_clear_weights_pb->move(390, 265);
-	m_clear_weights_pb->setFixedWidth(m_button_width);
-
-	auto weights = [this]() {
-
-		QStringList file_paths = QFileDialog::getOpenFileNames(this, tr("Open WieghtMap Files"), QString(), "WMI file(*.wmi);;");
-
-		for (const auto file : file_paths) {
-			std::filesystem::path path = file.toStdString();
-			auto name = path.stem();
-			for (int i = 0; i < m_paths.size(); ++i) {
-				if (name == m_paths[i].stem()) {
-					m_file_list_view->item(i)->setText("<w>" + m_file_list_view->item(i)->text());
-					m_weightmap_paths.emplace_back(path);
-					break;
-				}
-			}
-		}
-	};
-
-	auto clearwights = [this]() {
-
-		for (int i = 0; i < m_file_list_view->count(); ++i)
-			m_file_list_view->item(i)->setText(m_file_list_view->item(i)->text().sliced(3));
-
-		m_weightmap_paths.clear();
-	};
-
-	connect(m_add_weights_pb, &QPushButton::released, this, weights);
-	connect(m_clear_weights_pb, &QPushButton::released, this, clearwights);
-}
-
-void DrizzleIntegrationDialog::FileSelectionGroupBox::addMasterDarkSelection() {
-
-	m_dark_cb = new CheckBox("", this);
-	m_dark_cb->move(15, 312);
-
-	m_dark_file_le = new LineEdit(this);
-	m_dark_file_le->resize(340, 30);
-	m_dark_file_le->move(40, 305);
-
-	m_add_dark_pb = new PushButton("Master Dark", this);
-	m_add_dark_pb->setFixedWidth(m_button_width);
-	m_add_dark_pb->move(390, 305);
-
-	auto dark = [this]() {
-		QString file = QFileDialog::getOpenFileName(this, tr("Master Dark"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_typelist);
-		m_dark_file_le->setText(file);
-		m_calibrator->setMasterDarkPath(file.toStdString());
-	};
-
-	auto click = [this](bool v) {
-		m_dark_file_le->setEnabled(v);
-		m_add_dark_pb->setEnabled(v);
-		m_calibrator->setApplyMasterDark(v);
-	};
-
-	connect(m_add_dark_pb, &QPushButton::pressed, this, dark);
-	connect(m_dark_cb, &QCheckBox::clicked, this, click);
-	m_dark_cb->clicked();
-}
-
-void DrizzleIntegrationDialog::FileSelectionGroupBox::addMasterFlatSelection() {
-
-	m_flat_cb = new CheckBox("", this);
-	m_flat_cb->move(15, 352);
-
-	m_flat_file_le = new LineEdit(this);
-	m_flat_file_le->resize(340, 30);
-	m_flat_file_le->move(40, 345);
-
-	m_add_flat_pb = new PushButton("Master Flat", this);
-	m_add_flat_pb->move(390, 345);
-	m_add_flat_pb->setFixedWidth(m_button_width);
-
-	auto flat = [this]() {
-		QString file = QFileDialog::getOpenFileName(this, tr("Master Flat"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_typelist);
-		m_flat_file_le->setText(file);
-		m_calibrator->setMasterFlatPath(file.toStdString());
-	};
-
-	auto click = [this](bool v) {
-		m_flat_file_le->setEnabled(v);
-		m_add_flat_pb->setEnabled(v);
-		m_calibrator->setApplyMasterFlat(v);
-	};
-
-	connect(m_add_flat_pb, &QPushButton::pressed, this, flat);
-	connect(m_flat_cb, &QCheckBox::clicked, this, click);
-	m_flat_cb->clicked();
-}
-
-
-
-
-DrizzleIntegrationDialog::DrizzleGroupBox::DrizzleGroupBox(Drizzle& drizzle, QWidget* parent) : m_drizzle(&drizzle), GroupBox(parent) {
-
-	this->setFixedSize(520, 70);
-
-	m_dropsize_sb = new DoubleSpinBox(m_drizzle->dropSize(), 0.10, 1.0, 2, this);
-	m_dropsize_sb->setSingleStep(0.01);
-	m_dropsize_sb->move(160, 25);
-	m_dropsize_sb->addLabel(new QLabel("Drop Size:   ", this));
-
-	connect(m_dropsize_sb, &QDoubleSpinBox::valueChanged, this, [this](double v) { m_drizzle->setDropSize(v); });
-
-	m_scale_factor_sb = new SpinBox(m_drizzle->scaleFactor(), 2, 8, this);
-	m_scale_factor_sb->move(360, 25);
-	m_scale_factor_sb->addLabel(new QLabel("Scale Factor:   ", this));
-
-	connect(m_scale_factor_sb, &QSpinBox::valueChanged, this, [this](int v) { m_drizzle->setScaleFactor(v); });
-}
-
-
-
-
-DrizzleIntegrationDialog::DrizzleIntegrationDialog(Workspace* parent) : ProcessDialog("Drizzle Integration", QSize(540,500), parent, false, false) {
-
-	m_toolbox = new QToolBox(drawArea());
-	m_toolbox->setFixedWidth(520);
-	m_toolbox->move(10, 0);
-
-	m_toolbox->setBackgroundRole(QPalette::Window);
-	QPalette pal;
-	pal.setColor(QPalette::ButtonText, Qt::white);
-	m_toolbox->setPalette(pal);
-
-	auto selected = [this](int index) {
-		m_toolbox->resize(520, m_toolbox->currentWidget()->minimumHeight() + 35 * m_toolbox->count());
-		resizeDialog({ m_toolbox->width() + 20, m_toolbox->height() + 15 });
-	};
-
-	connect(m_toolbox, &QToolBox::currentChanged, this, selected);
-
-	m_fileselection_gb = new FileSelectionGroupBox(m_dip.imageCalibrator(), this);
-	m_toolbox->addItem(m_fileselection_gb, "File Selection");
-
-	m_drizzle_gb = new DrizzleGroupBox(m_dip.drizzle(), this);
-	m_toolbox->addItem(m_drizzle_gb, "Drizzle Settings");
-
-	selected(0);
 	this->show();
 }
 
@@ -740,20 +236,21 @@ void DrizzleIntegrationDialog::showTextDisplay() {
 	if (m_text == nullptr) {
 		m_text = new TextDisplay("Drizzle Info", this);
 		connect(m_text, &TextDisplay::onClose, this, [this]() { m_text = nullptr; });
-		connect(m_dip.imageStackingSignal(), &ImageStackingSignal::emitText, m_text, &TextDisplay::displayText);
-		connect(m_dip.imageStackingSignal(), &ImageStackingSignal::emitProgress, m_text, &TextDisplay::displayProgress);
+		connect(m_dip.processSignals(), &ProcessSignals::text, m_text, &TextDisplay::displayText);
+		connect(m_dip.processSignals(), &ProcessSignals::progress, m_text, &TextDisplay::displayProgress);
 	}
 }
 
 void DrizzleIntegrationDialog::apply() {
 
+	if (m_paths.empty())
+		return;
+
 	this->setEnabled(false);
 
 	showTextDisplay();
 
-	m_dip.setLightPaths(m_fileselection_gb->lightPaths());
-	m_dip.setAlignmentPaths(m_fileselection_gb->alignmentPaths());
-	m_dip.setWeightPaths(m_fileselection_gb->weightmapPaths());
+	m_dip.setPaths(m_paths, m_dark_le->path(), m_flat_le->path());
 
 	auto funca = [this]() {
 

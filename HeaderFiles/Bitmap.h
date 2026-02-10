@@ -64,6 +64,8 @@ class Bitmap :public ImageFile {
 public:
 	Bitmap() : ImageFile(Type::BMP) {}
 
+	Bitmap(const std::filesystem::path& path);
+
 	~Bitmap() {}
 
 private:
@@ -92,9 +94,9 @@ public:
 
 	void close() override;
 
-	void Read(Image8& dst);
+	void read(Image8& dst);
 
 	template<typename T>
-	void Write(const Image<T>& src, bool compression = false);
+	void write(const Image<T>& src, bool compression = false);
 
 };

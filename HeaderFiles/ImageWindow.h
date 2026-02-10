@@ -1,11 +1,14 @@
 #pragma once
 //#include "ui_ImageWindow.h"
+#include "CustomWidgets.h"
+
 #include "Image.h"
 #include "HistogramTransformation.h"
 #include "AutomaticBackgroundExtraction.h"
 #include "BilateralFilter.h"
+#include "Wavelet.h"
 #include "Maths.h"
-#include "CustomWidgets.h"
+//#include "CustomWidgets.h"
 
 #include "Statistics.h"
 
@@ -120,9 +123,11 @@ public:
 	void removeMask() { m_mask = nullptr; }
 
 private:
-	void paintEvent(QPaintEvent* e) override;
+	void mousePressEvent(QMouseEvent* e) override;
 
-	bool eventFilter(QObject* object, QEvent* event);
+	void mouseReleaseEvent(QMouseEvent* e) override;
+
+	void paintEvent(QPaintEvent* e) override;
 };
 
 
@@ -297,6 +302,9 @@ protected:
 	ImageWindowBase(const QString& name, Workspace* parent);
 
 public:
+	//need to update all combos and previews
+	//void rename(const QString& name) { m_sw_parent->setWindowTitle(m_name = name); emit renamed(name); }
+
 	Workspace* workspace()const { return m_workspace; }
 
 	SubWindow* subwindow()const { return m_sw_parent; }
@@ -334,6 +342,8 @@ signals:
 
 	void windowUpdated();
 
+	void renamed(const QString& name);
+
 	void zoomWindowCreated();
 
 	void zoomWindowClosed();
@@ -345,6 +355,10 @@ signals:
 	void previewPixelValue(const Image8* img, const QPointF& p, float factor, const QPointF offset = QPointF(0, 0));
 
 	void psfSelected(const PSF* psf);
+
+public:
+		//need to update all combos and previews
+	void rename(const QString& name) { m_sw_parent->setWindowTitle(m_name = name); emit renamed(name); }
 protected:
 	int computeBinFactor(const QSize& img_size, bool to_workspace = false)const;
 
@@ -881,6 +895,8 @@ public:
 protected:
 	void resizeSource();
 
+	Image<T>& source() { return m_source; }
+
 private:
 	void updateSource();
 
@@ -953,20 +969,20 @@ public:
 		displayImage();
 	}
 
-	void updatePreview(AutomaticBackgroundExtraction& obj, void (AutomaticBackgroundExtraction::* apply)(const Image<T>&, Image<T>&, float)) {
+	void updatePreview(AutomaticBackgroundExtraction& abe) {
 
 		resizeSource();
-		QEventThreads::runThread(apply, obj, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor());
+		QEventThreads::runThread(&AutomaticBackgroundExtraction::applyTo<T>, abe, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor());
 		displayImage();
 	}
 
-	void updatePreview(BilateralFilter& obj, void (BilateralFilter::* apply)(const Image<T>&, Image<T>&, float, const QRectF&)) {
+	void updatePreview(BilateralFilter& bf) {
 
 		resizeSource();
 		auto& s = m_image_window->source();
 		auto r = (!m_ingore_zoom_window && m_image_window->zoomWindow()) ? m_image_window->zoomWindow()->imageRectF() : QRectF(0, 0, s.cols(), s.rows());
 
-		QEventThreads::runThread(apply, obj, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor(), r);
+		QEventThreads::runThread(&BilateralFilter::applyTo<T>, bf, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor(), r);
 
 		if (m_image_window->maskEnabled() && m_image_window->maskExists())
 			return updatePreview_Mask();
@@ -974,9 +990,119 @@ public:
 		displayImage();
 	}
 
-private:
+	/*void updatePreview(NoiseReduction& nr) {
+
+		resizeSource();
+
+		const Image<T>& src = m_image_window->source();
+		QRect r = (m_image_window->zoomWindow()) ? m_image_window->zoomWindow()->imageRect() : QRect(0, 0, src.cols(), src.rows());
+		Image<T> reg(r.height(), r.width(), src.channels());
+
+		if (m_image_window->zoomWindow()) {
+			for (int ch = 0; ch < channels(); ++ch)
+				for (int y = 0, y_s = r.y(); y < reg.rows(); ++y, ++y_s)
+					memcpy(&reg(0, y, ch), &src(r.x(), y_s, ch), r.width() * sizeof(T));
+		}
+		else
+			src.copyTo(reg);
+
+		QEventThreads::runThread(&NoiseReduction::apply<T>, nr, std::ref(reg));
+
+		///only needed for zoom window
+		float _s = 1 / scaleFactor();
+		if (_s > 1.0f) {
+			int f = _s;
+			int f2 = f * f;
+
+			for (int ch = 0; ch < channels(); ++ch) {
+				for (int y = 0; y < rows(); ++y) {
+					float y_s = y * _s;
+
+					for (int x = 0; x < cols(); ++x) {
+						float x_s = x * _s;
+
+						double pix = 0;
+
+						for (int j = 0; j < f; ++j)
+							for (int i = 0; i < f; ++i)
+								pix += reg(x_s + i, y_s + j, ch);
+
+						m_source(x, y, ch) = pix / f2;
+					}
+				}
+			}
+		}
+
+		else {
+			for (int ch = 0; ch < channels(); ++ch) {
+				for (int y = 0; y < rows(); ++y) {
+					int y_s = y * _s;
+					for (int x = 0; x < cols(); ++x) {
+						int x_s = x * _s;
+						m_source(x, y, ch) = reg(x_s, y_s, ch);
+					}
+				}
+			}
+		}
+		
+
+		///
+
+		displayImage();
+	}
+
+	void updatePreview(const NoiseReductionPreview& nr) {
+
+		resizeSource();
+
+		auto tp = getTimePoint();
+		Image32 reg;
+		nr.generateImage(reg);
+		displayTimeDuration(tp);
+
+		float _s = 1 / scaleFactor();
+		if (_s > 1.0f) {
+			int f = _s;
+			int f2 = f * f;
+
+			for (int ch = 0; ch < channels(); ++ch) {
+				for (int y = 0; y < rows(); ++y) {
+					float y_s = y * _s + m_zwtl.y();
+
+					for (int x = 0; x < cols(); ++x) {
+						float x_s = x * _s + m_zwtl.x();
+
+						double pix = 0;
+
+						for (int j = 0; j < f; ++j)
+							for (int i = 0; i < f; ++i)
+								pix += reg(x_s + i, y_s + j, ch);
+
+						m_source(x, y, ch) = Pixel<T>::toType(pix / f2);
+					}
+				}
+			}
+		}
+
+		else {
+			for (int ch = 0; ch < channels(); ++ch) {
+				for (int y = 0; y < rows(); ++y) {
+					int y_s = y * _s + m_zwtl.y();
+					for (int x = 0; x < cols(); ++x) {
+						int x_s = x * _s + m_zwtl.x();
+						m_source(x, y, ch) = Pixel<T>::toType(reg(x_s, y_s, ch));
+					}
+				}
+			}
+		}
+
+		displayImage();
+	}*/
+
+protected:
 	void displayImage();
 
+private:
 	bool eventFilter(QObject* obj, QEvent* e);
 };
 

@@ -9,21 +9,53 @@ Curve::Curve(const QPointF& a, const QPointF& b) {
 	computeCoeffecients();
 }
 
+void Curve::setInterpolation(Type type) { m_type = type; computeCoeffecients(); }
+
 void Curve::setDataPoints(const std::vector<QPointF>& pts) {
 
 	if (m_points.size() != pts.size())
 		m_points.resize(pts.size());
 
 	memcpy(&m_points[0], &pts[0], m_points.size() * sizeof(QPointF));
+	computeCoeffecients();
 }
 
 bool Curve::isIdentity()const {
 	return (m_points.size() == 2 && m_points[0].x() == 0.0f && m_points[0].y() == 0.0f && m_points[1].x() == 1.0f && m_points[1].y() == 1.0f);
 }
 
+bool Curve::validPoints()const {
+
+	for (int el = 0; el < m_points.size() - 1; ++el)
+		if (m_points[el].x() == m_points[el + 1].x())
+			return false;
+
+	return true;
+}
+
+void Curve::computeCoeffecients() {
+	using enum Type;
+
+	switch (m_type) {
+	case akima_spline:
+		if (m_points.size() > 4)
+			return akimaSplineCurve();
+
+	case cubic_spline:
+		return cubicSplineCurve();
+
+	case linear:
+		return linearCurve();
+
+	}
+}
+
 void Curve::cubicSplineCurve() {
 
 	std::sort(m_points.begin(), m_points.end(), comaparePoints);
+
+	if (!validPoints())
+		return;
 
 	int dim = 4 * (m_points.size() - 1);
 
@@ -84,12 +116,14 @@ void Curve::cubicSplineCurve() {
 
 	for (int el = 0, offset = 0; el < m_splc.size(); ++el, offset += 4)
 		m_splc[el] = { constants[offset],constants[1 + offset],constants[2 + offset],constants[3 + offset] };
-
 }
 
 void Curve::akimaSplineCurve() {
 
 	std::sort(m_points.begin(), m_points.end(), comaparePoints);
+
+	if (!validPoints())
+		return;
 
 	int spline_count = m_points.size() - 1;
 
@@ -129,28 +163,13 @@ void Curve::linearCurve() {
 
 	std::sort(m_points.begin(), m_points.end(), comaparePoints);
 
+	if (!validPoints())
+		return;
+
 	m_splc.resize(m_points.size() - 1);
 
 	for (int i = 0; i < m_points.size() - 1; ++i)
 		m_splc[i][0] = (m_points[i + 1].y() - m_points[i].y()) / (m_points[i + 1].x() - m_points[i].x());
-
-}
-
-void Curve::computeCoeffecients() {
-	using enum Type;
-
-	switch (m_type) {
-	case akima_spline:
-		if (m_points.size() > 4)
-			return akimaSplineCurve();
-
-	case cubic_spline:
-		return cubicSplineCurve();
-
-	case linear:
-		return linearCurve();
-
-	}
 }
 
 double Curve::interpolate(double pixel)const {
@@ -176,17 +195,23 @@ double Curve::interpolate(double pixel)const {
 }
 
 double Curve::akimaInterpolator(double pixel)const {
+
+	if (m_points.size() < 2) return pixel;
+
 	for (int el = 0; el < m_points.size() - 1; ++el) {
 		if (m_points[el].x() <= pixel && pixel < m_points[el + 1].x()) {
 			pixel -= m_points[el].x();
 			return (m_splc[el][0] * pixel * pixel * pixel + m_splc[el][1] * pixel * pixel + m_splc[el][2] * pixel + m_splc[el][3]);
 		}
 	}
+
 	return pixel;
 }
 
 double Curve::cubicInterpolator(double pixel)const {
-	if (m_points.size() == 0) return pixel;
+
+	if (m_points.size() < 2) return pixel;
+
 	for (int el = 0; el < m_points.size() - 1; ++el)
 		if (m_points[el].x() <= pixel && pixel < m_points[el + 1].x()) 
 			return (m_splc[el][0] * pixel * pixel * pixel + m_splc[el][1] * pixel * pixel + m_splc[el][2] * pixel + m_splc[el][3]);
@@ -195,7 +220,8 @@ double Curve::cubicInterpolator(double pixel)const {
 }
 
 double Curve::linearInterpolator(double pixel)const {
-	if (m_points.size() == 0) return pixel;
+
+	if (m_points.size() < 2) return pixel;
 
 	for (int el = 0; el < m_points.size() - 1; ++el)
 		if (m_points[el].x() <= pixel && pixel < m_points[el + 1].x())
@@ -255,48 +281,60 @@ CurveTypeButtonGroup::CurveTypeButtonGroup(QWidget* parent) : QWidget(parent) {
 
 
 
-CurveItem::CurveItem(QPen pen, QBrush brush, QGraphicsScene* scene, float left_y, float right_y) : m_pen(pen), m_brush(brush) {
-
-	m_scene = scene;
+CurveItem::CurveItem(Curve& curve, const QColor& color, QGraphicsScene& scene, float left_y, float right_y) : m_curve(curve), m_pen(color), m_brush(color), m_scene(&scene) {
 
 	m_pen.setWidthF(1.01);
 
 	m_left_default = { 0, left_y * m_scene->height() };
 	m_right_default = { m_scene->width(), right_y * m_scene->height() };
 
-	m_current = m_left = m_scene->addEllipse(m_left_default.x(), m_left_default.y(), 8, 8, pen, brush);
+	m_current = m_left = m_scene->addEllipse(m_left_default.x(), m_left_default.y(), 8, 8, m_pen, m_brush);
 	m_left->moveBy(-4, -4);
 	m_item_list.append(m_left);
 
-	m_right = m_scene->addEllipse(m_right_default.x(), m_right_default.y(), 8, 8, pen, brush);
+	m_right = m_scene->addEllipse(m_right_default.x(), m_right_default.y(), 8, 8, m_pen, m_brush);
 	m_right->setOpacity(0.5);
 	m_right->moveBy(-4, -4);
 	m_item_list.append(m_right);
 
-	m_curve_pts.resize(scene->width());
+	m_curve_line.resize(m_scene->width());
 
 	float m = (m_right_default.y() - m_left_default.y()) / (m_right_default.x() - m_left_default.x());
 
-	for (int i = 0; i < m_curve_pts.size(); ++i)
-		m_curve_pts[i] = QPointF(i, (m * i) + m_left_default.y());
+	for (int i = 0; i < m_curve_line.size(); ++i)
+		m_curve_line[i] = QPointF(i, (m * i) + m_left_default.y());
 
 	QPainterPath path;
-	path.addPolygon(m_curve_pts);
-	m_curve = m_scene->addPath(path, m_pen);
+	path.addPolygon(m_curve_line);
+	m_curve_path = m_scene->addPath(path, m_pen);
+}
+
+CurveItem::CurveItem(Curve& curve, const QColor& color, QGraphicsScene& scene) : CurveItem(curve, color, scene, 0, 1) {}
+
+void CurveItem::setColor(const QColor& color) {
+
+	m_pen.setColor(color);
+	m_brush.setColor(color);
+	render();
 }
 
 QPointF CurveItem::itemCenter(const QGraphicsItem* item) {
 	return item->sceneBoundingRect().center();
 }
 
-QPointF CurveItem::itemCenter_norm(const QGraphicsItem* item) {
-	QPointF p = item->sceneBoundingRect().center();
+void CurveItem::setCurveVisibility(bool visible) {
+	if (m_item_list.size() != 2 || itemCenter(m_left) != m_left_default || itemCenter(m_right) != m_right_default)
+		m_curve_path->setVisible(true);
+	else
+		m_curve_path->setVisible(visible);
 
-	return QPointF(p.x() / m_scene->width(), p.y() / m_scene->height());
+	for (auto item : m_item_list)
+		item->setVisible(visible);
 }
 
-QGraphicsItem* CurveItem::addItem(qreal x, qreal y) {
-	auto new_item = m_scene->addEllipse(x, y, 5, 5, m_pen, m_brush);
+QGraphicsItem* CurveItem::addItem(const QPointF& pos) {
+
+	auto new_item = m_scene->addEllipse(pos.x(), pos.y(), 5, 5, m_pen, m_brush);
 	new_item->moveBy(-2.5, -2.5);
 	for (auto item : m_item_list)
 		item->setOpacity(0.5);
@@ -310,36 +348,33 @@ QGraphicsItem* CurveItem::addItem(qreal x, qreal y) {
 	}
 
 	new_item->setOpacity(1.0);
-
-	//m_input_pts.append(itemCenter(new_item));
 	m_item_list.append(new_item);
-
-	//std::sort(m_input_pts.begin(), m_input_pts.end(), [this](QPointF a, QPointF b) {return a.x() < b.x(); });
 	std::sort(m_item_list.begin(), m_item_list.end(), [this](QGraphicsItem* a, QGraphicsItem* b) { return itemCenter(a).x() < itemCenter(b).x(); });
 
 	return m_current = new_item;
 }
 
-bool CurveItem::curveCollision(const QGraphicsItem* other)const {
+void CurveItem::moveItem(QGraphicsItem* item, QPointF pos) {
 
-	for (auto item : m_item_list) {
-		if (item == other)
-			continue;
-		if (other->collidesWithItem(item))
-			return true;
+	pos.rx() = math::clipf(pos.x(), 1, m_scene->width() - 1);
+	pos.ry() = math::clipf(pos.y(), 0, m_scene->height());
+	auto dp = pos - CurveItem::itemCenter(m_current = item);
+
+	if (isEnd(currentItem())) {
+
+		currentItem()->moveBy(0, dp.y());
+		if (isEndsLinked()) {
+			if (currentItem() == left())
+				right()->moveBy(0, dp.y());
+			else if (currentItem() == right())
+				left()->moveBy(0, dp.y());
+		}
 	}
 
-	return false;
-}
+	else
+		currentItem()->moveBy(dp.x(), dp.y());
 
-std::vector<QPointF> CurveItem::curvePoints_norm() {
-
-	std::vector<QPointF> p(m_item_list.size());
-
-	for (int i = 0; i < p.size(); ++i)
-		p[i] = this->itemCenter_norm(m_item_list[i]);
-
-	return p;
+	std::sort(m_item_list.begin(), m_item_list.end(), [](QGraphicsItem* a, QGraphicsItem* b) { return itemCenter(a).x() < itemCenter(b).x(); });
 }
 
 //removes item sets current to previous item(lower x pos)
@@ -352,13 +387,14 @@ void CurveItem::removeItem(QPointF point) {
 		if (item != m_left) {
 			if (item != m_right) {
 				if (other->collidesWithItem(item)) {
-
-					QPointF center = itemCenter(item);
+					//QPointF center = itemCenter(item);
 					m_item_list.removeAt(i);
 					m_scene->removeItem(item);
 					m_scene->removeItem(other);
-					m_item_list[i - 1]->setOpacity(1.0);
-					m_current = m_item_list[i - 1];
+					if (item == currentItem()) {
+						m_item_list[i - 1]->setOpacity(1.0);
+						m_current = m_item_list[i - 1];
+					}
 					return;
 				}
 			}
@@ -368,60 +404,30 @@ void CurveItem::removeItem(QPointF point) {
 	m_scene->removeItem(other);
 }
 
-void CurveItem::setCurvePoints(const std::vector<double>& y_values) {
+QGraphicsItem* CurveItem::nextItem() {
 
-	if (m_curve_pts.size() != y_values.size())
-		m_curve_pts.resize(y_values.size());
-
-	for (int i = 0; i < m_curve_pts.size(); ++i)
-		m_curve_pts[i] = QPointF(i, y_values[i] * m_scene->height());
-
-	m_scene->removeItem(m_curve);
-	QPainterPath path;
-	path.addPolygon(m_curve_pts);
-	m_curve = m_scene->addPath(path, m_pen);
-}
-
-void CurveItem::setCurveVisibility(bool visible) {
-	if (m_item_list.size() != 2 || itemCenter(m_left) != m_left_default || itemCenter(m_right) != m_right_default)
-		m_curve->setVisible(true);
-	else
-		m_curve->setVisible(visible);
-
-	for (auto item : m_item_list)
-		item->setVisible(visible);
-}
-
-void CurveItem::updateItemPos(QGraphicsItem* item, QPointF delta) {
-
-	item->moveBy(delta.x(), delta.y());
-
-	std::sort(m_item_list.begin(), m_item_list.end(), [this](QGraphicsItem* a, QGraphicsItem* b) { return itemCenter(a).x() < itemCenter(b).x(); });
-}
-
-const QGraphicsItem* CurveItem::nextItem() {
 	for (int i = 0; i < m_item_list.size(); ++i) {
 		if (m_item_list[i] == m_current) {
-			if (m_item_list[i] == endItem_Right())
-				return endItem_Right();
+			if (m_item_list[i] == right())
+				return m_item_list[i];
 			else {
 				m_current->setOpacity(0.5);
 				m_current = m_item_list[i + 1];
 				m_current->setOpacity(1.0);
+				//emit appropriate siganls
 				return m_current;
 			}
 		}
 	}
-	
-	emit itemChanged(m_current);
+
 	return m_current;
 }
 
-const QGraphicsItem* CurveItem::previousItem() {
+QGraphicsItem* CurveItem::previousItem() {
 	for (int i = m_item_list.size() - 1; i >= 0; --i) {
 		if (m_item_list[i] == m_current) {
-			if (m_item_list[i] == endItem_Left())
-				return endItem_Left();
+			if (m_item_list[i] == left())
+				return m_item_list[i];
 			else {
 				m_current->setOpacity(0.5);
 				m_current = m_item_list[i - 1];
@@ -434,14 +440,104 @@ const QGraphicsItem* CurveItem::previousItem() {
 	return m_current;
 }
 
+bool CurveItem::xPosExists(QGraphicsItem* item)const {
+
+	int x = CurveItem::itemCenter(item).x();
+	for (auto it : m_item_list)
+		if (it != item)
+			if (CurveItem::itemCenter(it).x() == x)
+				return true;
+
+	return false;
+}
+
+void CurveItem::render() {
+
+	std::vector<QPointF> p(m_item_list.size());
+
+	for (int i = 0; i < p.size(); ++i) 
+		p[i] = itemCenterNormalized(m_item_list[i]);
+	
+	m_curve.setDataPoints(p);
+
+	for (int i = 0; i < m_curve_line.size(); ++i) {
+		double v = m_curve.interpolate(i / m_scene->width());
+		m_curve_line[i] = QPointF(i, v * m_scene->height());
+	}
+
+	m_scene->removeItem(m_curve_path);
+	QPainterPath path;
+	path.addPolygon(m_curve_line);
+	m_curve_path = m_scene->addPath(path, m_pen);
+}
+
+QPointF CurveItem::itemCenterNormalized(const QGraphicsItem* item)const {
+
+	QPointF p = item->sceneBoundingRect().center();
+	return QPointF(p.x() / m_scene->width(), p.y() / m_scene->height());
+}
 
 
 
 
-CurveScene::CurveScene(QRect rect, QWidget* parent) : QGraphicsScene(rect, parent) {
 
-	this->setSceneRect(rect);
+CurveScene::CurveScene(QRect rect, QWidget* parent) : GraphicsScene(rect, parent) {
+
 	drawGrid();
+}
+
+QPointF CurveScene::currentValue()const {
+
+	auto p = CurveItem::itemCenter(m_current);
+	p.rx() /= width();
+	p.ry() /= height();
+	return p;
+}
+
+void CurveScene::updateCurrentValue(QPointF v) {
+
+	v.rx() *= width();
+	v.ry() *= height();
+
+	curve()->moveItem(m_current, v);
+
+	if (curve()->xPosExists(m_current)) {
+		int d = (curve()->collidesRight(m_current)) ? -1 : 1;
+		curve()->moveItem(m_current, CurveItem::itemCenter(m_current) + QPointF(d, 0));
+		emit itemSelected(currentValue());
+	}
+
+	//emit itemSelected(currentValue());
+	//emit itemMoved(currentValue());
+	curve()->render();
+}
+
+QString CurveScene::currentItemText()const {
+
+	int current = curve()->itemIndex(curve()->currentItem()) + 1;
+	int total = curve()->itemListSize();
+
+	QString c = QString::number(current);
+	QString t = QString::number(total);
+
+	if (current < 10)
+		c.insert(0, "  ");
+
+	return c + " / " + t;
+}
+
+void CurveScene::nextItem() {
+
+	m_current = curve()->nextItem();
+	emit itemSelected(currentValue());
+	emit endItem(curve()->isEnd(currentItem()));
+}
+
+void CurveScene::previousItem() {
+
+	m_current = curve()->previousItem();
+	emit itemSelected(currentValue());
+	emit endItem(curve()->isEnd(currentItem()));
 }
 
 void CurveScene::drawGrid() {
@@ -460,153 +556,50 @@ void CurveScene::drawGrid() {
 	}
 }
 
-void CurveScene::resetScene() {
-	using CC = ColorComponent;
-	clear();
-	drawGrid();
-
-	for (ColorComponent cc = CC::red; cc <= CC::saturation; cc = CC(int(cc) + 1)) {
-		int i = int(cc);
-		m_curve_items[i] = new CurveItem(m_color[i], m_color[i], this);
-		m_curve_items[i]->setCurveVisibility(false);
-	}
-
-	m_curve_items[int(m_comp)]->setCurveVisibility(true);
-
-	m_current = m_curve_items[int(m_comp)]->endItem_Left();
-}
-
-void CurveScene::onChannelChange(int id) {
-	CurveItem* curve = m_curve_items[int(m_comp)];
-
-	curve->setCurveVisibility(false);
-
-	m_comp = ColorComponent(id);
-	curve = m_curve_items[int(m_comp)];
-	curve->setCurveVisibility(true);
-	m_current = curve->currentItem();
-
-	itemARC();
-	endItem(curve->isEnd(m_current));
-	currentPos(CurveItem::itemCenter(m_current));
-}
-
-void CurveScene::onUpdatePoint(QPointF point) {
-
-	CurveItem* curve = m_curve_items[int(m_comp)];
-	curve->updateItemPos(m_current, point -= CurveItem::itemCenter(m_current));
-
-	if (xValueExists()) {
-		curve->updateItemPos(m_current, QPointF(1, 0));
-		currentPos(CurveItem::itemCenter(m_current));
-	}
-
-	itemARC();
-}
-
-bool CurveScene::xValueExists()const {
-	auto curve = m_curve_items[int(m_comp)];
-
-	for (auto item : curve->itemList())
-		if (item != m_current)
-			if (CurveItem::itemCenter(item).x() == CurveItem::itemCenter(m_current).x())
-				return true;
-
-	return false;
-}
-
-
-bool CurveScene::isInScene(const QPointF& p)const {
-
-	if ((0 < p.x() && p.x() < width()) && (0 < p.y() && p.y() < height()))
-		return true;
-	else
-		return false;
-}
-
-bool CurveScene::isInScene_Edge(const QPointF& p)const {
-
-	if (0 <= p.y() && p.y() <= height())
-		return true;
-	else
-		return false;
-}
-
 void CurveScene::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 
-	auto curve = m_curve_items[int(m_comp)];
+	GraphicsScene::mousePressEvent(event);
 
 	if (event->buttons() == Qt::RightButton) {
-		curve->removeItem(event->scenePos());
-		m_current = curve->currentItem();
+		curve()->removeItem(event->scenePos());
+		m_current = curve()->currentItem();
 	}
 
-	if (event->buttons() == Qt::LeftButton) {
+	if (event->buttons() == Qt::LeftButton)
+		if (curve()->itemList().size() < 50)
+			m_current = curve()->addItem(event->scenePos());
 
-		if (curve->itemList().size() >= 50)
-			return;
+	emit itemSelected(currentValue());
+	emit endItem(curve()->isEnd(currentItem()));
+	//emit itemARC();
 
-		click_x = event->scenePos().x();
-		click_y = event->scenePos().y();
-
-		m_current = curve->addItem(click_x, click_y);
-	}
-
-	currentPos(CurveItem::itemCenter(m_current));
-	endItem(curve->isEnd(m_current));
-	itemARC();
+	if (event->buttons() != Qt::MiddleButton)
+		curve()->render();
 }
 
 void CurveScene::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
 
+	GraphicsScene::mouseMoveEvent(event);
+
 	if (event->buttons() == Qt::LeftButton) {
-
-		int dx = event->scenePos().x() - click_x;
-		int dy = event->scenePos().y() - click_y;
-
-		click_x = event->scenePos().x();
-		click_y = event->scenePos().y();
-
-
-		auto curve = m_curve_items[int(m_comp)];
-		QPointF p = CurveItem::itemCenter(m_current);
-
-		if (curve->isEnd(m_current)) {
-
-			p.ry() += dy;
-
-			if (isInScene_Edge(p)) {
-				curve->updateItemPos(m_current, QPointF(0, dy));
-
-				if (curve->isEndsLinked()) {
-					if (m_current == curve->endItem_Left())
-						curve->updateItemPos(curve->endItem_Right(), QPointF(0, dy));
-					else if (m_current == curve->endItem_Right())
-						curve->updateItemPos(curve->endItem_Left(), QPointF(0, dy));
-				}
-			}
-		}
-		else {
-
-			if (curve->curveCollision(m_current))
-				dx *= -1, dy *= -1;
-
-			p +=QPointF(dx, dy);
-			
-			if (isInScene(p))
-				curve->updateItemPos(m_current, QPointF(dx, dy));
-
-		}
-
-		currentPos(CurveItem::itemCenter(m_current));
+		curve()->moveItem(m_current, event->scenePos());
+		emit itemMoved(currentValue());
+		curve()->render();
 	}
 }
 
 void CurveScene::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
-	if (xValueExists()) {
-		auto curve = m_curve_items[int(m_comp)];
-		curve->updateItemPos(m_current, QPointF(1, 0));
-		currentPos(CurveItem::itemCenter(m_current));
+
+	GraphicsScene::mouseReleaseEvent(event);
+
+
+	if (curve()->xPosExists(m_current)) {
+		int d = (curve()->collidesRight(m_current)) ? -1 : 1;
+
+		curve()->moveItem(m_current, CurveItem::itemCenter(m_current) + QPointF(d, 0));
+		emit itemSelected(currentValue());
+		//emit itemARC();
+		curve()->render();
 	}
 }
 

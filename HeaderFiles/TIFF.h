@@ -156,6 +156,8 @@ private:
 public:
     TIFF() : ImageFile(Type::TIFF) {}
 
+    TIFF(const std::filesystem::path& path);
+
     TIFF(TIFF&& other) noexcept : ImageFile(std::move(other)) {
 
         //move ifd???

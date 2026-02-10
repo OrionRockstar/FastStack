@@ -11,6 +11,8 @@ class AutoHistogramDialog : public ProcessDialog {
 	CheckBox* m_target_rgb_cb;
 	ComboBox* m_stretch_combo;
 
+	const std::array<QString, 2> m_txt = { "RGB/K:   ","Red/K:   " };
+
 	DoubleInput* m_target_red_inp = nullptr;
 	DoubleInput* m_target_green_inp = nullptr;
 	DoubleInput* m_target_blue_inp = nullptr;

@@ -26,9 +26,20 @@ void ImageLabel::paintEvent(QPaintEvent* e ) {
 
 
 
-ImageWindowLabel::ImageWindowLabel(const QImage& img, const ImageWindowBase* iw, QWidget* parent) : m_iw(iw), ImageLabel(img, parent) {
+ImageWindowLabel::ImageWindowLabel(const QImage& img, const ImageWindowBase* iw, QWidget* parent) : m_iw(iw), ImageLabel(img, parent) {}
 
-    installEventFilter(this);
+void ImageWindowLabel::mousePressEvent(QMouseEvent* e) {
+
+    QLabel::mousePressEvent(e);
+    if (e->buttons() == Qt::LeftButton)
+        this->setCursor(m_pan_cursor);
+}
+
+void ImageWindowLabel::mouseReleaseEvent(QMouseEvent* e) {
+
+    QLabel::mouseReleaseEvent(e);
+    if (e->button() == Qt::LeftButton)
+        this->setCrossCursor();
 }
 
 void ImageWindowLabel::paintEvent(QPaintEvent* e) {
@@ -74,17 +85,6 @@ void ImageWindowLabel::paintEvent(QPaintEvent* e) {
     }
 }
 
-bool ImageWindowLabel::eventFilter(QObject* object, QEvent* event) {
-
-    if (event->type() == QEvent::MouseButtonPress)
-        if (reinterpret_cast<QMouseEvent*>(event)->buttons() == Qt::LeftButton)
-            this->setCursor(m_pan_cursor);
-
-    if (event->type() == QEvent::MouseButtonRelease)
-        this->setCrossCursor();
-
-    return false;
-}
 
 
 
@@ -119,8 +119,6 @@ ImageWindowBase::ImageWindowBase(const QString& name, Workspace* parent) : m_nam
 
     m_name = name + ((count != 0) ? QString::number(count) : "");
 
-    m_sw_parent = m_workspace->addSubWindow(new SubWindow(this));
-
     m_toolbar = new ImageWindowToolbar(this);
     m_sa = new IWScrollArea(this);
     m_sa->setHorizontalScrollBar(m_sbX = new ScrollBar());
@@ -128,10 +126,15 @@ ImageWindowBase::ImageWindowBase(const QString& name, Workspace* parent) : m_nam
     m_image_label = new ImageWindowLabel(m_display, this, m_sa);
     m_image_label->installEventFilter(this);
 
-
     m_toolbar->connectToolbar(this, &IWB::resetWindowSize, &IWB::openHistogramDialog, 
         &IWB::openStatisticsDialog, &IWB::openImage3DDialog, &IWB::enableSTF, &IWB::enableZoomWindowMode, &IWB::openPSFDialog);
 
+    auto ftb = reinterpret_cast<FastStack*>(m_workspace->parentWidget())->toolbar();
+    connect(this, &IWB::pixelValue, ftb->pixelValueLabel(), &PixelValueLabel::displayText);
+    setAcceptDrops(true);
+    this->setAttribute(Qt::WA_DeleteOnClose);
+
+    m_sw_parent = m_workspace->addSubWindow(new SubWindow(this));
     auto setOpacity = [this](float opacity) {
         m_image_label->setOpacity(opacity);
         m_sa->setOpacity(opacity);
@@ -139,14 +142,9 @@ ImageWindowBase::ImageWindowBase(const QString& name, Workspace* parent) : m_nam
         m_sbY->setOpacity(opacity);
         m_sbX->setOpacity(opacity);
         update();
-    };
+        };
     connect(m_sw_parent, &SubWindow::actionTriggered, this, std::bind(setOpacity, 0.55));
     connect(m_sw_parent, &SubWindow::actionFinished, this, std::bind(setOpacity, 1.0));
-
-    auto ftb = reinterpret_cast<FastStack*>(m_workspace->parentWidget())->toolbar();
-    connect(this, &IWB::pixelValue, ftb->pixelValueLabel(), &PixelValueLabel::displayText);
-    setAcceptDrops(true);
-    this->setAttribute(Qt::WA_DeleteOnClose);
 }
 
 int ImageWindowBase::computeBinFactor(const QSize& img_size, bool to_workspace)const {
@@ -1023,12 +1021,10 @@ void ImageWindow<T>::openStatisticsDialog() {
 
     if (m_stats_dialog == nullptr) {
 
-        int precision = (m_source.type() == ImageType::FLOAT) ? 7 : 1;
-
         if (m_sv.empty())
             m_sv = Statistics::computeStatistics(m_source);
 
-        m_stats_dialog = std::make_unique<StatisticsDialog>(name(), m_sv, precision, m_workspace);
+        m_stats_dialog = std::make_unique<StatisticsDialog>(name(), m_sv, m_workspace);
 
         connect(m_stats_dialog.get(), &StatisticsDialog::windowClosed, this, [this]() { m_stats_dialog.reset(); });
 
@@ -1574,7 +1570,6 @@ void PreviewWindow<T>::updateSource() {
 
     resizeSource();
     const Image<T>& src = m_image_window->source();
-
     float _s = 1 / scaleFactor();
 
     if (_s > 1.0f) {

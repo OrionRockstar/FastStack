@@ -203,15 +203,15 @@ void ABED::applyPreview() {
 
     switch (preview()->type()) {
     case ImageType::UBYTE: 
-        preview()->updatePreview(m_abe, &ABE::applyTo);
+        preview()->updatePreview(m_abe);
         break;
     
     case ImageType::USHORT: 
-        preview<uint16_t>()->updatePreview(m_abe, &ABE::applyTo);
+        preview<uint16_t>()->updatePreview(m_abe);
         break;
     
     case ImageType::FLOAT: 
-        preview<float>()->updatePreview(m_abe, &ABE::applyTo);
+        preview<float>()->updatePreview(m_abe);
     
     }
 

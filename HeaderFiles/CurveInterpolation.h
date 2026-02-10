@@ -45,15 +45,17 @@ public:
 
 	Curve(const QPointF& a, const QPointF& b);
 
-	void setInterpolation(Type type) { m_type = type; }
+	void setInterpolation(Type type);
 
 	void setDataPoints(const std::vector<QPointF>& pts);
-
-	void computeCoeffecients();
 
 	bool isIdentity()const;
 
 private:
+	bool validPoints()const;
+
+	void computeCoeffecients();
+
 	void cubicSplineCurve();
 
 	void akimaSplineCurve();
@@ -94,14 +96,14 @@ signals:
 
 
 
-
+//emit signal whenevever item(point) is activated/added/changed
 class CurveItem : public QObject{
 	Q_OBJECT
 
 protected:
-	QGraphicsScene* m_scene = nullptr;
 
-	Curve::Type m_type = Curve::Type::akima_spline;
+	Curve& m_curve;
+	QGraphicsScene* m_scene = nullptr;
 
 	QPen m_pen;
 	QBrush m_brush;
@@ -115,20 +117,21 @@ protected:
 
 	bool m_linked_ends = false;
 
-	QGraphicsPathItem* m_curve = nullptr;
-	QPolygonF m_curve_pts;
+	QGraphicsPathItem* m_curve_path = nullptr;
+	QPolygonF m_curve_line;
 
 	QList<QGraphicsItem*> m_item_list;
 
+	QGraphicsItem* left()const { return m_left; }
+
+	QGraphicsItem* right()const { return m_right; }
+
+	CurveItem(Curve& curve, const QColor& color, QGraphicsScene& scene, float left_y, float right_y);
 public:
-	CurveItem(QPen pen, QBrush brush, QGraphicsScene* scene, float left_y = 0.0, float right_y = 1.0);
+	CurveItem(Curve& curve, const QColor& color, QGraphicsScene& scene);
 
-	void setCurveType(Curve::Type type) { m_type = type; }
+	void setColor(const QColor& color);
 
-signals:
-	void itemChanged(QGraphicsItem* item);
-
-public:
 	QList<QGraphicsItem*>& itemList() { return m_item_list; }
 
 	int itemIndex(const QGraphicsItem* item)const { return m_item_list.indexOf(item); }
@@ -137,18 +140,12 @@ public:
 
 	static QPointF itemCenter(const QGraphicsItem* item);
 
-	QPointF itemCenter_norm(const QGraphicsItem* item);
-
-	//Curve::Type CurveType()const { return m_type; }
-
-	QGraphicsItem* endItem_Left()const { return m_left; }
-
-	QGraphicsItem* endItem_Right()const { return m_right; }
-
 	QGraphicsItem* currentItem()const { return m_current; }
 
+	bool collidesRight(QGraphicsItem* item) { return item->collidesWithItem(right()); }
+
 	bool isEnd(const QGraphicsItem* item)const { 
-		if (item == endItem_Left() || item == endItem_Right())
+		if (item == left() || item == right())
 			return true; 
 		return false;
 	}
@@ -157,24 +154,24 @@ public:
 
 	bool isEndsLinked()const { return m_linked_ends; }
 
-	QGraphicsItem* addItem(qreal x, qreal y);
+	QGraphicsItem* addItem(const QPointF& pos);
 
-	bool curveCollision(const QGraphicsItem* item)const;
-
-	std::vector<QPointF> curvePoints_norm();
+	void moveItem(QGraphicsItem* item, QPointF pos);
 
 	void removeItem(QPointF point);
 
-	void setCurvePoints(const std::vector<double>& y_values);
-
 	void setCurveVisibility(bool visible);
 
-	void updateItemPos(QGraphicsItem* item, QPointF delta);
+	QGraphicsItem* nextItem();
 
-	const QGraphicsItem* nextItem();
+	QGraphicsItem* previousItem();
 
-	const QGraphicsItem* previousItem();
+	bool xPosExists(QGraphicsItem* item)const;
 
+	virtual void render();
+
+protected:
+	QPointF itemCenterNormalized(const QGraphicsItem* item)const;
 };
 
 
@@ -276,66 +273,44 @@ public:
 
 
 
-class CurveScene : public QGraphicsScene {
+class CurveScene : public GraphicsScene {
 	Q_OBJECT
-private:
-
-	int click_x = 0;
-	int click_y = 0;
 
 protected:
-	std::vector<double> m_values = std::vector<double>(width());
 	QGraphicsItem* m_current = nullptr;
 
-	std::array<QColor, 10> m_color = { QColor{255,000,000}, {000,255,000}, {000,000,255}, {255,255,255}, {255,255,255},
-											 {255,127,000}, {000,255,127}, {255,000,128}, {255,255,0}, {178,102,255} };
-
-	ColorComponent m_comp = ColorComponent::rgb_k;
-	std::array<CurveItem*, 10> m_curve_items;
+	virtual CurveItem* curve()const = 0;
 
 public:
 	CurveScene(QRect rect, QWidget* parent);
 
-	CurveScene() = default;
-
-	CurveItem* curveItem(ColorComponent comp) {
-		return m_curve_items[int(comp)];
-	}
-
 	QGraphicsItem* currentItem()const { return m_current; }
 
-	void drawGrid();
+	virtual void updateCurrentValue(QPointF v);
 
-	virtual void resetScene();
-
-	QColor color(ColorComponent comp) { return m_color[int(comp)]; }
-
-	ColorComponent currentComponent()const { return m_comp; }
-
-public slots:
-	void onChannelChange(int id);
-
-protected:
-	virtual void onUpdatePoint(QPointF point);
+	QString currentItemText()const;
 
 signals:
-	void itemARC();
+	void itemSelected(QPointF value);
+
+	void itemMoved(QPointF value);
 
 	void endItem(bool);
 
-	void currentPos(QPointF point);
+public slots:
+	void nextItem();
 
-private:
-	bool xValueExists()const;
-
-	bool isInScene(const QPointF& p)const;
-
-	bool isInScene_Edge(const QPointF& rp)const;
+	void previousItem();
 
 protected:
-	virtual void mousePressEvent(QGraphicsSceneMouseEvent* event);
+	virtual QPointF currentValue()const;
 
-	virtual void mouseMoveEvent(QGraphicsSceneMouseEvent* event);
+private:
+	void drawGrid()override;
 
-	virtual void mouseReleaseEvent(QGraphicsSceneMouseEvent* event);
+	void mousePressEvent(QGraphicsSceneMouseEvent* event);
+
+	void mouseMoveEvent(QGraphicsSceneMouseEvent* event);
+
+	void mouseReleaseEvent(QGraphicsSceneMouseEvent* event);
 };

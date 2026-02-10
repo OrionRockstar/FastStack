@@ -46,8 +46,6 @@ public:
 	void setStretchMethod(StretchMethod method) { m_stretch_method = method; }
 
 private:
-	float LTF(float pixel, float b);
-
 	double computeLogMultiplier(float median, float tgt_median);
 
 public:

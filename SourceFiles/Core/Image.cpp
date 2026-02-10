@@ -59,6 +59,8 @@ Image<T>::Image(Image&& other)noexcept {
 	m_blue = other.m_blue;
 
 	m_data = std::move(other.m_data);
+
+	other = Image<T>();
 }
 
 template<typename T>
@@ -104,26 +106,32 @@ void Image<T>::normalize() {
 	if (min == max)
 		return;
 
-	if (min < Pixel<T>::min() || Pixel<T>::max() < max)
-		rescale(min, max);
+	float dba = 1 / Pixel<float>::toType(T(max - min));
+	float fa = Pixel<float>::toType(min);
+
+	if (min < Pixel<T>::min() || Pixel<T>::max() < max) 
+		for (T& pixel : *this)
+			pixel = Pixel<T>::toType((Pixel<float>::toType(pixel) - fa) * dba);
+	
 }
 
 template<typename T>
 void Image<T>::rescale(T a, T b) {
-	if (b == a)
+
+	if (b <= a)
 		return;
 
-	float dba = 1 / float(b - a);
+	float dba = 1 / Pixel<float>::toType(T(b - a));
+	float fa = Pixel<float>::toType(a);
 
 	for (T& pixel : *this) {
 		if (pixel < a)
-			pixel = 0;
+			pixel = a;
 		else if (pixel > b)
 			pixel = b;
 		else
-			pixel = (pixel - a) * dba;
+			pixel = Pixel<T>::toType((Pixel<float>::toType(pixel) - fa) * dba);
 	}
-
 }
 
 template<typename T>
@@ -131,6 +139,18 @@ void Image<T>::binerize(T threshold) {
 	for (auto& pixel : *this)
 		pixel = (pixel >= threshold) ? Pixel<T>::max() : 0;
 }
+
+template<typename T>
+Image<T> Image<T>::pad(uint32_t top, uint32_t bottom, uint32_t left, uint32_t right) {
+
+	Image<T> dst(rows() + top + bottom, cols() + left + right);
+
+	for (int y = 0; y < rows(); ++y)
+		memcpy(&dst(left, y + top), &(*this)(0, y), sizeof(T) * cols());
+
+	return std::move(dst);
+}
+
 
 template<typename T>
 uint32_t Image<T>::computeClippedPxCount(int ch)const {

@@ -36,7 +36,7 @@ void BinerizeDialog::addRGBRadioInputs() {
 		m_blue_inp->setEnabled(id);
 
 		if (id == 0) {
-			m_rgbk_red_inp->setText(m_rgbk);
+			m_rgbk_red_inp->setLabelText(m_rgbk);
 
 			float v = m_rgbk_red_inp->valuef();
 			m_green_inp->setValue(v);
@@ -46,7 +46,7 @@ void BinerizeDialog::addRGBRadioInputs() {
 		}
 
 		else if (id == 1)
-			m_rgbk_red_inp->setText(m_rk);
+			m_rgbk_red_inp->setLabelText(m_rk);
 
 		applytoPreview();
 	};

@@ -30,8 +30,8 @@ ASSD::ASinhStretchDialog(Workspace* parent) : ProcessDialog("ASinhStretch", QSiz
 void ASSD::addStretchFactorInputs() {
 
 	m_sf_input = new DoubleInput("Stretch Factor:   ", m_ash.stretchFactor(), new DoubleValidator(1.0, 375.0, 2), drawArea());
-	m_sf_input->onAction([this](int) { m_sf_input->setLineEditValue(pow(1.024, m_sf_input->sliderValue())); });
-	m_sf_input->onEdited([this]() { m_sf_input->setSliderValue(log10(m_sf_input->valuef()) / log10(1.024) + 0.5); });
+	m_sf_input->setSliderToLineEdit([this](int) { m_sf_input->setLineEditValue(pow(1.024, m_sf_input->sliderValue())); });
+	m_sf_input->setLineEditToSlider([this]() { m_sf_input->setSliderValue(log10(m_sf_input->valuef()) / log10(1.024) + 0.5); });
 
 	m_sf_input->setMaxLength(4);
 	m_sf_input->setLineEditWidth(75);

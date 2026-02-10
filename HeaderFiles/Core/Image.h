@@ -227,6 +227,7 @@ public:
 	~Image() {}
 
 	struct Iterator {
+		using iterator_category = std::random_access_iterator_tag;
 		using ValueType = T;
 		using PointerType = ValueType*;
 		using ReferenceType = ValueType&;
@@ -277,17 +278,19 @@ public:
 
 		PointerType operator->() { return m_ptr; }
 
-		bool operator ==(const Iterator& other) const {
-			return m_ptr == other.m_ptr;
+		friend bool operator ==(const Iterator& a, const Iterator& b) {
+			return a.m_ptr == b.m_ptr;
 		}
 
-		bool operator !=(const Iterator& other) const {
-			return m_ptr != other.m_ptr;
+		//friend bool operator <=(const Iterator& a, const Iterator& b) { return a.m_ptr <= b.m_ptr; }
+
+		friend bool operator !=(const Iterator& a, const Iterator& b) {
+			return a.m_ptr != b.m_ptr;
 		}
 
-		int operator -(const Iterator& other) const {
-			return m_ptr - other.m_ptr;
-		}
+		//int operator -(const Iterator& other) const {
+			//return m_ptr - other.m_ptr;
+		//}
 	private:
 		PointerType m_ptr;
 
@@ -839,6 +842,8 @@ public:
 	void rescale(T a, T b);
 
 	void binerize(T threshold);
+
+	Image<T> pad(uint32_t top, uint32_t bottom, uint32_t left, uint32_t right);
 
 private:
 	bool isClipped(T pixel)const { return (pixel == Pixel<T>::min() || pixel == Pixel<T>::max()); }

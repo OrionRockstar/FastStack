@@ -24,7 +24,7 @@ PSFTable::PSFTable(QWidget* parent) : QTableWidget(0, m_columns, parent) {
 	this->setHorizontalScrollMode(QAbstractItemView::ScrollMode::ScrollPerPixel);
 	this->verticalHeader()->setVisible(false);
 
-	connect(this, &QTableWidget::cellActivated, this, [this](int row, int col) {
+	connect(this, &QTableWidget::cellActivated, this, [this]() {
 		if (rowCount() == 0)
 			emit psfSelected(nullptr);
 		emit psfSelected(selectedItems()[0]->data(Qt::UserRole).value<const PSF*>()); });
@@ -114,11 +114,11 @@ PSFUtilityDialog::PSFUtilityDialog(const Image<T>& img, const QString& name, QWi
 	this->resizeDialog(630, 600);
 	this->setFocus();
 
-	m_stars_detected = new QLabel("Stars Detected: ", drawArea());
+	m_stars_detected = new QLabel(stars_txt, drawArea());
 	m_stars_detected->move(105, 15);
 	//m_stars_detected->setHidden(true);
 
-	m_average_FWHM = new QLabel("Average FWHM: ", drawArea());
+	m_average_FWHM = new QLabel(fwhm_txt, drawArea());
 	m_average_FWHM->move(405, 16);
 
 	m_psf_table = new PSFTable(drawArea());
@@ -209,8 +209,10 @@ void PSFUtilityDialog::addButtons() {
 		m_psf_vector = PSFVector();
 		m_psf_table->setRowCount(0);
 		m_psf_table->setSortingEnabled(false);
-		m_stars_detected->setText(m_stars_detected->text().remove(QRegularExpression("[0-9]*")));
-		m_average_FWHM->setText(m_average_FWHM->text().remove(QRegularExpression("[0-9]*\\.[0-9]*")));
+		m_stars_detected->setText(stars_txt);
+		m_average_FWHM->setText(fwhm_txt);
+		//m_stars_detected->setText(m_stars_detected->text().remove(QRegularExpression("[0-9]*")));
+		//m_average_FWHM->setText(m_average_FWHM->text().remove(QRegularExpression("[0-9]*\\.[0-9]*")));
 		emit psfCleared(); });
 
 	m_reset_pb = new PushButton("Reset", drawArea());
@@ -260,7 +262,11 @@ void PSFUtilityDialog::runPSFDetection() {
 	m_stars_detected->setText(m_stars_detected->text() + QString::number(m_psf_vector.size()));
 	m_stars_detected->adjustSize();
 
-	m_average_FWHM->setText(m_average_FWHM->text() + QString::number((avgx + avgy) / 2.0, 'f', 2));
+	float fwhm = (avgx + avgy) / 2.0;
+	if (std::isnan(fwhm) || std::isinf(fwhm))
+		fwhm = 0.0f;
+
+	m_average_FWHM->setText(m_average_FWHM->text() + QString::number(fwhm, 'f', 2));
 	m_average_FWHM->adjustSize();
 
 	m_psf_table->setSortingEnabled(true);
@@ -332,7 +338,7 @@ Statistics Statistics::toBitDepth(BitDepth bitdepth)const {
 
 
 
-StatisticsDialog::StatisticsDialog(const QString& img_name, const Statistics::StatsVector& statsvector, int precision, QWidget* parent) : m_stats_vector(&statsvector), Dialog(parent) {
+StatisticsDialog::StatisticsDialog(const QString& img_name, const Statistics::StatsVector& statsvector, QWidget* parent) : m_stats_vector(&statsvector), Dialog(parent) {
 
 	this->setTitle(img_name + " Statistics");
 	this->resizeDialog(530, 340);
@@ -521,7 +527,7 @@ void HistogramDialog::addResolutionCombo() {
 	m_resolution_combo->addItems({ "8-bit", "10-bit", "12-bit", "14-bit", "16-bit" });
 	m_resolution_combo->setFixedWidth(75);
 	m_resolution_combo->move(300, 15);
-	m_resolution_combo->addLabel(new QLabel("Histogram Resolution:   ", drawArea()));
+	addLabel(m_resolution_combo, new QLabel("Histogram Resolution:"));
 
 	for (int i = 0, s = 8; i < m_resolution_combo->count(); ++i, s += 2)
 		m_resolution_combo->setItemData(i, 1 << s);
@@ -552,7 +558,7 @@ void HistogramDialog::addGraphStyleCombo() {
 	m_gstyle_combo = new ComboBox(drawArea());
 	m_gstyle_combo->setFixedWidth(75);
 	m_gstyle_combo->move(500, 15);
-	m_gstyle_combo->addLabel(new QLabel("Graph Style:   ", drawArea()));
+	addLabel(m_gstyle_combo, new QLabel("Graph Style:"));
 
 	m_gstyle_combo->addItem("Line", QVariant::fromValue(GS::line));
 	m_gstyle_combo->addItem("Area", QVariant::fromValue(GS::area));

@@ -315,6 +315,7 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
         std::vector<T> bg = localBackground(orig, star, false, 1, 3);
         if (bg.size() < 13)
             return false;
+
         T b = math::median(bg);
         T s = 1.4826 * math::mad(bg, b); 
         T t = Pixel<T>::toType(math::clip(Pixel<float>::toType(b) + Pixel<float>::toType(s)));
@@ -338,7 +339,7 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
 
         //lower threshold can lead to by inital centroid guess
         //unstable fitting filtering
-        float d = (i > 2) ? 1.0 : 2.0;
+        float d = (i > 2) ? 1.0 : 4.0;
         if (i > 1 && (abs(star.xc - _psf.xc) > d || abs(star.yc - _psf.yc) > d))
             return false;
 
@@ -367,7 +368,7 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
     
 
     //filters large, dim regions, such as nebula, that give a false "good fit"
-    int v = (m_psf_type == PSF::Type::gaussian) ? 4 : 6;
+    int v = (m_psf_type == PSF::Type::gaussian) ? 3 : 4;
     if (psf.mean() < psf.B + 3 * sigma && star.avgRadius() > v && psf.peak < 0.7)
         return false;
 
@@ -375,7 +376,7 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
     if (psf.peak < 0.7 && fwhm > 4 && psf.peak / fwhm < 0.015)
         return false;
 
-    if (psf.peak < psf.B + sigma || psf.A < psf.B + sigma)
+    if (psf.peak < psf.B + 1 * sigma || psf.A < psf.B + 0 * sigma)
         return false;
 
     float s = psf.sharpness();
@@ -428,7 +429,6 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
     T median = gray.computeMedian(0);
     T sigma = gray.computeStdDev(0);
     T t = median + m_K * sigma;
-
     GaussianFilter gf;
     gf.setSigma(m_sigma);
     gf.apply(conv);
@@ -453,18 +453,19 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
                     Point max_pos(x, y);
                     Star star(x, y, star_rad);
 
-                    for (int iter = 0; iter < 2; ++iter)
-                    for (int j = y - sr; j <= y + sr; ++j) {
-                        for (int i = x - sr; i <= x + sr; ++i) {
-                            if (gray.isInBounds(i, j)) {
-                                if (gray(i, j) > max) {
-                                    max = conv(i, j);
-                                    max_pos = { i, j };
-                                    star = Star(i, j, star_rad);
+                    for (int iter = 0; iter < 2; ++iter) {
+                        for (int j = y - sr; j <= y + sr; ++j) {
+                            for (int i = x - sr; i <= x + sr; ++i) {
+                                if (gray.isInBounds(i, j)) {
+                                    if (gray(i, j) > max) {
+                                        max = conv(i, j);
+                                        max_pos = { i, j };
+                                        star = Star(i, j, star_rad);
+                                    }
                                 }
+                                else
+                                    goto newstar;
                             }
-                            else
-                                goto newstar;
                         }
                     }
 
@@ -482,7 +483,8 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
                     if (Pixel<float>::toType(max) < math::clipf(Pixel<float>::toType(localMean(gray, star,false,2,4)) + ks))
                         goto newstar;
 
-                    //filters out large, flat regions above t, can rule out sat/large stars 
+                    //filters out "large", flat regions above t 
+                    //could use to filter out nebula?
                     if (Pixel<float>::toType(starStdDev(gray, star)) < 0.005)
                         goto newstar;
 
@@ -505,9 +507,9 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
                 newstar : 0;
             }
         }
+
         }, conv.rows());
     //displayTimeDuration(tp);
-
     auto erase_element = []<typename P>(std::vector<P>&v, size_t pos) {
         std::swap(v[pos], v[v.size() - 1]);
         v.pop_back();

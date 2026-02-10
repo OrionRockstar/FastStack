@@ -30,6 +30,8 @@ RotationDialog::RotationDialog(Workspace* parent) :ProcessDialog("ImageRotation"
 	m_interpolate_cb = new InterpolationComboBox(drawArea());
 	m_interpolate_cb->move(110, 130);
 	addLabel(m_interpolate_cb, new QLabel("Interpolation:", drawArea()));
+	connect(m_interpolate_cb, &InterpolationComboBox::dataActivated, this, [this](auto type) { m_roatation.setInterpolate(type); });
+
 	this->show();
 }
 
@@ -236,6 +238,7 @@ CropFrame::CropFrame(const QRect& geometry, QWidget* parent) : m_default_geometr
 	this->setCursor(m_cursor);
 	
 	this->setMouseTracking(true);
+	
 	this->setBackgroundRole(QPalette::Window);
 	this->setMinimumSize(QSize(20, 20));
 
@@ -257,14 +260,6 @@ void CropFrame::resetFrame() {
 	this->setGeometry(m_default_geometry);
 }
 
-void CropFrame::enterEvent(QEnterEvent* e) {
-
-}
-
-void CropFrame::leaveEvent(QEvent* e) {
-
-}
-
 void CropFrame::mousePressEvent(QMouseEvent* e) {
 
 	if (e->buttons() == Qt::LeftButton && m_frame.isOnFrame(e->pos())) {
@@ -280,8 +275,11 @@ void CropFrame::mousePressEvent(QMouseEvent* e) {
 		m_start_pos = e->pos();
 	}
 
-	if (e->buttons() == Qt::RightButton)
-		this->setCursor(QCursor(QPixmap(style()->standardPixmap(QStyle::SP_BrowserReload))));
+	if (e->buttons() == Qt::RightButton) {
+		m_old_pos = e->pos();
+		setCursor(m_reset_cursor);
+	}
+
 }
 
 void CropFrame::mouseMoveEvent(QMouseEvent* e) {
@@ -353,8 +351,30 @@ void CropFrame::mouseMoveEvent(QMouseEvent* e) {
 		this->move(r.topLeft());
 	}
 
-	else if (e->buttons() == Qt::NoButton)
-		setCursor(m_frame.cursorAt(e->pos(), m_cursor));	
+	else if (e->buttons() == Qt::RightButton) {
+		QRect r = rect();
+		bool cold = r.contains(m_old_pos);
+		bool cnew = r.contains(e->pos());
+
+		if (cnew && cold)
+			setCursor(m_reset_cursor);
+		else if (cold && cnew)
+			unsetCursor();
+
+		//same as above
+		//if (r.contains(e->pos()) && !r.contains(m_old_pos))
+			//setCursor(m_reset_cursor);
+		//else if (r.contains(m_old_pos) && !r.contains(e->pos()))
+			//unsetCursor();
+
+		m_old_pos = e->pos();
+	}
+
+	else if (e->buttons() == Qt::NoButton) {
+		auto cursor = m_frame.cursorAt(e->pos(), m_cursor);
+		if (cursor.shape() != this->cursor().shape())
+			setCursor(cursor);
+	}
 }
 
 void CropFrame::mouseReleaseEvent(QMouseEvent* e) {
@@ -367,8 +387,10 @@ void CropFrame::mouseReleaseEvent(QMouseEvent* e) {
 		setCursor(m_frame.cursorAt(e->pos(), m_cursor));
 	}
 
-	if (e->button() == Qt::RightButton && rect().contains(e->pos()))
+	if (e->button() == Qt::RightButton && rect().contains(e->pos())) {
 		resetFrame();
+		unsetCursor();
+	}
 }
 
 void CropFrame::resizeEvent(QResizeEvent* e) {
@@ -457,40 +479,16 @@ template class CropPreview<float>;
 
 
 
-void ImageWindowComboBox::addImageWindow(ImageWindow8* iw) {
-
-	if (iw)
-		this->addItem(iw->name(), QVariant::fromValue(iw));
-}
-
-ImageWindow8* ImageWindowComboBox::currentImageWindow() {
-	return currentData().value<ImageWindow8*>();
-}
-
-ImageWindow8* ImageWindowComboBox::imageWindowAt(int index) {
-	return itemData(index).value<ImageWindow8*>();
-}
-
-int ImageWindowComboBox::findImageWindow(ImageWindow8* iw) {
-
-	for (int i = 0; i < count(); ++i)
-		if (iw == imageWindowAt(i))
-			return i;
-
-	return -1;
-}
-
-
-
 
 
 CropDialog::CropDialog(Workspace* parent) : ProcessDialog("Crop Image", QSize(220, 60), parent, false, false) {
 	
-	m_image_sel = new ImageWindowComboBox(drawArea());
+	m_image_sel = new ImageComboBox(drawArea());
 	m_image_sel->move(10, 15);
+	m_image_sel->resize(200, m_image_sel->height());
 
 	for (auto sw : workspace()->subWindowList())
-		m_image_sel->addImageWindow(imageRecast(sw->widget()));
+		m_image_sel->addImage(imageRecast(sw->widget()));
 
 	connect(m_image_sel, &QComboBox::activated, this, &CropDialog::onActivation_imageSelection); // show preview on activation
 
@@ -499,7 +497,7 @@ CropDialog::CropDialog(Workspace* parent) : ProcessDialog("Crop Image", QSize(22
 
 void CropDialog::onImageWindowCreated() {
 
-	m_image_sel->addImageWindow(imageRecast(workspace()->subWindowList().last()->widget()));
+	m_image_sel->addImage(imageRecast(workspace()->subWindowList().last()->widget()));
 }
 
 void CropDialog::onImageWindowClosed() {
@@ -647,12 +645,12 @@ void LinkButton::paintEvent(QPaintEvent* e) {
 
 ResizeDialog::ResizeDialog(Workspace* parent) : ProcessDialog("Resize Image", QSize(320, 225), parent, false, false) {
 
-	m_image_sel = new ImageWindowComboBox(drawArea());
+	m_image_sel = new ImageComboBox(drawArea());
 	m_image_sel->move(40, 15);
 	m_image_sel->resize(240, m_image_sel->height());
 
 	for (auto sw : workspace()->subWindowList())
-		m_image_sel->addImageWindow(imageRecast(sw->widget()));
+		m_image_sel->addImage(imageRecast(sw->widget()));
 
 	connect(m_image_sel, &QComboBox::currentIndexChanged, this, &ResizeDialog::imageSelection); // show preview on activation
 
@@ -672,7 +670,7 @@ ResizeDialog::ResizeDialog(Workspace* parent) : ProcessDialog("Resize Image", QS
 	m_interpolation_combo = new InterpolationComboBox(drawArea());
 	m_interpolation_combo->move(130, 180);
 	addLabel(m_interpolation_combo, new QLabel("Interpolation:", drawArea()));
-	connect(m_interpolation_combo, &QComboBox::activated, this, [this](int index) { m_rs.setInterpolation(Interpolator::Type(index)); });
+	connect(m_interpolation_combo, &InterpolationComboBox::dataActivated, this, [this](auto type) { m_rs.setInterpolate(type); });
 
 	show();
 }
@@ -852,7 +850,7 @@ QSize ResizeDialog::getNewSize() {
 
 void ResizeDialog::onImageWindowCreated() {
 
-	m_image_sel->addImageWindow(imageRecast(workspace()->subWindowList().last()->widget()));
+	m_image_sel->addImage(imageRecast(workspace()->subWindowList().last()->widget()));
 }
 
 void ResizeDialog::onImageWindowClosed() {
@@ -997,9 +995,9 @@ HomographyTransformationDialog::HomographyTransformationDialog(QWidget* parent) 
 }
 
 void HomographyTransformationDialog::onEditingFinished() {
-	Matrix h(3, 3);
-	for (int j = 0; j < 3; ++j) {
-		for (int i = 0; i < 3; ++i) {
+	HomographyMatrix h;
+	for (int j = 0; j < h.rows(); ++j) {
+		for (int i = 0; i < h.cols(); ++i) {
 			h(j, i) = m_le_array[j * 3 + i]->text().toDouble();
 		}
 	}

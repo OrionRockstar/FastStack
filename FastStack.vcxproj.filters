@@ -250,7 +250,13 @@
     <ClCompile Include="SourceFiles\Gui\SubWindow.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ImageFile.cpp">
+    <ClCompile Include="SourceFiles\ImageFile.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="NoiseReductionDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SpecializedWidgets.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -444,6 +450,12 @@
     <ClInclude Include="HeaderFiles\Core\Maths.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="resource.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\ImageStacking.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="HeaderFiles\MenuBar.h">
@@ -465,9 +477,6 @@
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\Gui\ImageStackingDialog.h">
-      <Filter>Header Files</Filter>
-    </QtMoc>
-    <QtMoc Include="HeaderFiles\Core\ImageStacking.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\Gui\Statistics.h">
@@ -515,9 +524,23 @@
     <QtMoc Include="HeaderFiles\Gui\SubWindow.h">
       <Filter>Header Files</Filter>
     </QtMoc>
+    <QtMoc Include="NoiseReductionDialog.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="SpecializedWidgets.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="ProcessSignals.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
   </ItemGroup>
   <ItemGroup>
     <None Include=".gitattributes" />
     <None Include=".gitignore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="FastStack.rc">
+      <Filter>Resource Files</Filter>
+    </ResourceCompile>
   </ItemGroup>
 </Project>

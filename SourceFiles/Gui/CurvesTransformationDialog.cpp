@@ -9,74 +9,59 @@ CurveTransformScene::CurveTransformScene(CurveTransform* ctp, QRect rect, QWidge
 
 	for (ColorComponent cc = CC::red; cc <= CC::saturation; cc = CC(int(cc) + 1)) {
 		int i = int(cc);
-		m_curve_items[i] = new CurveItem(m_color[i], m_color[i], this);
+		m_curve_items[i] = new CurveItem(m_ctp->curve(cc), m_color[i], *this);
 		m_curve_items[i]->setCurveVisibility(false);
-		connect(m_curve_items[i], &CurveItem::itemChanged, this, [this](QGraphicsItem* item) { m_current = item; });
 	}
 
-	m_curve_items[int(CC::rgb_k)]->setCurveVisibility(true);
-	m_values.resize(rect.width());
-	m_current = m_curve_items[int(CC::rgb_k)]->endItem_Left();
+	curve()->setCurveVisibility(true);
+	m_current = curve()->currentItem();
 }
 
 void CurveTransformScene::onCurveTypeChange(int id) {
-	CurveItem* curve = m_curve_items[int(m_comp)];
 
 	(*m_ctp).setInterpolation(m_comp, Curve::Type(id));
-	curve->setCurveType(Curve::Type(id));
-	renderCurve(curve);
+	curve()->render();
 }
 
-void CurveTransformScene::onUpdatePoint(QPointF point) {
-	CurveScene::onUpdatePoint(point);
-	renderCurve(m_curve_items[int(m_comp)]);
+void CurveTransformScene::changeComponent(int id) {
+
+	curve()->setCurveVisibility(false);
+	m_comp = ColorComponent(id);
+	curve()->setCurveVisibility(true);
+	m_current = curve()->currentItem();
+
+	emit itemSelected(currentValue());
+	emit endItem(curve()->isEnd(currentItem()));
 }
 
-void CurveTransformScene::renderCurve(CurveItem* curve) {
+void CurveTransformScene::resetScene() {
 
-	(*m_ctp).setDataPoints(m_comp, curve->curvePoints_norm());
+	GraphicsScene::clearScene();
 
-	(*m_ctp).computeCoefficients(m_comp);
+	using CC = ColorComponent;
+	for (ColorComponent cc = CC::red; cc <= CC::saturation; cc = CC(int(cc) + 1)) {
+		int i = int(cc);
+		m_curve_items[i] = new CurveItem(m_ctp->curve(cc), m_color[i], *this);
+		m_curve_items[i]->setCurveVisibility(false);
+	}
 
-	for (int i = 0; i < m_values.size(); ++i)
-		m_values[i] = i / width();
-
-
-	(*m_ctp).interpolateValues(m_comp, m_values);
-
-	curve->setCurvePoints(m_values);
-}
-
-void CurveTransformScene::mousePressEvent(QGraphicsSceneMouseEvent* event) {
-	CurveScene::mousePressEvent(event);
-	renderCurve(m_curve_items[int(m_comp)]);
-}
-
-void CurveTransformScene::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
-	CurveScene::mouseMoveEvent(event);
-	renderCurve(m_curve_items[int(m_comp)]);
-}
-
-void CurveTransformScene::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
-	CurveScene::mouseReleaseEvent(event);
-	renderCurve(m_curve_items[int(m_comp)]);
+	curve()->setCurveVisibility(true);
+	m_current = curve()->currentItem();
+	emit itemSelected(currentValue());
 }
 
 
 
 
-
-
-CurveGraphicsView::CurveGraphicsView(QGraphicsScene* scene, QWidget* parent) : QGraphicsView(scene, parent) {
-
-	m_cts = static_cast<CurveTransformScene*>(scene);
+CurveGraphicsView::CurveGraphicsView(CurveTransformScene* scene, QWidget* parent) : QGraphicsView(scene, parent) {
 
 	this->setRenderHints(QPainter::Antialiasing);
 	this->scale(1, -1);
 	this->setGeometry(9, 9, 382, 382);
 	this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-
+	this->setMouseTracking(true);
+	this->setCursor(Qt::BlankCursor);
 	loadAxis();
 }
 
@@ -114,10 +99,13 @@ void CurveGraphicsView::loadAxis() {
 
 void CurveGraphicsView::drawBackground(QPainter* painter, const QRectF& rect) {
 
-	painter->fillRect(rect, QColor(19, 19, 19));
+	if (scene() == nullptr)
+		return;
 
-	painter->drawImage(0, 0, m_color_axis[int(m_cts->currentComponent())].x_axis);// , QRect(150, 0, 50, 8));
-	painter->drawImage(0, 0, m_color_axis[int(m_cts->currentComponent())].y_axis);
+	painter->fillRect(rect, QColor(19, 19, 19));
+	int cc = int(static_cast<CurveTransformScene*>(scene())->currentComponent());
+	painter->drawImage(0, 0, m_color_axis[cc].x_axis);// , QRect(150, 0, 50, 8));
+	painter->drawImage(0, 0, m_color_axis[cc].y_axis);
 }
 
 
@@ -128,10 +116,9 @@ CTD::CurvesTransformationDialog(Workspace* parent) : ProcessDialog("CurveTransfo
 
 	setDefaultTimerInterval(250);
 
-	m_cs = new CurveTransformScene(&m_ct, QRect(0, 0, 380, 380), drawArea());
-	connect(m_cs, &CurveScene::itemARC, this, &CTD::onItemARC);
+	m_curve_scene = new CurveTransformScene(&m_ct, QRect(0, 0, 380, 380), drawArea());
 
-	m_gv = new CurveGraphicsView(m_cs, drawArea());
+	m_gv = new CurveGraphicsView(m_curve_scene, drawArea());
 
 
 	addComponentSelection();
@@ -140,38 +127,10 @@ CTD::CurvesTransformationDialog(Workspace* parent) : ProcessDialog("CurveTransfo
 
 	m_curve_type_bg = new CurveTypeButtonGroup(drawArea());
 	m_curve_type_bg->move(148, 470);
-	connect(m_curve_type_bg, &CurveTypeButtonGroup::idClicked, m_cs, &CurveTransformScene::onCurveTypeChange);
+	connect(m_curve_type_bg, &CurveTypeButtonGroup::idClicked, m_curve_scene, &CurveTransformScene::onCurveTypeChange);
 
 	this->show();
 }
-
-void CTD::onItemARC() {
-	auto curve = m_cs->curveItem(ColorComponent(m_component_bg->checkedId()));
-
-	int current = curve->itemIndex(curve->currentItem()) + 1;
-	int total = curve->itemListSize();
-
-	QString c = QString::number(current);
-	QString t = QString::number(total);
-
-	if (current < 10)
-		c.insert(0, "  ");
-
-	m_current_point->setText(c + " / " + t);
-}
-
-void CTD::onEditingFinished_io() {
-	int x = m_input_le->text().toDouble() * m_cs->width();
-	int y = m_output_le->text().toDouble() * m_cs->height();
-	updatePoint(QPoint(x, y));
-}
-
-void CTD::onCurrentPos(QPointF point) {
-	m_input_le->setValue(point.x() / m_cs->width());
-	m_output_le->setValue(point.y() / m_cs->height());
-	startTimer();
-}
-
 
 void CTD::addComponentSelection() {
 	using CC = ColorComponent;
@@ -228,7 +187,7 @@ void CTD::addComponentSelection() {
 		x += button->width();
 	}
 
-	connect(m_component_bg, &QButtonGroup::idClicked, m_cs, &CurveScene::onChannelChange);
+	connect(m_component_bg, &QButtonGroup::idClicked, m_curve_scene, &CurveTransformScene::changeComponent);
 
 }
 
@@ -245,19 +204,24 @@ void CTD::addPointLineEdits() {
 	m_output_le->move(220, 430);
 	addLabel(m_output_le, new QLabel("Output:", drawArea()));
 
-	auto edited = [this]() {
-		int x = m_input_le->value() * m_cs->width();
-		int y = m_output_le->value() * m_cs->height();
-		updatePoint(QPoint(x, y));
-	};
+	auto edited = [this]() { m_curve_scene->updateCurrentValue({ m_input_le->valuef(),  m_output_le->valuef() }); applytoPreview(); };
 
 	connect(m_input_le, &DoubleLineEdit::editingFinished, this, edited);
 	connect(m_output_le, &DoubleLineEdit::editingFinished, this, edited);
 
-	connect(this, &CTD::updatePoint, m_cs, &CurveTransformScene::onUpdatePoint);
+	auto selected = [this](QPointF p) {
+		m_input_le->setValue(p.x());
+		m_output_le->setValue(p.y()); };
 
-	connect(m_cs, &CurveScene::currentPos, this, &CTD::onCurrentPos);
-	connect(m_cs, &CurveScene::endItem, this, [this](bool v) { m_input_le->setDisabled(v); });
+	auto moved = [this](QPointF p) {
+		m_input_le->setValue(p.x());
+		m_output_le->setValue(p.y());
+		startTimer(); };
+
+	connect(m_curve_scene, &CurveScene::itemSelected, this, selected);
+	connect(m_curve_scene, &CurveScene::itemMoved, this, moved);
+
+	connect(m_curve_scene, &CurveScene::endItem, this, [this](bool v) { m_input_le->setDisabled(v); });
 
 }
 
@@ -266,50 +230,17 @@ void CTD::addPointSelection() {
 	PushButton* pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekForward), "", drawArea());
 	pb->setAutoDefault(false);
 	pb->move(355, 430);
-
-	auto next = [this]() {
-		CurveItem* curve = m_cs->curveItem(ColorComponent(m_component_bg->checkedId()));
-		const QGraphicsItem* item = curve->nextItem();
-		QPointF p = CurveItem::itemCenter(item);
-
-		m_input_le->setValue(p.x() / m_cs->width());
-		m_output_le->setValue(p.y() / m_cs->height());
-
-		if (curve->isEnd(item))
-			m_input_le->setDisabled(true);
-		else
-			m_input_le->setEnabled(true);
-
-		onItemARC();
-	};
-
-	connect(pb, &QPushButton::released, this, next);
+	connect(pb, &QPushButton::released, m_curve_scene, &CurveScene::nextItem);
 
 	pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekBackward), "", drawArea());
 	pb->setAutoDefault(false);
 	pb->move(320, 430);
-
-	auto previous = [this]() {
-		CurveItem* curve = m_cs->curveItem(ColorComponent(m_component_bg->checkedId()));
-		const QGraphicsItem* item = curve->previousItem();
-		QPointF p = CurveItem::itemCenter(item);
-
-		m_input_le->setValue(p.x() / m_cs->width());
-		m_output_le->setValue(p.y() / m_cs->height());
-
-		if (curve->isEnd(item))
-			m_input_le->setDisabled(true);
-		else
-			m_input_le->setEnabled(true);
-
-		onItemARC();
-	};
-
-	connect(pb, &QPushButton::released, this, previous);
+	connect(pb, &QPushButton::released, m_curve_scene, &CurveScene::previousItem);
 
 	m_current_point = new QLabel("  1 / 2", drawArea());
 	m_current_point->move(330, 460);
 	m_current_point->resize(m_current_point->fontMetrics().horizontalAdvance("00 / 00"), m_current_point->size().height());
+	connect(m_curve_scene, &CurveScene::itemSelected, this, [this]() { m_current_point->setText(m_curve_scene->currentItemText()); });
 }
 
 void CTD::resetDialog() {
@@ -320,8 +251,7 @@ void CTD::resetDialog() {
 	m_output_le->setValue(0.0);
 	m_input_le->setDisabled(true);
 	m_curve_type_bg->button(0)->setChecked(true);
-	m_cs->resetScene();
-	onItemARC();
+	m_curve_scene->resetScene();
 
 	applytoPreview();
 }

@@ -53,6 +53,7 @@ Matrix Matrix::transpose()const {
 }
 
 Matrix Matrix::inverse()const {
+
     if (rows() != cols())
         return *this;
 
@@ -122,11 +123,13 @@ void Matrix::resize(int nrows, int ncols) {
     *this = std::move(other);
 }
 
-Matrix Matrix::identity()const {
-    Matrix I(rows(), cols());
-    for (int i = 0; i < I.rows(); ++i)
-        I(i, i) = 1;
-    return I;
+Matrix Matrix::identity(int dimension) { 
+
+    Matrix m(dimension, dimension); 
+    for (int i = 0; i < dimension; ++i)
+        m(i, i) = 1;
+
+    return m;
 }
 
 Matrix Matrix::leastSquares(const Matrix& A, const Matrix& b) {

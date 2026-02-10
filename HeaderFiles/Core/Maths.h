@@ -189,6 +189,19 @@ inline float byteswap_float(const float inp) {
     return *(float*)&buff;
 }
 
+
+struct Status {
+    bool m_success = true;
+    QString m_message = "";
+
+    Status() = default;
+
+    Status(bool success, QString message) : m_success(success), m_message(message) {}
+
+    explicit operator bool()const { return m_success; }
+};
+
+
 template<typename T>
 struct PointBase {
     T x = 0;

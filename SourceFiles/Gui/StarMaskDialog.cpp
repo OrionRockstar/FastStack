@@ -4,11 +4,14 @@
 #include "ImageWindow.h"
 
 
-//use same preview style as auto bg extract where i manually update preview
 StarMaskDialog::StarMaskDialog(Workspace* parent) : ProcessDialog("StarMask", QSize(500, 185), parent, false, true, false) {
 
-    addStarThresholdInputs();
-    addRoundnessInputs();
+    m_threshold_inp = new StarInputs::Threshold(m_sm.starDetector(), drawArea());
+    m_threshold_inp->move(175, 15);
+
+    m_roundness_inp = new StarInputs::Roundness(m_sm.starDetector(), drawArea());
+    m_roundness_inp->move(175, 55);
+
     addGaussianBlurInputs();
     addPSFInputs();
 
@@ -20,30 +23,6 @@ StarMaskDialog::StarMaskDialog(Workspace* parent) : ProcessDialog("StarMask", QS
     this->show();
 }
 
-void StarMaskDialog::addStarThresholdInputs() {
-
-    QString txt = "Sets K value of star threshold, defined as median + K * avg deviation.";
-
-    m_sigmaK_input = new DoubleInput("Star signal threshold:   ", m_sm.starDetector().K(), new DoubleValidator(0.1, 5.0, 2), drawArea(), 20);
-    m_sigmaK_input->move(175, 15);
-    m_sigmaK_input->setSliderWidth(200);
-    m_sigmaK_input->setToolTip(txt);
-
-    auto func = [this]() { m_sm.starDetector().setK(m_sigmaK_input->valuef()); };
-    connect(m_sigmaK_input, &InputBase::actionTriggered, this, func);
-    connect(m_sigmaK_input, &InputBase::editingFinished, this, func);
-}
-
-void StarMaskDialog::addRoundnessInputs() {
-
-    m_roundness_input = new DoubleInput("Roundness threshold:   ", m_sm.starDetector().roundness(), new DoubleValidator(0.1, 1.0, 2), drawArea(), 100);
-    m_roundness_input->move(175, 55);
-    m_roundness_input->setSliderWidth(200);
-
-    auto func = [this]() { m_sm.starDetector().setRoundness(m_roundness_input->valuef()); };
-    connect(m_roundness_input, &InputBase::actionTriggered, this, func);
-    connect(m_roundness_input, &InputBase::editingFinished, this, func);
-}
 
 void StarMaskDialog::addGaussianBlurInputs() {
 
@@ -58,11 +37,9 @@ void StarMaskDialog::addGaussianBlurInputs() {
 
 void StarMaskDialog::addPSFInputs() {
 
-    m_psf_combo = new ComboBox(drawArea());
+    m_psf_combo = new StarInputs::PSFCombo(m_sm.starDetector(), drawArea());
     m_psf_combo->move(135, 140);
     addLabel(m_psf_combo, new QLabel("PSF:"));
-    m_psf_combo->addItem("Gaussian", QVariant::fromValue(PSF::Type::gaussian));
-    m_psf_combo->addItem("Moffat", QVariant::fromValue(PSF::Type::moffat));
 
     m_beta_sb = new DoubleSpinBox(m_sm.starDetector().beta(), 0.0, 10.0, 1, drawArea());
     m_beta_sb->move(285, 140);
@@ -70,11 +47,7 @@ void StarMaskDialog::addPSFInputs() {
     m_beta_sb->setSingleStep(0.1);
 
     auto activate = [this]() {
-
-        auto psf_t = m_psf_combo->currentData().value<PSF::Type>();
-        m_sm.starDetector().setPSF(psf_t);
-
-        if (psf_t == PSF::Type::moffat)
+        if (m_psf_combo->currentPSF() == PSF::Type::moffat)
             m_beta_sb->setEnabled(true);
         else
             m_beta_sb->setDisabled(true);
@@ -91,9 +64,8 @@ void StarMaskDialog::resetDialog() {
 
     auto&  sd = m_sm.starDetector();
 
-    m_sigmaK_input->reset();
-
-    m_roundness_input->reset();
+    m_threshold_inp->reset();
+    m_roundness_inp->reset();
 
     m_gblur_sigma_input->reset();
 

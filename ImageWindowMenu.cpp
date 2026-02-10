@@ -14,7 +14,8 @@ MaskSelectionDialog::MaskSelectionDialog(QWidget* image_window, QMdiArea* parent
     m_current_mask->move(115, 15);
     addLabel(m_current_mask, new QLabel("Current Mask:", drawArea()));
 
-    m_new_mask = new ComboBox(drawArea());
+    m_new_mask = new ImageComboBox(drawArea());
+    m_new_mask->removeItem(0);
     m_new_mask->addItem("No Mask Selected");
     m_new_mask->setFixedWidth(250);
     m_new_mask->move(75, 55);
@@ -22,14 +23,13 @@ MaskSelectionDialog::MaskSelectionDialog(QWidget* image_window, QMdiArea* parent
     auto iw = imageRecast<>(m_image_window);
     for (auto sw : dynamic_cast<QMdiArea*>(parentWidget())->subWindowList()) {
         auto mask = imageRecast<>(sw->widget());
-        if (mask->name() != iw->name() && iw->source().isSameSize(mask->source()) && mask->channels() <= iw->channels())
-            m_new_mask->addItem(imageRecast<>(sw->widget())->name());
+        if (mask != iw && iw->source().isSameSize(mask->source()) && mask->channels() <= iw->channels())
+            m_new_mask->addImage(mask);
     }
 
-    if (iw->mask() != nullptr) {
+    
+    if (iw->mask() != nullptr) 
         m_current_mask->setText(iw->mask()->name());
-        m_new_mask->setCurrentText(iw->mask()->name());
-    }
 
     PushButton* pb = new PushButton("OK!", drawArea());
     pb->move(160, 95);
@@ -42,36 +42,52 @@ MaskSelectionDialog::MaskSelectionDialog(QWidget* image_window, QMdiArea* parent
 void MaskSelectionDialog::apply() {
 
     auto ptr = imageRecast<uint8_t>(m_image_window);
-
-    for (auto sw : dynamic_cast<QMdiArea*>(parentWidget())->subWindowList()) {
-        auto iw = imageRecast<>(sw->widget());
-        if (iw->name() == m_new_mask->currentText()) {
-            m_current_mask->setText(iw->name());
-            switch (ptr->type()) {
-            case ImageType::UBYTE:
-                ptr->setMask(iw);
-                break;
-            case ImageType::USHORT:
-                imageRecast<uint16_t>(ptr)->setMask(iw);
-                break;
-            case ImageType::FLOAT:
-                imageRecast<float>(ptr)->setMask(iw);
-                break;
-            }
+    auto iw = m_new_mask->currentImageWindow();
+    if (iw) {
+        m_current_mask->setText(iw->name());
+        switch (ptr->type()) {
+        case ImageType::UBYTE:
+            ptr->setMask(iw);
+            break;
+        case ImageType::USHORT:
+            imageRecast<uint16_t>(ptr)->setMask(iw);
+            break;
+        case ImageType::FLOAT:
+            imageRecast<float>(ptr)->setMask(iw);
             break;
         }
-        else if (m_new_mask->currentIndex() == 0) {
-            m_current_mask->setText("No Mask");
-            ptr->removeMask();
-        }
     }
-
     this->close();
 }
 
 
+
+RenameDialog::RenameDialog(const QString& current_name, QWidget* parent) : Dialog(parent) {
+
+    this->setModal(true);
+    this->resizeDialog(200, 85);
+    this->setTitle("Rename Image");
+    QVBoxLayout* vbl = new QVBoxLayout();
+    drawArea()->setLayout(vbl);
+    m_name_le = new LineEdit();
+    m_name_le->setText(current_name);
+    PushButton* ok = new PushButton("OK!");
+    vbl->addWidget(m_name_le);
+    vbl->addWidget(ok);
+
+    connect(ok, &PushButton::released, this, [this]() { emit renamed(m_name_le->text()); this->close(); });
+
+    this->show();
+}
+
+
+
 ImageWindowMenu::ImageWindowMenu(QWidget& image_window, QWidget* parent) : m_image_window(&image_window), QMenu(parent) {
 
+    this->addAction("Rename", [this]() { 
+        RenameDialog* rd = new RenameDialog(imageRecast(m_image_window)->name());
+        connect(rd, &RenameDialog::renamed, dynamic_cast<ImageWindowBase*>(m_image_window), &ImageWindowBase::rename);
+        });
     addMaskMenu();
     addZoomWindowColorMenu();
 }

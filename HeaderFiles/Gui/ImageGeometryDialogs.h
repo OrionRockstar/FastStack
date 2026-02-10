@@ -2,6 +2,7 @@
 #include "ProcessDialog.h"
 #include "ImageGeometry.h"
 #include "ImageWindow.h"
+#include "SpecializedWidgets.h"
 
 
 class RotationDialog : public ProcessDialog {
@@ -96,7 +97,14 @@ class CropFrame : public QWidget {
 
 	QRect m_default_geometry;
 
-	QCursor m_cursor = Qt::CursorShape::OpenHandCursor;
+	const QCursor m_cursor = Qt::CursorShape::OpenHandCursor;
+	const QCursor m_reset_cursor = QCursor(QPixmap(style()->standardPixmap(QStyle::SP_BrowserReload)));
+
+
+	bool m_entered = false;
+	bool m_left = false;
+
+	QPoint m_old_pos;
 
 	QRect m_start_rect;
 	QPoint m_start_pos;
@@ -114,10 +122,6 @@ public:
 	void resetFrame();
 
 private:
-	void enterEvent(QEnterEvent* e);
-
-	void leaveEvent(QEvent* e);
-
 	void mousePressEvent(QMouseEvent* e);
 
 	void mouseMoveEvent(QMouseEvent* e);
@@ -166,31 +170,13 @@ public:
 
 
 
-class ImageWindowComboBox : public ComboBox {
-
-public:
-	ImageWindowComboBox(QWidget* parent = nullptr) : ComboBox(parent) {
-		this->addItem("No Image Selected");
-		this->resize(200, height());
-	}
-
-	void addImageWindow(ImageWindow<>* iw);
-
-	ImageWindow8* currentImageWindow();
-
-	ImageWindow8* imageWindowAt(int index);
-
-	int findImageWindow(ImageWindow8* img);
-};
-
-
 
 
 
 class CropDialog : public ProcessDialog {
 
 	int m_previous_index = 0;
-	ImageWindowComboBox* m_image_sel;
+	ImageComboBox* m_image_sel;
 	Crop m_crop;
 	QMetaObject::Connection m_connection;
 public:
@@ -251,7 +237,7 @@ class ResizeDialog : public ProcessDialog {
 	//IntLineEdit* m_height_le = nullptr;
 	//IntLineEdit* m_width_le = nullptr;
 	ComboBox* m_unit_combo = nullptr;
-	ImageWindowComboBox* m_image_sel = nullptr;
+	ImageComboBox* m_image_sel = nullptr;
 	InterpolationComboBox* m_interpolation_combo = nullptr;
 	QSize n_size;
 	QLabel* m_new_size_label = nullptr;

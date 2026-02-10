@@ -5,7 +5,7 @@
 
 class LocalHistogramEqualization {
 
-	std::unique_ptr<ProgressSignal> m_ps =  std::make_unique<ProgressSignal>();
+	std::unique_ptr<ProgressSignals> m_ps =  std::make_unique<ProgressSignals>();
 
 	int m_kernel_radius = 64;
 	float m_contrast_limit = 2.0;
@@ -71,7 +71,7 @@ private:
 	};
 
 public:
-	ProgressSignal* progressSignal()const { return m_ps.get(); }
+	ProgressSignals* progressSignals()const { return m_ps.get(); }
 
 	int kernelRadius()const { return m_kernel_radius; }
 

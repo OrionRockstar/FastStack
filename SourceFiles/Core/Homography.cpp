@@ -2,6 +2,14 @@
 #include "Homography.h"
 #include "Maths.h"
 
+HomographyMatrix Homography::toHomography(const Matrix& hv) {
+
+    HomographyMatrix h = HomographyMatrix::identity();
+    for (int i = 0; i < 8; ++i)
+        h[i] = hv[i];
+    return h;
+}
+
 std::vector<int> Homography::RNVG(int max_num) {
 
     std::vector<int> randint;
@@ -21,7 +29,7 @@ std::vector<int> Homography::RNVG(int max_num) {
     return randint;
 }
 
-Matrix Homography::computeInitialHomography(const StarPairVector& spv) {
+HomographyMatrix Homography::computeInitialHomography(const StarPairVector& spv) {
 
     std::vector<int> randints = RNVG(spv.size());
 
@@ -42,12 +50,10 @@ Matrix Homography::computeInitialHomography(const StarPairVector& spv) {
         tgtvec(row + 1, 0) = ty;
     }
 
-    Matrix homovec = Matrix::leastSquares(points, tgtvec);
-
-    return Matrix(3, 3, { homovec[0], homovec[1], homovec[2], homovec[3], homovec[4], homovec[5], homovec[6], homovec[7], 1 });
+    return toHomography(Matrix::leastSquares(points, tgtvec));
 }
 
-Matrix Homography::computeFinalHomography(const StarPairVector& spv) {
+HomographyMatrix Homography::computeFinalHomography(const StarPairVector& spv) {
 
     Matrix points(2 * spv.size(), 8);
     Matrix tgtvec(2 * spv.size());
@@ -66,15 +72,12 @@ Matrix Homography::computeFinalHomography(const StarPairVector& spv) {
         tgtvec(row + 1, 0) = ty;
     }
 
-    Matrix homovec = Matrix::leastSquares(points, tgtvec);
-
-    return Matrix(3, 3, { homovec[0], homovec[1], homovec[2], homovec[3], homovec[4], homovec[5], homovec[6], homovec[7], 1 });
-
+    return toHomography(Matrix::leastSquares(points, tgtvec));
 }
 
-Matrix Homography::computeHomography(const StarPairVector& spv) {
+HomographyMatrix Homography::computeHomography(const StarPairVector& spv) {
 
-    Matrix homography = Matrix(3,3).identity();
+    HomographyMatrix homography;
 
     StarPairVector inliers;
     inliers.reserve(spv.size());

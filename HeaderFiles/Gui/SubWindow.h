@@ -1,6 +1,7 @@
 #pragma once
 #include "CustomWidgets.h"
 
+class ImageWindowBase;
 class SubWindow : public QMdiSubWindow {
 	Q_OBJECT
 
@@ -11,6 +12,8 @@ public:
 	SubWindow(QWidget* widget);
 
 	void resizeToFit(int w, int h);
+
+	ImageWindowBase* imageWindow()const { return reinterpret_cast<ImageWindowBase*>(this->widget()); }
 
 signals:
 	void actionTriggered();

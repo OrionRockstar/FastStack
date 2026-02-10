@@ -1,6 +1,10 @@
 #pragma once
 #include "Image.h"
 
+
+/// <summary>
+/// remove all fixed lengths(may be affecting size when scaling)
+/// </summary>
 class DigitalClock : public QLCDNumber {
 	Q_OBJECT
 
@@ -9,6 +13,8 @@ public:
 
 	void displayTime();
 };
+
+
 
 enum class RectBorder {
 	None = 0,
@@ -21,8 +27,6 @@ enum class RectBorder {
 	BottomLeftCorner,
 	BottomRightCorner
 };
-
-
 
 
 
@@ -52,7 +56,6 @@ public:
 
 	QCursor cursorAt(const QPoint& p, QCursor default_return_cursor = Qt::ArrowCursor);
 };
-
 
 
 
@@ -96,8 +99,6 @@ private:
 
 
 
-
-
 class PushButton : public QPushButton {
 
 protected:
@@ -124,6 +125,8 @@ protected:
 	virtual void paintEvent(QPaintEvent* e) override;
 };
 
+
+
 class FlatPushButton : public PushButton {
 
 public:
@@ -136,7 +139,6 @@ private:
 
 	void leaveEvent(QEvent* e);
 };
-
 
 
 
@@ -190,8 +192,6 @@ private:
 
 	void paintEvent(QPaintEvent* e);
 };
-
-
 
 
 
@@ -266,12 +266,7 @@ protected:
 };
 
 
-
-
-
-
-
-class WindowSignals : public QWidget {
+/*class WindowSignals : public QWidget {
 	Q_OBJECT
 
 public:
@@ -285,19 +280,18 @@ signals:
 	void windowClosed();
 
 	void windowCreated();
-};
+};*/
+
 
 inline void addLabel(const QWidget* widget, QLabel* label, int spaces = 3) {
 
 	label->setParent(widget->parentWidget());
 	auto g = widget->geometry();
-
 	int x = g.x();
 	int y = g.y();
-	int h = g.height();
+	int h = widget->sizeHint().height();
 	int fh = label->fontMetrics().height();
 	int tw = label->fontMetrics().horizontalAdvance(label->text() + QString(spaces, QChar(' ')));
-
 	label->move(x - tw, ((2 * y) + h - fh) / 2);
 }
 
@@ -344,6 +338,7 @@ public:
 };
 
 
+
 class DoubleValidator : public QDoubleValidator {
 public:
 	DoubleValidator(double bottom, double top, int precision, QWidget* parent = nullptr) : QDoubleValidator(bottom, top, precision, parent) {}
@@ -364,6 +359,7 @@ public:
 };
 
 
+
 class IntLineEdit : public LineEdit {
 	Q_OBJECT
 
@@ -381,6 +377,7 @@ public:
 
 	void reset();
 };
+
 
 
 class DoubleLineEdit : public LineEdit {
@@ -451,6 +448,7 @@ private:
 };
 
 
+
 class Slider : public QSlider {
 
 	QPen m_pen = QPen(QColor(123, 0, 216), 1.5);
@@ -464,6 +462,8 @@ public:
 
 	bool isMouseOverHandle();
 
+	QRect handleRect()const;
+
 protected:
 	void drawHandle(QPainter& p, QStyleOptionSlider& opt);
 
@@ -474,22 +474,22 @@ protected:
 
 
 
-
-
-
 class InputBase : public QObject {
 	Q_OBJECT
 
 protected:
 	float m_slider_mult = 1.0;
-	std::function<void()> m_edited;// = std::bind(&DoubleInput::lineEdited, this);
 
+	std::function<void()> m_le_to_slider;
 	QMetaObject::Connection m_le_conn;
 	QMetaObject::Connection m_slider_conn;
 
 	QLabel* m_label = nullptr;
 	LineEdit* m_line_edit = nullptr;
 	Slider* m_slider = nullptr;
+
+	virtual void lineEdited() = 0;
+	virtual void sliderActioned(int) = 0;
 
 	InputBase(const QString& label_txt, QWidget* parent = nullptr, float slider_multiplier = 1.0);
 public:
@@ -499,9 +499,9 @@ signals:
 	void editingFinished();
 
 public:
-	virtual void onAction(std::function<void(int)> func = nullptr) = 0;
+	virtual void setSliderToLineEdit(std::function<void(int)> func = nullptr) = 0;
 
-	virtual void onEdited(std::function<void()> func = nullptr) = 0;
+	virtual void setLineEditToSlider(std::function<void()> func = nullptr) = 0;
 
 	int sliderValue()const { return m_slider->value(); }
 
@@ -513,13 +513,18 @@ public:
 
 	void setSliderWidth(int w) { m_slider->resize(w, m_slider->style()->pixelMetric(QStyle::PM_SliderThickness)); }
 
-	void resizeLineEdit(int w, int h);
-
 	void setLineEditWidth(int w);
 
 	void setMaxLength(int l) { m_line_edit->setMaxLength(l); }
 
+	//Slider* slider()const { return m_slider; }
+
+	//move by line_edit
 	void move(int ax, int ay);
+
+	void move(QPoint pos);
+
+	QPoint pos()const { return m_line_edit->geometry().topLeft(); }
 
 	void setToolTip(const QString& txt) { m_line_edit->setToolTip(txt); }
 
@@ -528,16 +533,10 @@ public:
 		m_slider->setEnabled(enable);
 	}
 
-	void setText(const QString& txt);
+	void setLabelText(const QString& txt);
 
 	virtual void reset() = 0;
 };
-
-
-
-
-
-
 
 
 
@@ -553,32 +552,29 @@ private:
 		m_slider->setValue(m_ile->value() * m_slider_mult);
 	}
 
-	void sliderAction(int) {
+	void sliderActioned(int) {
 		m_ile->setValue(m_slider->value() / m_slider_mult);
 	}
 
 public:
-	void onAction(std::function<void(int)> func = nullptr);
+	void setSliderToLineEdit(std::function<void(int)> func = nullptr);
 
-	void onEdited(std::function<void()> func = nullptr);
+	void setLineEditToSlider(std::function<void()> func = nullptr);
 
 	int value()const { return m_ile->value(); }
 
 	void setLineEditValue(int value) { m_ile->setValue(value); }
 
-	void setValue(double value) {
+	void setValue(int value) {
 		m_ile->setValue(value);
-		m_edited();
+		m_le_to_slider();
 	}
 
 	void reset() {
 		m_ile->reset();
-		m_edited();
+		m_le_to_slider();
 	}
 };
-
-
-
 
 
 
@@ -594,14 +590,14 @@ private:
 		m_slider->setValue(m_dle->value() * m_slider_mult);
 	}
 
-	void sliderAction(int) {
+	void sliderActioned(int) {
 		m_dle->setValue(m_slider->sliderPosition() / m_slider_mult);
 	}
 
 public:
-	void onAction(std::function<void(int)> func = nullptr);
+	void setSliderToLineEdit(std::function<void(int)> func);
 
-	void onEdited(std::function<void()> func = nullptr);
+	void setLineEditToSlider(std::function<void()> func);
 
 	double value()const { return m_dle->value(); }
 
@@ -613,84 +609,82 @@ public:
 
 	void setValue(double value) {
 		m_dle->setValue(value);
-		m_edited();
+		m_le_to_slider();
 	}
 
 	void setValue(float value) {
 		m_dle->setValue(value);
-		m_edited();
+		m_le_to_slider();
 	}
 
 	void reset() {
 		m_dle->reset();
-		m_edited();
+		m_le_to_slider();
 	}
 };
 
 
 
+struct RadioButton : public QRadioButton {
 
-class RadioButton : public QRadioButton {
+	RadioButton(QWidget* parent = nullptr) : QRadioButton(parent) {
+		QPalette pal(palette());
+		pal.setBrush(QPalette::Text, QColor(123, 0, 216));
+		pal.setBrush(QPalette::Active, QPalette::Base, QColor(196, 196, 196));
+		setPalette(pal);
+	}
 
-	QColor m_indicator_color = QColor(123, 0, 216);
-	QColor m_base_color = QColor(196, 196, 196);
-	//QColor m_text_color = Qt::white;
+	RadioButton(const QString& text, QWidget* parent = nullptr) : RadioButton(parent) {
+		this->setText(text);
 
-public:
-	RadioButton(const QString& text, QWidget* parent = nullptr) : QRadioButton(text, parent) {}
-
-private:
-	void paintEvent(QPaintEvent* event);
+	}
 };
+
 
 
 class CheckBox : public QCheckBox {
+
+	bool m_mouse_over_indicator = false;
+	QRect m_highlight_rect;
 public:
-	CheckBox(const QString& text, QWidget* parent = nullptr) : QCheckBox(text, parent) {
-		QPalette pal;
-		pal.setBrush(QPalette::Text, QColor(123, 0, 216));
-		this->setPalette(pal);
-	}
+	CheckBox(QWidget* parent = nullptr);
+
+	CheckBox(const QString& text, QWidget* parent = nullptr);
+
+private:
+	void computeHighlightRect();
+
+	void mouseMoveEvent(QMouseEvent* e) override;
+
+protected:
+	virtual bool event(QEvent* e) override;
+
+	virtual void paintEvent(QPaintEvent* e) override;
 };
 
 
-template<typename T = uint8_t>
-class ImageWindow;
 
-class ComboBox : public QComboBox {
+class CheckCrossBox : public CheckBox {
+
+	QPen m_pen;
+	QRect m_cross_rect;
+
 public:
+	CheckCrossBox(QWidget* parent = nullptr);
+
+private:
+	bool event(QEvent* e);
+
+	void paintEvent(QPaintEvent* e);
+};
+
+
+
+struct ComboBox : public QComboBox {
 	ComboBox(QWidget* parent = nullptr);
 
-	void addLabel(QLabel* label)const;
+	void setWidth(int w);
 };
-
-class ImageComboBox : public ComboBox {
-
-public:
-	ImageComboBox(QWidget* parent = nullptr) : ComboBox(parent) {}
-
-	void addImage(const QString& name, const Image8* img);
-
-	void addImage(const ImageWindow<>* iw);
-
-	const Image8* currentImage();
-
-	const Image8* imageAt(int index);
-
-	int findImage(const Image8* img);
-};
-
-
-
-
-class InterpolationComboBox : public ComboBox {
-	int m_defualt_index = 2;
-public:
-	InterpolationComboBox(QWidget* parent = nullptr);
-
-	void reset() { setCurrentIndex(m_defualt_index); }
-};
-
 
 
 
@@ -703,6 +697,7 @@ public:
 
 	void addLabel(QLabel* label)const;
 };
+
 
 
 class DoubleSpinBox : public QDoubleSpinBox {
@@ -727,17 +722,90 @@ private:
 
 
 
-
-class ComponentPushButton : public FlatCheckablePushButton {
-public:
+struct ComponentPushButton : public FlatCheckablePushButton {
 
 	ComponentPushButton(const QString& text, QWidget* parent = nullptr);
 
 	ComponentPushButton(const QIcon& icon, const QString& text, QWidget* parent = nullptr);
-private:
-	//void paintEvent(QPaintEvent* event);
 };
 
+
+
+class CollapsableWidget : public QWidget {
+	Q_OBJECT
+
+private:
+	const int m_titlebar_height = 30;
+	QRect m_titlebar_rect;
+
+	bool m_collapsed = false;
+	CheckBox* m_checkbox = nullptr;
+	QLabel* m_label = nullptr;
+	FlatPushButton* m_collapse_pb = nullptr;
+	QWidget* m_draw_area = nullptr;
+	int m_section_height = 200;
+	QPixmap m_collapse_icon;
+	QPixmap m_expand_icon;
+
+protected:
+	using QWidget::resize;
+	using QWidget::setGeometry;
+	using QWidget::setMinimumSize;
+	using QWidget::setMinimumHeight;
+	using QWidget::setMinimumWidth;
+
+public:
+	CollapsableWidget(const QString txt, bool checkable, QWidget* parent = nullptr);
+
+	void setSectionHeight(int h) { resize(width(), (m_section_height = h) + m_titlebar_height); }
+
+	virtual void setWidth(int w) { resize(w, this->height()); }
+
+	QWidget* drawArea()const { return m_draw_area; }
+
+	void setArrowColor(const QColor& color);
+
+	void setTitle(const QString& txt) { m_label->setText(txt); m_label->adjustSize(); }
+
+	void setChecked(bool v) {
+
+		if (m_checkbox) {
+			m_checkbox->setChecked(v);
+			m_draw_area->setEnabled(v);
+		}
+	}
+
+	void enableItems(bool v) {
+
+		if (m_checkbox) {
+			m_checkbox->setEnabled(v);
+			if (m_checkbox->isChecked())
+				m_draw_area->setEnabled(v);
+		}
+		else
+			m_draw_area->setEnabled(v);
+	}
+
+signals:
+	void clicked(bool check);
+
+	void heightChanged(int delta);
+
+	void expanded();
+
+	void collapsed();
+
+public slots:
+	void collapse();
+
+	void expand();
+private:
+	void mousePressEvent(QMouseEvent* e);
+
+	void resizeEvent(QResizeEvent* e);
+
+	void paintEvent(QPaintEvent* e);
+};
 
 
 
@@ -754,6 +822,7 @@ private:
 };
 
 
+
 class ListWidget : public QListWidget {
 
 public:
@@ -761,7 +830,8 @@ public:
 };
 
 
-class FileSelection : public QWidget {
+
+/*class FileSelection : public QWidget {
 
 	std::vector<std::filesystem::path> m_paths;
 
@@ -794,4 +864,42 @@ public:
 	void onClearList();
 
 	const std::vector<std::filesystem::path>& FilePaths()const { return m_paths; }
+};*/
+
+
+
+class GraphicsScene : public QGraphicsScene {
+	Q_OBJECT
+
+private:
+	std::array<QGraphicsLineItem*, 2> m_cursor_lines = { nullptr,nullptr };
+	QPen m_cursor_pen;
+	QColor m_cursor_color = { 150,69,255 };
+
+public:
+signals:
+	void cursorLeave();
+
+public:
+	GraphicsScene(const QRectF& scene_rect, QObject* parent = nullptr);
+
+	void setCursorColor(const QColor& color) { m_cursor_pen.setColor(color); }
+
+	void setCursorThickness(int t) { m_cursor_pen.setWidth(t); }
+
+	void clearScene(bool draw_grid = true);
+
+protected:
+	void drawCursor(const QPoint& p);
+
+	void removeCursor();
+
+	void moveCursor(const QPoint& dst);
+
+	//protected:
+	virtual void drawGrid() {}
+
+	virtual void mouseMoveEvent(QGraphicsSceneMouseEvent* e) override;
+
+	virtual bool eventFilter(QObject* obj, QEvent* e) override;
 };

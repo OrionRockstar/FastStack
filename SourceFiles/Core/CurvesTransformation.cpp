@@ -10,19 +10,6 @@ void CurveTransform::setDataPoints(ColorComponent comp, std::vector<QPointF> poi
 	curve(comp).setDataPoints(points);
 }
 
-void CurveTransform::computeCoefficients(ColorComponent comp) {
-	curve(comp).computeCoeffecients();
-}
-
-void CurveTransform::interpolateValues(ColorComponent comp, std::vector<double>& values)const {
-
-	if (m_comp_curves[int(comp)].isIdentity())
-		return;
-
-	for (auto& val : values) 
-		val = m_comp_curves[int(comp)].interpolate(val);
-}
-
 template<typename T>
 void CurveTransform::apply(Image<T>& img) {
 
@@ -34,7 +21,7 @@ void CurveTransform::apply(Image<T>& img) {
 			p = Pixel<T>::toType(math::clip(curve.interpolate(Pixel<float>::toType(p))));
 	};
 
-	CCR RGB_K = ccurve(CC::rgb_k);
+	CCR RGB_K = curve(CC::rgb_k);
 
 	if (!RGB_K.isIdentity()) {
 
@@ -45,9 +32,9 @@ void CurveTransform::apply(Image<T>& img) {
 	if (img.channels() == 1)
 		return;
 
-	CCR red = ccurve(CC::red);
-	CCR green = ccurve(CC::green);
-	CCR blue = ccurve(CC::blue);
+	CCR red = curve(CC::red);
+	CCR green = curve(CC::green);
+	CCR blue = curve(CC::blue);
 
 	if (!red.isIdentity() || !green.isIdentity() || !blue.isIdentity()) {
 		std::thread(applyChannel, red, 0).join();
@@ -55,9 +42,9 @@ void CurveTransform::apply(Image<T>& img) {
 		std::thread(applyChannel, blue, 2).join();
 	}
 
-	CCR Lightness = ccurve(CC::Lightness);
-	CCR a = ccurve(CC::a);
-	CCR b = ccurve(CC::b);
+	CCR Lightness = curve(CC::Lightness);
+	CCR a = curve(CC::a);
+	CCR b = curve(CC::b);
 
 	if (!Lightness.isIdentity() || !a.isIdentity() || !b.isIdentity()) {
 
@@ -77,7 +64,7 @@ void CurveTransform::apply(Image<T>& img) {
 
 
 
-	CCR c = ccurve(CC::c);
+	CCR c = curve(CC::c);
 
 	if (!c.isIdentity()) {
 
@@ -97,8 +84,8 @@ void CurveTransform::apply(Image<T>& img) {
 
 
 
-	CCR Hue = ccurve(CC::hue);
-	CCR Saturation = ccurve(CC::saturation);
+	CCR Hue = curve(CC::hue);
+	CCR Saturation = curve(CC::saturation);
 
 	if (!Hue.isIdentity() || !Saturation.isIdentity()) {
 #pragma omp parallel for num_threads(3)

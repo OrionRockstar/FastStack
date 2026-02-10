@@ -26,7 +26,7 @@ void ImageFile::resizeBuffer(std::streamsize size) {
 }
 
 void ImageFile::open(std::filesystem::path path) {
-	m_stream.open(path, std::ios::in | std::ios::out | std::ios::binary);
+	m_stream.open(path, std::ios::in | std::ios::binary);
 }
 
 void ImageFile::create(std::filesystem::path path) {

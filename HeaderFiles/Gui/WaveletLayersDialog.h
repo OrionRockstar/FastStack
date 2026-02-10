@@ -1,13 +1,14 @@
 #pragma once
 #include "Wavelet.h"
 #include "ProcessDialog.h"
+#include "SpecializedWidgets.h"
 
 class WaveletLayersDialog : public ProcessDialog {
 
 	WaveletLayerCreator m_wavelet;
 
 	SpinBox* m_layers_sb = nullptr;
-	ComboBox* m_scaling_func_combo = nullptr;
+	ScalingFunctionCombo* m_scaling_combo = nullptr;
 	CheckBox* m_residual_cb = nullptr;
 
 public:

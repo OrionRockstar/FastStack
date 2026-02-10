@@ -36,9 +36,9 @@ public:
 	}
 
 	void show() {
-		if (isHidden())
-			QLabel::show();
+		//if (isHidden())
 		this->move(QCursor::pos() + QPoint(10, 20));
+		QLabel::show();
 		m_timer.start();
 	}
 
@@ -355,7 +355,9 @@ class VolumeControl : public QWidget {
 
 	QLabel* m_label = nullptr;
 	Slider* m_slider = nullptr;
-	ToolTip* m_tooltip = nullptr;
+	QWidget* m_handle;
+
+	std::unique_ptr<ToolTip> m_tooltip;
 
 public:
 	VolumeControl(QWidget* parent = nullptr);

@@ -44,6 +44,8 @@ void AHD::addTargetMedian() {
     auto joined = [this](bool v) {
         v = !v;
         float t = m_target_red_inp->valuef();
+
+        m_target_red_inp->setLabelText(m_txt[v]);
         m_target_green_inp->setValue(t);
         m_target_green_inp->setEnabled(v);
         m_ah.setTargetMedian(CC::green, t);

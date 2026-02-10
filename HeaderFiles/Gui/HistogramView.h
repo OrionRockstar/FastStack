@@ -16,8 +16,7 @@ public:
 
 
 
-
-
+//create custom histogram scene
 class HistogramView : public QGraphicsView {
 	Q_OBJECT
 
@@ -29,14 +28,14 @@ public:
 		dots
 	};
 private:
-	QGraphicsScene* m_gs = nullptr;
+	GraphicsScene* m_gs = nullptr;
 
 	ColorComponent m_comp = ColorComponent::rgb_k;
 
 	HistogramVector m_histograms;
 
 	QPoint m_cursor_pos;
-	std::array<QGraphicsLineItem*, 2> m_cursor_lines = { nullptr,nullptr };
+	//std::array<QGraphicsLineItem*, 2> m_cursor_lines = { nullptr,nullptr };
 
 	int m_scale = 1;
 	int m_old_scale = 1;
@@ -51,6 +50,7 @@ private:
 	int m_offsety = 0;
 
 	GraphStyle m_graph_style = GraphStyle::line;
+	QList<QGraphicsItem*> m_hist_items;
 
 protected:
 	const std::array<QPen, 4> m_pens = { QPen(Qt::red), {Qt::green}, {Qt::blue}, {Qt::white} };
@@ -91,11 +91,11 @@ private:
 
 	void emitHistogramValue(const QPoint& p);
 
-	void removeCursor();
+	//void drawCursor(const QPoint& p);
 
-	void drawCursor(const QPoint& p);
+	//void removeCursor();
 
-	void moveCursor(const QPoint& dst);
+	//void moveCursor(const QPoint& dst);
 
 	void drawGrid();
 

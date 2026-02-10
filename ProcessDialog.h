@@ -85,7 +85,9 @@ public:
 
 
 
-class ProgressSignal: public QObject {
+//rename to ProgressBar
+//not really needed if using new process signals
+class ProgressSignals: public QObject {
 	Q_OBJECT
 
 public:
@@ -98,42 +100,16 @@ signals:
 };
 
 
-/*class CollapsableSection : public QWidget {
-	Q_OBJECT
-
-	QWidget* m_widget;
-	QPushButton* m_pb;
-public:
-	CollapsableSection(const QString& title, int width, QWidget* parent, bool checkable = false) : QWidget(parent) {
-
-		this->resize(width, 25);
-
-		QLabel* label = new QLabel(title, this);
-		label->move(30, 0);
-
-		m_pb = new QPushButton(this);
-		m_pb->setCheckable(true);
-		m_pb->setChecked(true);
-		m_pb->move(this->width() - 30, 0);
-		connect(m_pb, &QPushButton::clicked, this, [this](bool v) { emit clicked(v); });
-	}
-	signals:
-	void clicked(bool v);
-
-public:
-	void addWidget(QWidget* widget) { m_widget = widget; }
-};*/
-
-
 
 class ProgressDialog : public QProgressDialog {
 	Q_OBJECT
 
 public:
-	ProgressDialog(QWidget* parent = nullptr);
+	//ProgressDialog(QWidget* parent = nullptr);
 
-	ProgressDialog(ProgressSignal* signal_object, QWidget* parent = nullptr);
+	ProgressDialog(ProgressSignals* signal_object, QWidget* parent = nullptr);
 };
+
 
 
 
@@ -147,15 +123,17 @@ class TextDisplay : public QDialog {
 public:
 	TextDisplay(const QString& title, QWidget* parent = nullptr);
 
+	//alignment
 	void displayMatrix(const Matrix& m);
 
+	//fidplay filenames and other intergration data
 	void displayText(const QString& txt);
 
+	//stacking
 	void displayProgress(int progress);
 
-	void setTextLine(const QString& txt);
-
-	void displayPSFData(uint16_t size, const PSF& psf);
+	//alignment
+	void displayPSFData(uint16_t star_nums, const PSF& psf);
 
 signals:
 	void onClose();
@@ -217,6 +195,10 @@ public:
 
 	bool isPreviewValid()const;
 
+	void changeHeightBy(int delta);
+
+	void connectCollapsableWidget(CollapsableWidget* cw);
+
 signals:
 	void processDropped();
 
@@ -233,12 +215,16 @@ private:
 
 	void onZoomWindowCreated();
 
+	void resizeEvent(QResizeEvent* e);
 protected:
 	Workspace* workspace()const { return m_workspace; }
 
+	//make private?
 	void applytoPreview();
 
 	void startTimer()const { m_timer->start(); }
+
+	void startTimer(uint32_t msec)const { m_timer->start(msec); }
 
 	void setDefaultTimerInterval(int msec) {
 		m_timer->setDefaultInterval(msec);

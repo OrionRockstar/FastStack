@@ -53,6 +53,8 @@ public:
 
 	FITS() : ImageFile(Type::FITS) {};// = default;
 
+	FITS(const std::filesystem::path& path);// = default;
+
 	FITS(FITS&& other) noexcept : ImageFile(std::move(other)) {
 		m_data_pos = other.m_data_pos;
 	}

@@ -113,7 +113,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="ImageFile.cpp" />
+    <ClCompile Include="SourceFiles\ImageFile.cpp" />
+    <ClCompile Include="NoiseReductionDialog.cpp" />
     <ClCompile Include="SourceFiles\Core\Histogram.cpp" />
     <ClCompile Include="SourceFiles\Gui\HistogramView.cpp" />
     <ClCompile Include="SourceFiles\Gui\SubWindow.cpp" />
@@ -197,6 +198,7 @@
     <ClCompile Include="SourceFiles\Gui\Workspace.cpp" />
     <ClCompile Include="SourceFiles\Gui\StarMaskDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\WaveletLayersDialog.cpp" />
+    <ClCompile Include="SpecializedWidgets.cpp" />
     <QtRcc Include="FastStack.qrc" />
     <QtUic Include="FastStack.ui" />
     <QtMoc Include="FastStack.h" />
@@ -204,6 +206,7 @@
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <QtMoc Include="SpecializedWidgets.h" />
     <ClInclude Include="HeaderFiles\Gui\ExponentialTransformationDialog.h" />
     <ClInclude Include="HeaderFiles\Core\ExponentialTransformation.h" />
     <ClInclude Include="HeaderFiles\Gui\ChannelCombinationDialog.h" />
@@ -212,6 +215,8 @@
     <ClInclude Include="HeaderFiles\Gui\WaveletLayersDialog.h" />
     <ClInclude Include="HeaderFiles\Core\SCNR.h" />
     <ClInclude Include="HeaderFiles\Gui\SCNRDialog.h" />
+    <QtMoc Include="ProcessSignals.h" />
+    <ClInclude Include="resource.h" />
     <QtMoc Include="HeaderFiles\Gui\RangeMaskDialog.h" />
     <QtMoc Include="HeaderFiles\Gui\Workspace.h" />
     <QtMoc Include="HeaderFiles\Gui\ASinhStretchDialog.h" />
@@ -260,7 +265,7 @@
     <ClInclude Include="HeaderFiles\Gui\ImageGeometryDialogs.h" />
     <ClInclude Include="HeaderFiles\ImageIntegrationProcess.h" />
     <QtMoc Include="HeaderFiles\ImageWindow.h" />
-    <QtMoc Include="HeaderFiles\Core\ImageStacking.h" />
+    <ClInclude Include="HeaderFiles\Core\ImageStacking.h" />
     <QtMoc Include="HeaderFiles\Gui\ImageStackingDialog.h" />
     <ClInclude Include="HeaderFiles\Core\Interpolator.h" />
     <ClInclude Include="HeaderFiles\Core\LocalHistogramEqualization.h" />
@@ -277,6 +282,7 @@
     <QtMoc Include="HeaderFiles\MediaPlayerDialog.h" />
     <QtMoc Include="HeaderFiles\Gui\HistogramView.h" />
     <QtMoc Include="HeaderFiles\Gui\SubWindow.h" />
+    <QtMoc Include="NoiseReductionDialog.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="HeaderFiles\Core\RGBColorSpace.h" />
     <QtMoc Include="HeaderFiles\SaveFileOptionsWindows.h" />
@@ -294,6 +300,9 @@
   <ItemGroup>
     <None Include=".gitattributes" />
     <None Include=".gitignore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="FastStack.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">

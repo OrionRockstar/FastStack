@@ -28,6 +28,7 @@
 
 
 //
+#include "NoiseReductionDialog.h"
 #include "WaveletLayersDialog.h"
 #include "StarAlignment.h"
 
@@ -218,6 +219,7 @@ private:
 
 
 class MorphologyMenu : public Menu {
+
     std::unique_ptr<MorphologicalTransformationDialog> m_mtd;
     std::unique_ptr<BilateralFilterDialog> m_bfd;
     std::unique_ptr<GaussianFilterDialog> m_gfd;
@@ -256,14 +258,17 @@ private:
 
 
 class WaveletTransformationMenu : public Menu {
-    Q_OBJECT
+    
 
-    std::unique_ptr<WaveletLayersDialog> m_wld = nullptr;
+    std::unique_ptr<NoiseReductionDialog> m_nrd;
+    std::unique_ptr<WaveletLayersDialog> m_wld;
 
 public:
     WaveletTransformationMenu(Workspace* workspace, QWidget* parent = nullptr);
 
 private:
+    void noiseReductionSelection();
+
     void waveletLayersSelection();
 };
 

@@ -4,24 +4,11 @@
 
 
 using LRGBCD = LRGBCombinationDialog;
-//crashing
-LRGBCD::LRGBCombinationDialog(Workspace* workspace) : ProcessDialog("LRGBCombination", { 400,275 }, workspace, false, false) {
 
-    m_toolbox = new QToolBox(drawArea());
-    m_toolbox->setBackgroundRole(QPalette::Window);
-
-    m_pal.setColor(QPalette::ButtonText, Qt::white);
-    m_toolbox->setPalette(m_pal);
-    m_pal.setColor(QPalette::ButtonText, Qt::black);
-
-    m_toolbox->move(10, 10);
-    m_toolbox->setFixedWidth(380);
+LRGBCD::LRGBCombinationDialog(Workspace* workspace) : ProcessDialog("LRGBCombination", { 400,400 }, workspace, false, false) {
 
     addImageSelection();
-    m_toolbox->addItem(m_image_selection_gb, "Image Selection");
-
     addImageWeights();
-    m_toolbox->addItem(m_image_weight_gb, "Image Weights");
 
     this->show();
 }
@@ -75,9 +62,11 @@ void LRGBCD::onImageWindowClosed() {
 
 void LRGBCD::addImageSelection() {
 
-    m_image_selection_gb = new GroupBox(this);
-    m_image_selection_layout = new QGridLayout;
-
+    m_image_selection_gb = new GroupBox(drawArea());
+    m_image_selection_gb->move(10, m_image_selection_gb->y());
+    m_image_selection_layout = new QGridLayout();
+    m_image_selection_layout->setHorizontalSpacing(42);
+    m_image_selection_layout->setVerticalSpacing(10);
     addLumInputs();
     addRedInputs();
     addGreenInputs();
@@ -94,7 +83,7 @@ void LRGBCD::addImageSelection() {
     }
 
     m_image_selection_gb->setLayout(m_image_selection_layout);
-    m_image_selection_gb->layout()->setContentsMargins(10, 20, 10, 15);
+    m_image_selection_gb->layout()->setContentsMargins(10, 15, 5, 10);
 }
 
 void LRGBCD::addLumInputs() {
@@ -105,10 +94,8 @@ void LRGBCD::addLumInputs() {
     connect(m_lum_cb, &QCheckBox::clicked, this, [this](bool v) { m_lrgbc.enableLum(v); });
 
     m_lum_combo = new ImageComboBox(this);
-    m_lum_combo->setPalette(m_pal);
     m_lum_combo->setFixedWidth(250);
     m_image_selection_layout->addWidget(m_lum_combo, 0, 1);
-    m_lum_combo->addItem("No Selected Image", 0);
 
     connect(m_lum_combo, &QComboBox::activated, this, [this]() { m_lrgbc.setLum(m_lum_combo->currentImage()); });
 }
@@ -121,10 +108,8 @@ void LRGBCD::addRedInputs() {
     connect(m_red_cb, &QCheckBox::clicked, this, [this](bool v) { m_lrgbc.channelCombination().enableRed(v); });
 
     m_red_combo = new ImageComboBox(this);
-    m_red_combo->setPalette(m_pal);
     m_red_combo->setFixedWidth(250);
     m_image_selection_layout->addWidget(m_red_combo, 1, 1);
-    m_red_combo->addItem("No Selected Image", 0);
 
     connect(m_red_combo, &QComboBox::activated, this, [this]() { m_lrgbc.channelCombination().setRed(m_red_combo->currentImage()); });
 }
@@ -138,10 +123,8 @@ void LRGBCD::addGreenInputs() {
     connect(m_green_cb, &QCheckBox::clicked, this, [this](bool v) { m_lrgbc.channelCombination().enableGreen(v); });
 
     m_green_combo = new ImageComboBox(this);
-    m_green_combo->setPalette(m_pal);
     m_green_combo->setFixedWidth(250);
     m_image_selection_layout->addWidget(m_green_combo, 2, 1);
-    m_green_combo->addItem("No Selected Image", 0);
 
     connect(m_green_combo, &QComboBox::activated, this, [this]() { m_lrgbc.channelCombination().setGreen(m_green_combo->currentImage()); });
 }
@@ -154,130 +137,51 @@ void LRGBCD::addBlueInputs() {
     connect(m_blue_cb, &QCheckBox::clicked, this, [this](bool v) { m_lrgbc.channelCombination().enableBlue(v); });
 
     m_blue_combo = new ImageComboBox(this);
-    m_blue_combo->setPalette(m_pal);
     m_blue_combo->setFixedWidth(250);
     m_image_selection_layout->addWidget(m_blue_combo, 3, 1);
-    m_blue_combo->addItem("No Selected Image", 0);
 
     connect(m_blue_combo, &QComboBox::activated, this, [this]() { m_lrgbc.channelCombination().setBlue(m_blue_combo->currentImage()); });
 }
 
 void LRGBCD::addImageWeights() {
 
-    m_image_weight_gb = new GroupBox(this);
+    m_image_weight_cw = new CollapsableWidget("Image Weights", false, drawArea());
+    m_image_weight_cw->setWidth(drawArea()->width() - 20);
+    m_image_weight_cw->setSectionHeight(170);
+    m_image_weight_cw->move(10, 190);
+    connectCollapsableWidget(m_image_weight_cw);
 
-    m_image_weight_layout = new QGridLayout;
-    addLWeightInputs();
-    addRWeightInputs();
-    addGWeightInputs();
-    addBWeightInputs();
+    auto da = m_image_weight_cw->drawArea();
+    auto val = new DoubleValidator(0.0, 1.0, 2);
+    m_lumw_inp = new DoubleInput("L:   ", 1.0, val, da, 100);
+    m_lumw_inp->move(60, 10);
+    m_lumw_inp->setSliderWidth(200);
+    auto lum = [this]() { m_lrgbc.setLumWeight(m_lumw_inp->value()); };
+    connect(m_lumw_inp, &InputBase::actionTriggered, this, lum);
+    connect(m_lumw_inp, &InputBase::editingFinished, this, lum);
 
-    m_image_weight_gb->setLayout(m_image_weight_layout);
-    m_image_weight_gb->layout()->setContentsMargins(10, 20, 10, 15);
-}
+    m_redw_inp = new DoubleInput("R:   ", 1.0, val, da, 100);
+    m_redw_inp->move(60, 50);
+    m_redw_inp->setSliderWidth(200);
+    auto red = [this]() { m_lrgbc.setRedWeight(m_redw_inp->value()); };
+    connect(m_redw_inp, &InputBase::actionTriggered, this, red);
+    connect(m_redw_inp, &InputBase::editingFinished, this, red);
 
-void LRGBCD::addLWeightInputs() {
+    m_greenw_inp = new DoubleInput("G:   ", 1.0, val, da, 100);
+    m_greenw_inp->move(60, 90);
+    m_greenw_inp->setSliderWidth(200);
+    auto green = [this]() { m_lrgbc.setGreenWeight(m_greenw_inp->value()); };
+    connect(m_greenw_inp, &InputBase::actionTriggered, this, green);
+    connect(m_greenw_inp, &InputBase::editingFinished, this, green);
 
-    m_lum_le = new DoubleLineEdit(m_lrgbc.lumWeight() , new DoubleValidator(0.0, 1.0, 6), this);
-    //m_lum_le->setValue(1.0);
-    m_image_weight_layout->addWidget(new QLabel("Lum", this), 0, 0);
-    m_image_weight_layout->addWidget(m_lum_le, 0, 1);
+    m_bluew_inp = new DoubleInput("B:   ", 1.0, val, da, 100);
+    m_bluew_inp->move(60, 130);
+    m_bluew_inp->setSliderWidth(200);
+    auto blue = [this]() { m_lrgbc.setBlueWeight(m_bluew_inp->value()); };
+    connect(m_bluew_inp, &InputBase::actionTriggered, this, blue);
+    connect(m_bluew_inp, &InputBase::editingFinished, this, blue);
 
-    m_lum_slider = new Slider(this);
-    m_lum_slider->setFixedWidth(200);
-    m_lum_slider->setRange(0, 200);
-    m_lum_slider->setValue(200);
-    m_image_weight_layout->addWidget(m_lum_slider, 0, 2);
-
-    auto ef = [this]() {
-        double w = m_lum_le->value();
-        m_lrgbc.setLumWeight(w);
-        m_lum_slider->setValue(w * 200); };
-    connect(m_lum_le, &QLineEdit::editingFinished, this, ef);
-
-    auto at = [this](int action) {
-        double w = m_lum_slider->sliderPosition() / 200.0;
-        m_lrgbc.setLumWeight(w);
-        m_lum_le->setValue(w); };
-    connect(m_lum_slider, &QSlider::actionTriggered, this, at);
-}
-
-void LRGBCD::addRWeightInputs() {
-
-    m_red_le = new DoubleLineEdit(1.0,new DoubleValidator(0.0, 1.0, 6), this);
-    //m_red_le->setValue(1.0);
-    m_image_weight_layout->addWidget(new QLabel("Red", this), 1, 0);
-    m_image_weight_layout->addWidget(m_red_le, 1, 1);
-
-    m_red_slider = new Slider(this);
-    m_red_slider->setFixedWidth(200);
-    m_red_slider->setRange(0, 200);
-    m_red_slider->setValue(200);
-    m_image_weight_layout->addWidget(m_red_slider, 1, 2);
-
-    auto ef = [this]() {
-        double w = m_red_le->value();
-        m_lrgbc.setRedWeight(w);
-        m_red_slider->setValue(w * 200); };
-    connect(m_red_le, &QLineEdit::editingFinished, this, ef);
-
-    auto at = [this](int action) {
-        double w = m_red_slider->sliderPosition() / 200.0;
-        m_lrgbc.setRedWeight(w);
-        m_red_le->setValue(w); };
-    connect(m_red_slider, &QSlider::actionTriggered, this, at);
-}
-
-void LRGBCD::addGWeightInputs() {
-
-    m_green_le = new DoubleLineEdit(1.0, new DoubleValidator(0.0, 1.0, 6), this);
-    //m_green_le->setValue(1.0);
-    m_image_weight_layout->addWidget(new QLabel("Green", this), 2, 0);
-    m_image_weight_layout->addWidget(m_green_le, 2, 1);
-
-    m_green_slider = new Slider(this);
-    m_green_slider->setFixedWidth(200);
-    m_green_slider->setRange(0, 200);
-    m_green_slider->setValue(200);
-    m_image_weight_layout->addWidget(m_green_slider, 2, 2);
-
-    auto ef = [this]() {
-        double w = m_green_le->value();
-        m_lrgbc.setGreenWeight(w);
-        m_green_slider->setValue(w * 200); };
-    connect(m_green_le, &QLineEdit::editingFinished, this, ef);
-
-    auto at = [this](int action) {
-        double w = m_green_slider->sliderPosition() / 200.0;
-        m_lrgbc.setGreenWeight(w);
-        m_green_le->setValue(w); };
-    connect(m_green_slider, &QSlider::actionTriggered, this, at);
-}
-
-void LRGBCD::addBWeightInputs() {
-
-    m_blue_le = new DoubleLineEdit(1.0, new DoubleValidator(0.0, 1.0, 6), this);
-    //m_blue_le->setValue(1.0);
-    m_image_weight_layout->addWidget(new QLabel("Blue", this), 3, 0);
-    m_image_weight_layout->addWidget(m_blue_le, 3, 1);
-
-    m_blue_slider = new Slider(this);
-    m_blue_slider->setFixedWidth(200);
-    m_blue_slider->setRange(0, 200);
-    m_blue_slider->setValue(200);
-    m_image_weight_layout->addWidget(m_blue_slider, 3, 2);
-
-    auto ef = [this]() {
-        double w = m_blue_le->value();
-        m_lrgbc.setBlueWeight(w);
-        m_blue_slider->setValue(w * 200); };
-    connect(m_blue_le, &QLineEdit::editingFinished, this, ef);
-
-    auto at = [this](int action) {
-        double w = m_blue_slider->sliderPosition() / 200.0;
-        m_lrgbc.setBlueWeight(w);
-        m_blue_le->setValue(w); };
-    connect(m_blue_slider, &QSlider::actionTriggered, this, at);
+    m_image_weight_cw->collapse();
 }
 
 void LRGBCD::addChrominaceNRInputs() {
@@ -302,17 +206,10 @@ void LRGBCD::resetDialog() {
     m_blue_cb->setChecked(cc.isBlueEnabled());
     m_blue_combo->setCurrentIndex(0);
 
-    m_lum_le->setValue(m_lrgbc.lumWeight());
-    emit m_lum_le->editingFinished();
-
-    m_red_le->setValue(m_lrgbc.redWeight());
-    emit m_red_le->editingFinished();
-
-    m_green_le->setValue(m_lrgbc.greenWeight());
-    emit m_green_le->editingFinished();
-
-    m_blue_le->setValue(m_lrgbc.blueWeight());
-    emit m_blue_le->editingFinished();
+    m_lumw_inp->reset();
+    m_redw_inp->reset();
+    m_greenw_inp->reset();
+    m_bluew_inp->reset();
 }
 
 void LRGBCD::apply() {

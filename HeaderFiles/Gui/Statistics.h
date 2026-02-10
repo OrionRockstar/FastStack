@@ -41,7 +41,9 @@ private:
 	StarDetector m_sd;
 	const Image8* m_img;
 
+	const QString stars_txt = "Stars Detected: ";
 	QLabel* m_stars_detected = nullptr;
+	const QString fwhm_txt = "Average FWHM: ";
 	QLabel* m_average_FWHM = nullptr;
 
 	PSFVector m_psf_vector;
@@ -170,7 +172,7 @@ class StatisticsDialog : public Dialog {
 	const QStringList m_stat_labels = { "Px Count","Mean","Median","StdDev","AvgDev","MAD","Minimum","Maximum","","" };
 
 public:
-	StatisticsDialog(const QString& img_name, const Statistics::StatsVector& statsvector, int precision, QWidget* parent);
+	StatisticsDialog(const QString& img_name, const Statistics::StatsVector& statsvector, QWidget* parent = nullptr);
 
 	void updateStats(const Statistics::StatsVector& statsvector);
 

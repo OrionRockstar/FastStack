@@ -10,6 +10,14 @@
 class CurveTransformScene : public CurveScene {
 	CurveTransform* m_ctp;
 
+	std::array<QColor, 10> m_color = { QColor{255,000,000}, {000,255,000}, {000,000,255}, {255,255,255}, {255,255,255},
+										 {255,127,000}, {000,255,127}, {255,000,128}, {255,255,0}, {178,102,255} };
+
+	ColorComponent m_comp = ColorComponent::rgb_k;
+	std::array<CurveItem*, 10> m_curve_items;
+
+
+	CurveItem* curve()const override { return m_curve_items[int(m_comp)]; }
 public:
 	CurveTransformScene(CurveTransform* ctp, QRect rect, QWidget* parent);
 
@@ -17,24 +25,24 @@ public:
 
 	void onCurveTypeChange(int id);
 
-	void onUpdatePoint(QPointF point)override;
+	QColor color(ColorComponent comp) { return m_color[int(comp)]; }
 
-private:
-	void renderCurve(CurveItem* curve);
+	CurveItem* curveItem()const {
+		return m_curve_items[int(m_comp)];
+	}
 
-	void mousePressEvent(QGraphicsSceneMouseEvent* event)override;
+	ColorComponent currentComponent()const { return m_comp; }
 
-	void mouseMoveEvent(QGraphicsSceneMouseEvent* event)override;
+	void changeComponent(int id);
 
-	void mouseReleaseEvent(QGraphicsSceneMouseEvent* event)override;
-
+	void resetScene();
 };
 
 
 
-class CurveGraphicsView : public QGraphicsView {
 
-	CurveTransformScene* m_cts;
+
+class CurveGraphicsView : public QGraphicsView {
 
 	struct Axis {
 		QImage x_axis = QImage(0, 0, QImage::Format::Format_ARGB32);
@@ -44,7 +52,7 @@ class CurveGraphicsView : public QGraphicsView {
 	std::array<Axis, 10> m_color_axis;
 
 public:
-	CurveGraphicsView(QGraphicsScene* scene, QWidget* parent);
+	CurveGraphicsView(CurveTransformScene* scene, QWidget* parent);
 
 	void loadAxis();
 
@@ -61,7 +69,7 @@ class CurvesTransformationDialog : public ProcessDialog {
 private:
 	CurveTransform m_ct;
 
-	CurveTransformScene* m_cs;
+	CurveTransformScene* m_curve_scene;
 	CurveGraphicsView* m_gv;
 
 	QButtonGroup* m_component_bg;
@@ -76,18 +84,7 @@ private:
 public:
 	CurvesTransformationDialog(Workspace* parent = nullptr);
 
-public slots:
-	void onItemARC();
-
-	void onEditingFinished_io();
-
-	void onCurrentPos(QPointF point);
-
-signals:
-	void updatePoint(QPointF point);
-
 private:
-
 	void addComponentSelection();
 
 	void addPointLineEdits();

@@ -4,13 +4,15 @@
 
 class Homography {
 
+	static HomographyMatrix toHomography(const Matrix& hv);
+
 	//random number vector generator
 	static std::vector<int> RNVG(int max_num);
 
-	static Matrix computeInitialHomography(const StarPairVector& spv);
+	static HomographyMatrix computeInitialHomography(const StarPairVector& spv);
 
-	static Matrix computeFinalHomography(const StarPairVector& spv);
+	static HomographyMatrix computeFinalHomography(const StarPairVector& spv);
 
 public:
-	static Matrix computeHomography(const StarPairVector& starpairs);
+	static HomographyMatrix computeHomography(const StarPairVector& starpairs);
 };

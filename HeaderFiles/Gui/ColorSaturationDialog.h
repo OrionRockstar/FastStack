@@ -4,27 +4,41 @@
 #include "ProcessDialog.h"
 
 
+class ColorSaturationCurveItem : public CurveItem {
+
+public:
+	ColorSaturationCurveItem(Curve& curve, QGraphicsScene& scene);
+
+private:
+	void render()override;
+};
+
+
+
+
+
 class ColorSaturationScene : public CurveScene {
+
 	ColorSaturation* m_cs;
+	CurveItem* m_curve_item = nullptr;
 
 public:
 	ColorSaturationScene(ColorSaturation* cs, QRect rect, QWidget* parent);
 
-	void normalizePoint(QPointF& p);
+	void resetScene();
 
-	void resetScene() override;
+	void changeCurveType(int id);
 
-	void onCurveTypeChange(int id);
+	CurveItem* curveItem()const {
+		return m_curve_item;// m_curve_items[int(comp)];
+	}
+
+	void updateCurrentValue(QPointF v)override;
 
 private:
-	void renderCurve(CurveItem* curve);
+	QPointF currentValue()const override;
 
-	void mousePressEvent(QGraphicsSceneMouseEvent* event)override;
-
-	void mouseMoveEvent(QGraphicsSceneMouseEvent* event)override;
-
-	void mouseReleaseEvent(QGraphicsSceneMouseEvent* event)override;
-
+	CurveItem* curve()const { return m_curve_item; }
 };
 
 
@@ -49,6 +63,9 @@ private:
 
 	void paintEvent(QPaintEvent* e);
 };
+
+
+
 
 
 class ColorGraphicsView : public QGraphicsView {
@@ -79,7 +96,7 @@ class ColorSaturationDialog : public ProcessDialog {
 private:
 	ColorSaturation m_cs;
 
-	ColorSaturationScene* m_css;
+	ColorSaturationScene* m_curve_scene;
 	ColorGraphicsView* m_gv;
 
 	DoubleLineEdit* m_hue_le; //input
@@ -98,12 +115,6 @@ private:
 	CurveTypeButtonGroup* m_curve_type_bg;
 public:
 	ColorSaturationDialog(Workspace* parent);
-
-	void onItemARC();
-
-	void onCurrentPos(QPointF point);
-
-	void onValueChanged_scale(int value);
 
 private:
 	void addHueSaturation();

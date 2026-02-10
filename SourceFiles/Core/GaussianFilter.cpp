@@ -85,11 +85,11 @@ void GaussianFilter::setSigma(float sigma) {
 	m_kernel_dim = 2 * k_rad + 1;
 }
 
-/*void GaussianFilter::setKernelDimension(int kernel_dimension) {
+void GaussianFilter::setKernelDimension(int kernel_dimension) {
 	m_kernel_dim = kernel_dimension;
 	int k_rad = (m_kernel_dim - 1) / 2;
 	m_sigma = k_rad / 3.0348;
-}*/
+}
 
 std::vector<float> GaussianFilter::buildGaussianKernel_1D(uint32_t size, float sigma)const {
 
@@ -141,11 +141,11 @@ void GaussianFilter::apply(Image<T>& img) {
 
 #pragma omp parallel for firstprivate(window)
 		for (int x = 0; x < img.cols(); ++x) {
-			window.populateColWindow(temp, { x,0,0 });
+			window.populateColWindow(temp, { x,0,ch });
 			for (int y = 0; y < img.rows(); ++y) {
 
 				if (y != 0)
-					window.updateColWindow(temp, { x,y,0 });
+					window.updateColWindow(temp, { x,y,ch });
 
 				float sum = 0.0f;
 
@@ -156,8 +156,6 @@ void GaussianFilter::apply(Image<T>& img) {
 			}
 		}
 	}
-
-	img.normalize();
 }
 template void GaussianFilter::apply(Image8&);
 template void GaussianFilter::apply(Image16&);

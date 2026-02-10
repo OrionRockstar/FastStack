@@ -19,6 +19,7 @@ Workspace::Workspace(QWidget* parent) : QMdiArea(parent) {
 SubWindow* Workspace::addSubWindow(SubWindow* isw, Qt::WindowFlags windowFlags) {
 
     auto sw = QMdiArea::addSubWindow(isw, windowFlags);
+
     emit imageWindowCreated();
     sw->move(m_offsetx, m_offsety);
     m_offsetx += 10;
@@ -35,6 +36,7 @@ SubWindow* Workspace::addSubWindow(SubWindow* isw, Qt::WindowFlags windowFlags) 
 
 void Workspace::removeSubWindow(SubWindow* subwindow) {
 
+    //pass insubwindows as arg
     emit imageWindowClosed();
     QMdiArea::removeSubWindow(subwindow);
 
@@ -57,7 +59,6 @@ void Workspace::dragEnterEvent(QDragEnterEvent* event) {
 void Workspace::dropEvent(QDropEvent* event) {
     for (auto url : event->mimeData()->urls()) {
         std::filesystem::path path = url.toLocalFile().toStdString();
-
         Status status = ImageFileReader(this).read(path);
         if (!status)
             QMessageBox().information(this, "", status.m_message);

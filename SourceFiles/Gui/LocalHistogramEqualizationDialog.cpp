@@ -45,8 +45,8 @@ LHED::LocalHistogramEqualizationDialog(Workspace* parent) : ProcessDialog("Local
 void LHED::addKernelRadiusInputs() {
 
 	m_kr_input = new IntegerInput("Kernel Radius:   ", m_lhe.kernelRadius(), new IntValidator(16, 256), drawArea());
-	m_kr_input->onAction([this](int) {m_kr_input->setLineEditValue((m_kr_input->sliderValue() >> 1) << 1); });
-	m_kr_input->onEdited([this]() {m_kr_input->setSliderValue((m_kr_input->value() >> 1) << 1); });
+	m_kr_input->setSliderToLineEdit([this](int) {m_kr_input->setLineEditValue((m_kr_input->sliderValue() >> 1) << 1); });
+	m_kr_input->setLineEditToSlider([this]() {m_kr_input->setSliderValue((m_kr_input->value() >> 1) << 1); });
 	m_kr_input->move(125, 15);
 	m_kr_input->setLineEditWidth(65);
 	m_kr_input->setMaxLength(3);
@@ -72,11 +72,11 @@ void LHED::addContrastLimitInputs() {
 
 	m_contrast_input = new DoubleInput("Contrast Limit:   ", m_lhe.contrastLimit(), new DoubleValidator(0.0, 64, 1), drawArea());
 
-	m_contrast_input->onAction([this](int) {
+	m_contrast_input->setSliderToLineEdit([this](int) {
 		float c = m_contrast_input->sliderValue();
 		m_contrast_input->setLineEditValue((c < 20) ? c / 2 : c - 10);
 		});
-	m_contrast_input->onEdited([this]() {
+	m_contrast_input->setLineEditToSlider([this]() {
 		float c = m_contrast_input->valuef();
 		m_contrast_input->setSliderValue((c < 10.0f) ? c * 2 : c + 10);
 		});
@@ -131,7 +131,6 @@ void LHED::resetDialog() {
 	m_kr_input->reset();
 	m_contrast_input->reset();
 	m_amount_input->reset();
-
 	m_circular_cb->setChecked(true);
 
 	applytoPreview();
@@ -142,7 +141,7 @@ void LHED::apply() {
 	if (!workspace()->hasSubWindows())
 		return;
 
-	ProgressDialog* pd = new ProgressDialog(m_lhe.progressSignal(), this);
+	ProgressDialog* pd = new ProgressDialog(m_lhe.progressSignals(), this);
 
 	auto iwptr = imageRecast(workspace()->currentSubWindow()->widget());
 

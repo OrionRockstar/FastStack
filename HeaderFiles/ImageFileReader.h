@@ -1,17 +1,8 @@
 #pragma once
 #include "Image.h"
 #include "Workspace.h"
+#include "Maths.h"
 
-struct Status {
-	bool m_success = true;
-	QString m_message = "";
-
-	Status() = default;
-
-	Status(bool success, QString message) : m_success(success), m_message(message) {}
-
-	explicit operator bool()const { return m_success; }
-};
 
 template<typename T>
 static void ImagetoQImage(const Image<T>& src, QImage& dst) {

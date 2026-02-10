@@ -2,17 +2,18 @@
 #include "StarMask.h"
 #include "CustomWidgets.h"
 #include "ProcessDialog.h"
-
+#include "SpecializedWidgets.h"
 
 class StarMaskDialog : public ProcessDialog {
 
 	StarMask m_sm;
 
-	DoubleInput* m_sigmaK_input = nullptr;
-	DoubleInput* m_roundness_input = nullptr;
+	StarInputs::Threshold* m_threshold_inp = nullptr;
+	StarInputs::Roundness* m_roundness_inp = nullptr;
+	StarInputs::PSFCombo* m_psf_combo = nullptr;
+
 	DoubleInput* m_gblur_sigma_input = nullptr;
 
-	ComboBox* m_psf_combo = nullptr;
 	DoubleSpinBox* m_beta_sb = nullptr;
 	CheckBox* m_real_value_cb = nullptr;
 
@@ -20,10 +21,6 @@ public:
 	StarMaskDialog(Workspace* parent);
 
 private:
-	void addStarThresholdInputs();
-
-	void addRoundnessInputs();
-
 	void addGaussianBlurInputs();
 
 	void addPSFInputs();

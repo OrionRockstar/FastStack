@@ -11,9 +11,6 @@ class ImageCalibrator {
 	Image32 m_master_dark;
 	Image32 m_master_flat;
 
-	bool m_apply_dark = true;
-	bool m_apply_flat = true;
-
 	std::array<float, 3> m_flat_mean = { 0.0,0.0,0.0 };
 
 	void loadMasterDark();
@@ -22,35 +19,23 @@ class ImageCalibrator {
 public:
 	ImageCalibrator() = default;
 
-	/*ImageCalibrator operator=(const ImageCalibrator& other) {
+	ImageCalibrator(const ImageCalibrator& other) {
+
 		m_dark_path = other.m_dark_path;
 		m_flat_path = other.m_flat_path;
+	}
 
-		m_apply_dark = other.m_apply_dark;
-		m_apply_flat = other.m_apply_flat;
-
-		return *this;
-	}*/
-
+	void clearPaths() {
+		m_dark_path = "";
+		m_flat_path = "";
+	}
 
 	void setMasterDarkPath(const std::filesystem::path& dark_path) { m_dark_path = dark_path; }
 
 	void setMasterFlatPath(const std::filesystem::path& flat_path) { m_flat_path = flat_path; }
 
-	bool applyMasterDark()const { return m_apply_dark; }
-
-	void setApplyMasterDark(bool apply) { m_apply_dark = apply; }
-
-	bool applyMasterFlat()const { return m_apply_flat; }
-
-	void setApplyMasterFlat(bool apply) { m_apply_flat = apply; }
-
 	void calibrateImage(Image32& src);
 };
-
-
-
-
 
 
 

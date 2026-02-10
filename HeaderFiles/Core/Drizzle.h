@@ -3,6 +3,7 @@
 #include "Interpolator.h"
 #include "Maths.h"
 #include "ImageCalibration.h"
+#include "ImageIntegrationProcess.h"
 
 class Drizzle {
 
@@ -15,7 +16,7 @@ class Drizzle {
 	float s2 = m_drop * m_drop;
 
 	//float m_out_weight = 1.0f;
-	bool m_initial = true;
+	bool m_initial = false;
 
 public:
 	Drizzle() = default;
@@ -60,14 +61,12 @@ public:
 
 class DrizzleIntegrationProcesss {
 
-	ImageStackingSignal m_iss;
+	std::unique_ptr<ProcessSignals> m_ps = std::make_unique<ProcessSignals>();
 
 	Drizzle m_drizzle;
 	ImageCalibrator m_calibrator;
 
-	FileVector m_light_paths;
-	FileVector m_alignment_paths;
-	FileVector m_weight_paths;
+	std::vector<ImageStackingFiles> m_paths;
 
 	std::filesystem::path m_dark_path;
 	std::filesystem::path m_flat_path;
@@ -77,15 +76,9 @@ public:
 
 	Drizzle& drizzle() { return m_drizzle; }
 
-	ImageCalibrator& imageCalibrator() { return m_calibrator; }
+	ProcessSignals* processSignals()const { return m_ps.get(); }
 
-	const ImageStackingSignal* imageStackingSignal()const { return &m_iss; }
-
-	void setLightPaths(const FileVector& light_paths) { m_light_paths = light_paths; }
-
-	void setAlignmentPaths(const FileVector& alignment_paths) { m_alignment_paths = alignment_paths; }
-
-	void setWeightPaths(const FileVector& weight_paths) { m_weight_paths = weight_paths; }
+	void setPaths(const PathVector& alignment_paths, const std::filesystem::path& dark, const std::filesystem::path& flat);
 
 	Status drizzleImages(Image32& output);
 };

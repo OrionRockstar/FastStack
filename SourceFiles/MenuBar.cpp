@@ -263,7 +263,16 @@ void ImageTransformationsMenu::localHistogramEqualizationSelection() {
 WaveletTransformationMenu::WaveletTransformationMenu(Workspace* workspace, QWidget* parent) : Menu(workspace, parent) {
 
 	this->setTitle("Wavelet Transformation");
+	this->addAction(tr("Noise Reduction"), this, &WaveletTransformationMenu::noiseReductionSelection);
 	this->addAction(tr("Wavelet Layers"), this, &WaveletTransformationMenu::waveletLayersSelection);
+}
+
+void WaveletTransformationMenu::noiseReductionSelection() {
+
+	if (m_nrd == nullptr) {
+		m_nrd = std::make_unique<NoiseReductionDialog>(m_workspace);
+		connect(m_nrd.get(), &ProcessDialog::windowClosed, this, [this]() { m_nrd.reset(); });
+	}
 }
 
 void WaveletTransformationMenu::waveletLayersSelection() {
@@ -503,11 +512,11 @@ void MenuBar::SaveAs() {
 		bitmap.create(file_path);
 		switch (type) {
 		case ImageType::UBYTE:
-			return bitmap.Write(iw8->source());
+			return bitmap.write(iw8->source());
 		case ImageType::USHORT:
-			return bitmap.Write(iw16->source());
+			return bitmap.write(iw16->source());
 		case ImageType::FLOAT:
-			return bitmap.Write(iw32->source());
+			return bitmap.write(iw32->source());
 		}
 	}
 }

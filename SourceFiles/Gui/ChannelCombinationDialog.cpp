@@ -110,7 +110,6 @@ void CCD::addRedInputs() {
 
 	m_red_combo = new ImageComboBox(drawArea());
 	m_red_combo->setFixedWidth(250);
-	m_red_combo->addItem("No Selected Image", 0);
 	m_red_combo->move(300, 28);
 
 	connect(m_red_combo, &QComboBox::activated, this, [this]() { m_cc.setRed(m_red_combo->currentImage()); });
@@ -125,7 +124,6 @@ void CCD::addGreenInputs() {
 
 	m_green_combo = new ImageComboBox(drawArea());
 	m_green_combo->setFixedWidth(250);
-	m_green_combo->addItem("No Selected Image", 0);
 	m_green_combo->move(300, 68);
 
 	connect(m_green_combo, &QComboBox::activated, this, [this]() { m_cc.setGreen(m_green_combo->currentImage()); });
@@ -140,7 +138,6 @@ void CCD::addBlueInputs() {
 
 	m_blue_combo = new ImageComboBox(drawArea());
 	m_blue_combo->setFixedWidth(250);
-	m_blue_combo->addItem("No Selected Image", 0);
 	m_blue_combo->move(300, 108);
 
 	connect(m_blue_combo, &QComboBox::activated, this, [this]() { m_cc.setBlue(m_blue_combo->currentImage()); });

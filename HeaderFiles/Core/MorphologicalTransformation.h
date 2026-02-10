@@ -83,7 +83,7 @@ public:
 	};
 
 private:
-	ProgressSignal* m_ps = new ProgressSignal();
+	std::unique_ptr<ProgressSignals> m_ps = std::make_unique<ProgressSignals>();
 
 	int m_kernel_dim = 3;
 	int m_kernel_radius = (m_kernel_dim - 1) / 2;
@@ -103,7 +103,7 @@ public:
 
 	MorphologicalTransformation(Type filter_type) : m_morph_filter(filter_type) {}
 
-	ProgressSignal* progressSignal()const { return m_ps; }
+	ProgressSignals* progressSignals()const { return m_ps.get(); }
 
 	int kernelDimension()const { return m_kernel_dim; }
 
@@ -127,9 +127,9 @@ public:
 		m_selection = selection;
 	}
 
-	float blendAmount()const { return m_amount; }
+	float amount()const { return m_amount; }
 
-	void setBlendAmount(float amount) {
+	void setAmount(float amount) {
 		m_amount = amount;
 		m_orig_amount = 1.00 - m_amount;
 	}
@@ -143,8 +143,6 @@ public:
 	void invertMask();
 
 	void rotateMask();
-
-	ProgressSignal* signalObject()const  {return m_ps;}
 
 	std::vector<uint16_t> maskedLocations()const;
 

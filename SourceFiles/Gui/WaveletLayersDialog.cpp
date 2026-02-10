@@ -3,7 +3,6 @@
 #include "FastStack.h"
 
 
-
 WaveletLayersDialog::WaveletLayersDialog(Workspace* parent) : ProcessDialog("WaveletLayers", QSize(345, 100), parent, false, true, false) {
 
 	m_layers_sb = new SpinBox(drawArea());
@@ -17,13 +16,12 @@ WaveletLayersDialog::WaveletLayersDialog(Workspace* parent) : ProcessDialog("Wav
 	m_residual_cb->move(225, 17);
 	connect(m_residual_cb, &QCheckBox::clicked, this, [this](bool v) { m_wavelet.setResidual(v); });
 
-	m_scaling_func_combo = new ComboBox(drawArea());
-	m_scaling_func_combo->addItems({ "3x3 Linear Interpolation", "3x3 Small Scale", "5x5 B3 Spline","5x5 Gaussian" });
-	m_scaling_func_combo->setCurrentIndex(int(m_wavelet.scalingFuntion()));
-	m_scaling_func_combo->move(140, 55);
-	addLabel(m_scaling_func_combo, new QLabel("Scaling Function:", drawArea()));
+	m_scaling_combo = new ScalingFunctionCombo(drawArea());
+	m_scaling_combo->setCurrentIndex(m_scaling_combo->findFunction(m_wavelet.scalingFuntion()));
+	m_scaling_combo->move(140, 55);
+	addLabel(m_scaling_combo, new QLabel("Scaling Function:", drawArea()));
 
-	connect(m_scaling_func_combo, &QComboBox::activated, this, [this](int index) { m_wavelet.setScalingFuntion(Wavelet::ScalingFunction(index)); });
+	connect(m_scaling_combo, &QComboBox::activated, this, [this]() { m_wavelet.setScalingFuntion(m_scaling_combo->currentFunction()); });
 
 	this->show();
 }
@@ -34,7 +32,7 @@ void WaveletLayersDialog::resetDialog() {
 
 	m_layers_sb->setValue(m_wavelet.layers());
 	m_residual_cb->setChecked(false);
-	m_scaling_func_combo->setCurrentIndex(int(m_wavelet.scalingFuntion()));
+	m_scaling_combo->setCurrentIndex(m_scaling_combo->findFunction(m_wavelet.scalingFuntion()));
 }
 
 void WaveletLayersDialog::apply() {

@@ -35,19 +35,31 @@ public:
 
 int main(int argc, char *argv[])
 {
-
-    QGuiApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-    QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
-    //QGuiApplication::setHighDdpiScaleFactorRoundingPolicy();
-    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::RoundPreferFloor);
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::Round);
+    //QGuiApplication::setAttribute(Qt::AA_DisableHighDpiScaling);
 
     QApplication::setStyle(QStyleFactory::create("Fusion"));
-    //QGuiApplication::setAttribute(Qt::setHighDdpiScaleFactorRoundingPolicy,Qt::HighDpiScaleFactorRoundingPolicy::Floor);
+
+    //work to remove
+    //QGuiApplication::setHighDpiScaleFactorRoundingPolicy( Qt::HighDpiScaleFactorRoundingPolicy::Floor);
     //qputenv("QT_USE_PHYSICAL_DPI","1");
-    //qputenv("QT_SCALE_FACTOR", "1.25");
-    qputenv("QT_AUTO_SCREEN_SCALE_FACTOR", "1");
+    //qputenv("QT_SCREEN_SCALE_FACTOR", "1.25");
+    //QApplication::sca
+    //std::cout<<QApplication::primaryScreen() << "\n";
+
+    //std::regex reg("[-]?([0-9]*[.])?[0-9]+");
+    //std::string test = "LocEST.: 0.2588, 0.7822";
+
+    //for (auto it = std::sregex_iterator(test.begin(), test.end(), reg); it != std::sregex_iterator(); ++it)
+        //std::cout << std::smatch(*it).str() << "\n";
+
+    qputenv("QT_SCALE_FACTOR", "1");
+    //qputenv("QT_AUTO_SCREEN_SCALE_FACTOR", "1");
     //argv[1] = 'darkmode';
     QApplication a(argc, argv);
+    QFont font = a.font();
+    font.setPixelSize(15);
+    a.setFont(font);
     //a.setStyle("darkmode");
     //QPalette dp;
 

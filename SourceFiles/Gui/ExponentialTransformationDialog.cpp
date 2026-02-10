@@ -28,7 +28,7 @@ void ETD::addMethodInput() {
 	m_method_combo->addItem("Screen/Mask/Invert", QVariant::fromValue(ET::Method::screen_mask_invert));
 	m_method_combo->setFixedWidth(265);
 	m_method_combo->move(110, 20);
-	m_method_combo->addLabel(new QLabel("Method:   ", drawArea()));
+	addLabel(m_method_combo, new QLabel("Method:"));
 
 	auto activation = [this](int index) {
 		m_et.setMethod(m_method_combo->itemData(index).value<ET::Method>());

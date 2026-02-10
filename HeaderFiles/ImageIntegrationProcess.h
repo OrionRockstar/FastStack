@@ -2,6 +2,10 @@
 #include "StarDetector.h"
 #include "ImageStacking.h"
 #include "ImageCalibration.h"
+#include "ImageGeometry.h"
+#include <regex>
+
+
 
 class TempFolder {
 	std::filesystem::path m_temp_path = std::filesystem::temp_directory_path();
@@ -38,70 +42,181 @@ public:
 
 	const FileVector& filePaths()const { return m_fv; }
 
-	template<typename T>
-	void writeTempFits(const Image<T>& src, std::filesystem::path file_path);
+	//template<typename T>
+	void writeTempFits(const Image32& src, std::filesystem::path file_path, ImageType save_type);
 };
 
 
-inline static void alignmentDataWriter(const std::filesystem::path& file_path, const Matrix& homography = Matrix(3, 3, { 1,0,0,0,1,0,0,0,1 })) {
-
-	auto path = file_path;
-	path = path.parent_path().append("AlignmentData");
+bool changeToReadOnly(const std::filesystem::path& path) {
 
 	if (!std::filesystem::exists(path))
-		std::filesystem::create_directory(path);
+		return false;
 
-	path.append(file_path.filename().replace_extension("info").string());
+	namespace fs = std::filesystem;
+	std::filesystem::perms p = fs::status(path).permissions();
+	p &= ~fs::perms::owner_write;
+	p &= ~fs::perms::group_write;
+	p &= ~fs::perms::others_write;
+	fs::permissions(path, p, fs::perm_options::replace);
 
-	if (std::filesystem::exists(path))
-		return;
-
-	std::fstream stream(path, std::ios::out);
-
-	stream << file_path.string() << "\n\n";
-
-	stream << "H0: " << homography(0, 0) << "\n";
-	stream << "H1: " << homography(0, 1) << "\n";
-	stream << "H2: " << homography(0, 2) << "\n";
-
-	stream << "H3: " << homography(1, 0) << "\n";
-	stream << "H4: " << homography(1, 1) << "\n";
-	stream << "H5: " << homography(1, 2) << "\n";
-
-	stream << "H6: " << homography(2, 0) << "\n";
-	stream << "H7: " << homography(2, 1) << "\n";
-	stream << "H8: " << homography(2, 2) << "\n";
-
-	stream.close();
+	return true;
 }
 
-inline static Matrix alignmentDataReader(const std::filesystem::path& file_path) {
 
-	std::fstream stream(file_path, std::ios::in);
+bool changeToReadWrite(const std::filesystem::path& path) {
 
-	Matrix homography(3, 3);
+	if (!std::filesystem::exists(path))
+		return false;
 
-	std::string line;
-	int line_no = 0;
-	while (std::getline(stream, line)) {
-		if (1 < line_no && line_no < 11)
-			homography[line_no - 2] = std::stod(line.substr(4));
-		line_no++;
+	namespace fs = std::filesystem;
+	std::filesystem::perms p = fs::status(path).permissions();
+	p &= fs::perms::others_write;
+	p &= fs::perms::group_write;
+	p &= fs::perms::others_write;
+	fs::permissions(path, p, fs::perm_options::replace);
+
+	return true;
+}
+
+
+namespace AlignmentFile {
+
+	const std::string extension = ".info";
+	const std::string typelist = "INFO file(*.info);;";
+
+	inline std::filesystem::path dataWriter(const std::filesystem::path& file_path, const Image32& img, const HomographyMatrix& homography = HomographyMatrix::identity()) {
+
+		auto path = file_path.parent_path().append("AlignmentData");
+
+		if (!std::filesystem::exists(path))
+			std::filesystem::create_directory(path);
+
+		path.append(file_path.filename().replace_extension(extension).string());
+
+		if (std::filesystem::exists(path))
+			return path;
+
+		std::fstream stream(path, std::ios::out);
+
+		stream << file_path.string() << "\n\n\n";
+
+		stream << "H0: " << homography(0, 0) << "\n";
+		stream << "H1: " << homography(0, 1) << "\n";
+		stream << "H2: " << homography(0, 2) << "\n";
+
+		stream << "H3: " << homography(1, 0) << "\n";
+		stream << "H4: " << homography(1, 1) << "\n";
+		stream << "H5: " << homography(1, 2) << "\n";
+
+		stream << "H6: " << homography(2, 0) << "\n";
+		stream << "H7: " << homography(2, 1) << "\n";
+		stream << "H8: " << homography(2, 2) << "\n\n";
+
+		stream << "Location Estimator: ";
+		std::array<float, 3> meds;
+		int end = math::min<int>(img.channels(), 3);
+
+		for (int ch = 0; ch < end; ++ch) {
+			if (ch > 0)
+				stream << " , ";
+			meds[ch] = img.computeMedian(ch);
+			stream << meds[ch];
+		}
+		stream << "\n";
+
+		stream << "Scale Estimator: ";
+		for (int ch = 0; ch < end; ++ch) {
+			if (ch > 0)
+				stream << " , ";
+			stream << img.computeBWMV(ch, meds[ch]);
+		}
+		stream << "\n";
+		stream.close();
+
+		return path;
 	}
-	stream.close();
+	
+	inline HomographyMatrix homographyReader(const std::filesystem::path& file_path) {
 
-	return homography;
+		if (file_path.extension() != extension)
+			return HomographyMatrix::identity();
+		
+		std::fstream stream(file_path, std::ios::in);
+
+		HomographyMatrix homography;
+
+		std::string line;
+		int line_no = 0;
+		int i = 0;
+		while (std::getline(stream, line)) {
+			if (2 < line_no && line_no < 12)
+				homography[i++] = std::stod(line.substr(4));
+			line_no++;
+		}
+		stream.close();
+
+		return homography;
+	}
+
+	inline void estimatorReader(const std::filesystem::path& file_path, std::array<float, 3>& loc_est, std::array<float, 3>& scale_est) {
+
+		if (file_path.extension() != extension)
+			return;
+
+		std::fstream stream(file_path, std::ios::in);
+
+		std::regex reg("[-]?([0-9]*[.])?[0-9]+");
+
+		std::string line;
+		int line_no = 0;
+		while (std::getline(stream, line)) {
+
+			if (line_no == 13) {
+				int i = 0;
+				for (auto it = std::sregex_iterator(line.begin(), line.end(), reg); it != std::sregex_iterator(); ++it)
+					loc_est[math::min(i++, 2)] = std::stod(std::smatch(*it).str());
+			}
+
+			if (line_no == 14) {
+				int i = 0;
+				for (auto it = std::sregex_iterator(line.begin(), line.end(), reg); it != std::sregex_iterator(); ++it)
+					scale_est[math::min(i++, 2)] = std::stod(std::smatch(*it).str());
+			}
+
+			line_no++;
+		}
+
+		stream.close();
+	}
+
+	inline FileVector getFiles(const std::filesystem::path& parent_path) {
+
+		auto path = parent_path;
+		path.append("AlignmentData");
+		if (!std::filesystem::exists(path))
+			return FileVector();
+
+		FileVector vec;
+		for (auto file : std::filesystem::directory_iterator(path))
+			vec.push_back(file);
+
+		return vec;
+	}
+
+	inline std::filesystem::path lightPathReader(const std::filesystem::path& file_path) {
+
+		if (file_path.extension() != extension)
+			return "";
+
+		std::fstream stream(file_path, std::ios::in);
+		std::string line;
+		if (std::getline(stream, line))
+			return line;
+		
+		stream.close();
+		return "";
+	}
 }
-
-static std::filesystem::path alignmentLightPath(const std::filesystem::path& alignment_file_path) {
-
-	std::fstream stream(alignment_file_path, std::ios::in);
-	std::string line;
-	std::getline(stream, line);
-	return line;
-}
-
-
 
 
 
@@ -110,18 +225,17 @@ struct ImageStackingFiles {
 	std::filesystem::path light;
 	std::filesystem::path alignment;
 	std::filesystem::path weight_map;
-
-	ImageStackingFiles(const std::filesystem::path& light_path) : light(light_path) {}
 };
+
 
 
 class ImageIntegrationProcess {
 
-	ImageStackingSignal m_iss;
+	std::unique_ptr<ProcessSignals> m_ps = std::make_unique<ProcessSignals>();
 
 	StarDetector m_sd;
 
-	uint16_t m_maxstars = 200;
+	HomographyTransformation m_ht;
 
 	ImageStacking m_is;
 
@@ -134,42 +248,28 @@ class ImageIntegrationProcess {
 	bool isLightsSameSize();
 
 public:
-	uint16_t maxStars()const { return m_maxstars; }
-
-	void setMaxStars(uint16_t num_stars) { m_maxstars = num_stars; }
-
-	void setPaths(const PathVector& light_paths, const PathVector& alignment_paths) {
-
-		m_paths.clear();
-		m_paths.reserve(light_paths.size());
-
-		for (auto path : light_paths)
-			m_paths.emplace_back(path);
-
-		for (auto path : alignment_paths) {
-			auto light = alignmentLightPath(path);
-			for (auto& p : m_paths) {
-				if (p.light == light) {
-					p.alignment = path;
-					break;
-				}
-			}
-		}
-	}
+	void setPaths(const PathVector& light_paths, const std::filesystem::path& dark, const std::filesystem::path& flat);
 
 	bool generateWeightMaps()const { return m_generate_weight_maps; }
 
 	void setGenerateWeightMaps(bool generate = false) { m_generate_weight_maps = generate; }
 
-	ImageCalibrator& imageCalibrator() { return m_ic; }
+	Interpolator& interpolator() { return m_ht.interpolator(); }
 
 	StarDetector& starDetector() { return m_sd; }
 
 	ImageStacking& imageStacker() { return m_is; }
 
-	const ImageStackingSignal* imageStackingSignal()const { return &m_iss; }
+	ProcessSignals* processSignals()const { return m_ps.get(); }
+
+	void reset() {
+
+		m_ic.clearPaths();
+		m_sd = StarDetector();
+		m_is.reset();
+
+	}
 
 	Status integrateImages(Image32& out);
-
 };
 

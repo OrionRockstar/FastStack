@@ -177,7 +177,7 @@ private:
 
 	void onResolutionSelection();
 
-	void onChange();
+	void transformHistogram();
 
 	void addHistogramSlider();
 

@@ -2,39 +2,53 @@
 #include "Image.h"
 #include "ImageWindow.h"
 #include "StarDetector.h"
+#include "SpecializedWidgets.h"
 #include "ImageStackingDialog.h"
+#include "Maths.h"
+
 
 
 class StarAlignment {
-	StarDetector m_sd;// = StarDetector(200);
 
+public:
+	struct ImageParams {
+		bool include = true;
+		bool reference = false;
+		ImageWindow8* image_window = nullptr;
+		ImageParams(ImageWindow8* iw) : image_window(iw) {}
+	};
+
+private:
+	StarDetector m_sd;// = StarDetector(200);
+	bool m_overwrite = false;
 	uint16_t m_maxstars = 200;
-	std::vector<ImageWindow8*> m_img_windows;
+	std::vector<ImageParams> m_params;
+	HomographyTransformation m_ht;
 
 public:
 	StarAlignment() = default;
 
-	void setImages(std::vector<ImageWindow8*> imgs) { m_img_windows = imgs; }
+	void clear() { m_params.clear(); }
 
-	StarDetector* starDetector() { return &m_sd; }
+	StarDetector& starDetector() { return m_sd; }
 
+	Interpolator& interpolator() { return m_ht.interpolator(); }
+
+	void overwriteImages(bool overwrite) { m_overwrite = overwrite; }
+
+	bool addImage(ImageWindow8* iw);
+
+	void removeImage(ImageWindow8* iw);
+
+	void setAsReference(ImageWindow8* iw);
+
+	void includeImage(ImageWindow8* iw, bool include);
+
+	//return status
 	void apply();
 };
 
 
-
-class ImageItem {
-
-	ImageWindow8* m_data = nullptr;
-	QString m_text = "";
-
-public:
-	ImageItem(const QString& txt, ImageWindow8* data) : m_text(txt), m_data(data) {}
-
-	QString text()const { return m_text; }
-
-	ImageWindow8* data()const { return m_data; }
-};
 
 
 
@@ -42,14 +56,50 @@ class ImageSelectionDialog : public QDialog {
 	Q_OBJECT
 
 	QListWidget* m_img_list = nullptr;
-
-	PushButton* m_ok_pb = nullptr;
 public:
 	ImageSelectionDialog(QMdiArea& workspace, QWidget* parent);
 
 signals:
-	void sendItem(ImageItem item);
+	void imageWindowSelected(ImageWindow8* iw);
 };
+
+
+
+
+
+
+class ImageTable : public QTableWidget {
+	Q_OBJECT
+
+private:
+	StarAlignment* m_sa = nullptr;
+
+	struct Label : QLabel {
+		ImageWindow8* image_window = nullptr;
+		Label(ImageWindow8* iw, QWidget* parent = nullptr) : image_window(iw), QLabel(iw->name(), parent) {}
+	};
+
+public:
+	ImageTable(StarAlignment& sa, QWidget* parent = nullptr);
+
+	CheckCrossBox* checkBox(int row)const;
+
+	ImageWindow8* imageAt(int row)const;
+
+	void addImage(ImageWindow8* iw);
+
+	void removeImage(ImageWindow8* iw);
+
+signals:
+	void imageRemoved(ImageWindow8* iw);
+
+private:
+	bool event(QEvent* e);
+
+	void rowRemoval(int row);
+};
+
+
 
 
 
@@ -59,18 +109,22 @@ class StarAlignmentDialog : public ProcessDialog {
 
 	const int m_button_width = 115;
 
-	ListWidget* m_img_list = nullptr;
-	std::vector<ImageWindow8*> m_imgs;
+	//add reference indicator/selector
+	ImageTable* m_img_table = nullptr;
+	//change to checkcrossbox
+	CheckBox* m_overite_cb = nullptr;
 
 	PushButton* m_add_img_pb = nullptr;
-	PushButton* m_remove_item_pb = nullptr;
-	PushButton* m_clear_pb = nullptr;
 
-	StarDetectionGroupBox* m_sd_gb = nullptr;
+	StarDetectionCollapsable* m_stardetection_cw = nullptr;
+	InterpolationCollapsable* m_interpolation_cw = nullptr;
+
 public:
 	StarAlignmentDialog(Workspace* parent);
 
 private:
+	void addInputs();
+
 	void addImages();
 
 	void resetDialog();

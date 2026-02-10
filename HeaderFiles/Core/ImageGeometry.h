@@ -6,6 +6,7 @@
 class Rotation {
 
 	float m_theta = 0.0;
+	Interpolator m_interpolator;
 	Interpolator::Type m_interpolate = Interpolator::Type::bicubic_spline;
 
 public:
@@ -149,7 +150,9 @@ public:
 		m_new_cols = n_cols;
 	}
 
-	void setInterpolation(Interpolator::Type type) { m_type = type; }
+	Interpolator::Type interpolate()const { return m_type; }
+
+	void setInterpolate(Interpolator::Type type) { m_type = type; }
 
 	template<typename T>
 	void apply(Image<T>& src);
@@ -183,17 +186,17 @@ public:
 
 class HomographyTransformation {
 
-	Matrix m_homography = Matrix(3,3).identity();
-	Interpolator::Type m_type = Interpolator::Type::bicubic_spline;
+	HomographyMatrix m_homography;
+
+	//Matrix m_homography = Matrix::identity(3);
+	Interpolator m_interpolator;
+
 public:
-	void setHomography(const Matrix& homography) {
-		if (homography.isSize(3, 3))
-			m_homography = homography;
+	void setHomography(const HomographyMatrix& homography) {
+		m_homography = homography;
 	}
 
-	void setInterpolationType(Interpolator::Type type) {
-		m_type = type;
-	}
+	Interpolator& interpolator() { return m_interpolator; }
 
 	template<typename T>
 	void apply(Image<T>& src);

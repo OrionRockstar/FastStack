@@ -8,7 +8,7 @@
 
 float Drizzle::addPixel(float inp, float pix_weight, float out, float area) {
 
-	if (m_initial)
+	if (out == 0.0f)
 		return inp * pix_weight * s2;
 
 	float dw = area * pix_weight + 1;
@@ -112,67 +112,51 @@ void Drizzle::drizzleFrame(const Image32& src, const Image8& weight_map, const M
 
 
 
+void DrizzleIntegrationProcesss::setPaths(const PathVector& alignment_paths, const std::filesystem::path& dark, const std::filesystem::path& flat) {
 
+	m_paths.clear();
+	m_calibrator.setMasterDarkPath(dark);
+	m_calibrator.setMasterFlatPath(flat);
+
+	for (auto file : alignment_paths) {
+		if (file.extension() == AlignmentFile::extension) {
+			auto light = AlignmentFile::lightPathReader(file);
+			auto align = file;
+			//auto weight = AlignmentFile::weightPathReader(file);
+			m_paths.push_back({light, align,"" });
+		}
+	}
+}
 
 Status DrizzleIntegrationProcesss::drizzleImages(Image32& output) {
 
-	if (m_alignment_paths.size() == 0)
-		return {false, "Insufficient alignment data available!"};
+	if (m_paths.empty())
+		return {false, "Insufficient data available!"};
 
-	std::vector<Matrix> homographies;
-	for (auto file : m_alignment_paths)
-		homographies.push_back(alignmentDataReader(file));
 
-	ImageCalibrator calibrator = m_calibrator;
+	ImageCalibrator calibrator(m_calibrator);
+	int sf = m_drizzle.scaleFactor();
 
-	calibrator.setMasterDarkPath(m_dark_path);
-	calibrator.setMasterFlatPath(m_flat_path);
+	m_ps->text("Drizzling " + QString::number(m_paths.size()) + " Images...");
+	m_ps->text("Drop size: " + QString::number(m_drizzle.dropSize()));
+	m_ps->text("Scale Factor: " + QString::number(sf));
 
-	m_iss.emitText("Drizzling " + QString::number(m_light_paths.size()) + " Images...");
-	m_iss.emitText("Drop size: " + QString::number(m_drizzle.dropSize()));
-	m_iss.emitText("Scale Factor: " + QString::number(m_drizzle.scaleFactor()));
-
-	for (int i = 0; i < m_light_paths.size(); ++i) {
-
-		m_drizzle.setIsInitialFrame(i == 0);
-
-		//m_iss.emitText(m_light_paths[i].string().c_str());
+	int i = 0;
+	for (auto file : m_paths) {
 
 		Image32 src;
-		FITS fits;
-		fits.open(m_light_paths[i]);
+		//read diff light file types
+		FITS fits(file.light);
 		fits.readAny(src);
+
 		calibrator.calibrateImage(src);
 
-		//need to scale/normalize images before drizzle
+		if (!output.exists())
+			output = Image32(src.rows() * sf, src.cols() * sf, src.channels());
 
-		if (i == 0)
-			output = Image32(src.rows() * m_drizzle.scaleFactor(), src.cols() * m_drizzle.scaleFactor(), src.channels());
-
-		if (m_weight_paths.size() == m_light_paths.size()) {
-			Image8 wm;
-			WeightMapImage wmi;
-			wmi.open(m_weight_paths[i]);
-			wmi.read(wm);
-
-			if (i == 0) 
-				m_drizzle.drizzleFrame(src, wm, Matrix(3, 3).identity(), output);
-			
-			else
-				m_drizzle.drizzleFrame(src, wm, homographies[i - 1], output);
-		}
-
-		else {
-			if (i == 0) 
-				m_drizzle.drizzleFrame(src, Matrix(3, 3).identity(), output);
-			
-			else
-				m_drizzle.drizzleFrame(src, homographies[i - 1], output);
-		}
-
-		m_iss.emitProgress(((i + 1) * 100) / m_light_paths.size());
+		m_drizzle.drizzleFrame(src, AlignmentFile::homographyReader(file.alignment), output);
+		m_ps->progress((++i * 100) / m_paths.size());
 	}
-
 	//output.normalize();
 
 	return Status();

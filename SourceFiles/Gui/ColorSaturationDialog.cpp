@@ -4,77 +4,73 @@
 #include "ImageWindow.h"
 
 
+ColorSaturationCurveItem::ColorSaturationCurveItem(Curve& curve, QGraphicsScene& scene) : CurveItem(curve,{ 178,102,255 }, scene, 0.5, 0.5) {
+	this->setLinkEnds(true);
+}
+
+void ColorSaturationCurveItem::render() {
+
+	CurveItem::render();
+
+	std::vector<QPointF> a(m_item_list.size());
+
+	for (int i = 0; i < a.size(); ++i) {
+		auto p = itemCenterNormalized(m_item_list[i]);
+		a[i] = { p.x(), 2 * (p.y() - 0.5) };
+	}
+	
+	m_curve.setDataPoints(a);
+}
+
+
+
+
+
 ColorSaturationScene::ColorSaturationScene(ColorSaturation* cs, QRect rect, QWidget* parent) : CurveScene(rect, parent) {
 
 	m_cs = cs;
-
-	m_comp = ColorComponent::saturation;
-
-	auto ci = m_curve_items[int(m_comp)] = new CurveItem(m_color[int(m_comp)], m_color[int(m_comp)], this, 0.5, 0.5);
-	ci->setLinkEnds(true);
-	ci->setCurveVisibility(true);
-	m_values.resize(rect.width());
-	m_current = ci->endItem_Left();
+	m_curve_item = new ColorSaturationCurveItem(m_cs->saturationCurve(), *this);
+	m_current = curve()->currentItem();
 }
-
-void ColorSaturationScene::normalizePoint(QPointF& p) {
-	p.rx() = p.x() / width();
-	p.ry() = 2 * (p.y() / height() - 0.5);
-}
-
 
 void ColorSaturationScene::resetScene() {
 
-	clear();
-	drawGrid();
-
-	auto ci = m_curve_items[int(m_comp)] = new CurveItem(m_color[int(m_comp)], m_color[int(m_comp)], this, 0.5, 0.5);
-	ci->setLinkEnds(true);
-	ci->setCurveVisibility(true);
-	m_current = ci->endItem_Left();
+	GraphicsScene::clearScene();
+	m_curve_item = new ColorSaturationCurveItem(m_cs->saturationCurve(), *this);
+	m_current = curve()->currentItem();
+	emit itemSelected(currentValue());
 }
 
-void ColorSaturationScene::onCurveTypeChange(int id) {
-	CurveItem* curve = m_curve_items[int(m_comp)];
+void ColorSaturationScene::changeCurveType(int id) {
 
-	(*m_cs).setInterpolation(Curve::Type(id));
-	curve->setCurveType(Curve::Type(id));
-	renderCurve(curve);
+	m_cs->setInterpolation(Curve::Type(id));
+	curve()->render();
 }
 
-void ColorSaturationScene::renderCurve(CurveItem* curve) {
+void ColorSaturationScene::updateCurrentValue(QPointF v) {
 
-	Curve& sc = m_cs->saturationCurve();
+	v.rx() *= width();
+	v.ry() = ((v.y() / 2) + 0.5) * height();
 
-	std::vector<QPointF> pv = curve->curvePoints_norm();
-	for (auto& p : pv)
-		p.ry() = 2 * (p.y() - 0.5);
+	curve()->moveItem(m_current, v);
 
-	sc.setDataPoints(pv);
-	sc.computeCoeffecients();
+	if (curve()->xPosExists(m_current)) {
+		int d = (curve()->collidesRight(m_current)) ? -1 : 1;
+		curve()->moveItem(m_current, CurveItem::itemCenter(m_current) + QPointF(d, 0));
+		emit itemSelected(currentValue());
+	}
 
-	for (int i = 0; i < m_values.size(); ++i)
-		m_values[i] = i / width();
-
-	for (auto& v : m_values)
-		v = (sc.interpolate(v) / 2) + 0.5;
-
-	curve->setCurvePoints(m_values);
+	//emit itemSelected(currentValue());
+	//emit itemMoved(currentValue());
+	curve()->render();
 }
 
-void ColorSaturationScene::mousePressEvent(QGraphicsSceneMouseEvent* event) {
-	CurveScene::mousePressEvent(event);
-	renderCurve(m_curve_items[int(m_comp)]);
-}
+QPointF ColorSaturationScene::currentValue()const {
 
-void ColorSaturationScene::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
-	CurveScene::mouseMoveEvent(event);
-	renderCurve(m_curve_items[int(m_comp)]);
-}
-
-void ColorSaturationScene::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
-	CurveScene::mouseReleaseEvent(event);
-	renderCurve(m_curve_items[int(m_comp)]);
+	auto p = CurveItem::itemCenter(m_current);
+	p.rx() /= width();
+	p.ry() = 2 * ((p.y() / height()) - 0.5);
+	return p;
 }
 
 
@@ -191,6 +187,9 @@ void RGBBar::paintEvent(QPaintEvent* e) {
 }
 
 
+
+
+
 ColorGraphicsView::ColorGraphicsView(QGraphicsScene* scene, QWidget* parent) : QGraphicsView(scene, parent) {
 
 	m_css = static_cast<ColorSaturationScene*>(scene);
@@ -200,6 +199,8 @@ ColorGraphicsView::ColorGraphicsView(QGraphicsScene* scene, QWidget* parent) : Q
 	this->setGeometry(9, 9, 482, 202);
 	this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	this->setMouseTracking(true);
+	this->setCursor(Qt::BlankCursor);
 
 	m_rgb = new RGBBar(QSize(m_css->width(), 8), this);
 	m_rgb->move(1, 193);
@@ -225,22 +226,26 @@ ColorSaturationDialog::ColorSaturationDialog(Workspace* parent) : ProcessDialog(
 
 	setDefaultTimerInterval(250);
 
-	m_css = new ColorSaturationScene(&m_cs, QRect(0, 0, 480, 200), drawArea());
-	connect(m_css, &CurveScene::itemARC, this, &CSD::onItemARC);
+	m_curve_scene = new ColorSaturationScene(&m_cs, QRect(0, 0, 480, 200), drawArea());
 
-	m_gv = new ColorGraphicsView(m_css, drawArea());
+	m_gv = new ColorGraphicsView(m_curve_scene, drawArea());
 
-	//move below point label
 	m_scale_sb = new SpinBox(drawArea());
-	m_scale_sb->move(285, 255);
+	m_scale_sb->move(270, 255);
 	addLabel(m_scale_sb, new QLabel("Scale:", drawArea()));
 	m_scale_sb->setRange(1, 8);
 	m_scale_sb->setValue(1);
-	connect(m_scale_sb, &QSpinBox::valueChanged, this, &CSD::onValueChanged_scale);
+	auto change = [this](int value) {
+		m_cs.setScale(value);
+		double v = (m_saturation_le->value() * value) / m_old_value;
+		m_saturation_le->setValue(v);
+		m_old_value = value;
+		startTimer(); };
+	connect(m_scale_sb, &QSpinBox::valueChanged, this, change);
 
 	m_curve_type_bg = new CurveTypeButtonGroup(drawArea());
-	m_curve_type_bg->move(350, 235);
-	connect(m_curve_type_bg, &CurveTypeButtonGroup::idClicked, m_css, &ColorSaturationScene::onCurveTypeChange);
+	m_curve_type_bg->move(365, 235);
+	connect(m_curve_type_bg, &CurveTypeButtonGroup::idClicked, m_curve_scene, &ColorSaturationScene::changeCurveType);
 
 	addHueSaturation();
 	addHueShift();
@@ -249,61 +254,38 @@ ColorSaturationDialog::ColorSaturationDialog(Workspace* parent) : ProcessDialog(
 	this->show();
 }
 
-void ColorSaturationDialog::onItemARC() {
-
-	auto curve = m_css->curveItem(ColorComponent::saturation);
-
-	int current = curve->itemIndex(curve->currentItem()) + 1;
-	int total = curve->itemListSize();
-
-	QString c = QString::number(current);
-	QString t = QString::number(total);
-
-	if (current < 10)
-		c.insert(0, "  ");
-
-	m_current_point->setText(c + " / " + t);
-}
-
-void ColorSaturationDialog::onCurrentPos(QPointF point) {
-	m_css->normalizePoint(point);
-	m_hue_le->setValue(point.x());
-	m_saturation_le->setValue(m_scale_sb->value() * point.y());
-
-	startTimer();
-}
-
-void ColorSaturationDialog::onValueChanged_scale(int value) {
-	m_cs.setScale(m_scale_sb->value());
-	double v = (m_saturation_le->value() * m_scale_sb->value()) / m_old_value;
-	m_saturation_le->setValue(v);
-	m_old_value = m_scale_sb->value();
-	startTimer();
-}
-
 void ColorSaturationDialog::addHueSaturation() {
 
 	m_hue_le = new DoubleLineEdit(0.0, new DoubleValidator(0.0, 1.0, 6, this), drawArea());
-	m_hue_le->setFixedWidth(75);
+	m_hue_le->setFixedWidth(80);
 	m_hue_le->move(95, 220);
 	addLabel(m_hue_le, new QLabel("Hue:", drawArea()));
 	m_hue_le->setDisabled(true);
 
 	//double r = 1.0 * 8;
 	m_saturation_le = new DoubleLineEdit(0.0, new DoubleValidator(-8.0, 8.0, 6, this), drawArea());
-	m_saturation_le->setFixedWidth(75);
+	m_saturation_le->setFixedWidth(80);
 	m_saturation_le->move(95, 255);
 	addLabel(m_saturation_le, new QLabel("Saturation:", drawArea()));
 
-	auto current = [this](QPointF p) {
-		m_css->normalizePoint(p);
-		m_hue_le->setValue(p.x());
-		m_saturation_le->setValue(m_scale_sb->value() * p.y());
 
-		startTimer();
-	};
-	connect(m_css, &CurveScene::currentPos, this, current);
-	connect(m_css, &CurveScene::endItem, this, [this](bool v) { m_hue_le->setDisabled(v); });
+	auto edited = [this]() { m_curve_scene->updateCurrentValue({ m_hue_le->valuef(),  m_saturation_le->valuef() / m_cs.scale()}); applytoPreview(); };
+
+	connect(m_hue_le, &DoubleLineEdit::editingFinished, this, edited);
+	connect(m_saturation_le, &DoubleLineEdit::editingFinished, this, edited);
+
+	auto selected = [this](QPointF p) {
+		m_hue_le->setValue(p.x());
+		m_saturation_le->setValue(m_cs.scale() * p.y()); };
+
+	auto moved = [this](QPointF p) {
+		m_hue_le->setValue(p.x());
+		m_saturation_le->setValue(m_cs.scale() * p.y());
+		startTimer(); };
+
+	connect(m_curve_scene, &CurveScene::itemSelected, this, selected);
+	connect(m_curve_scene, &CurveScene::itemMoved, this, moved);
+	connect(m_curve_scene, &CurveScene::endItem, this, [this](bool v) { m_hue_le->setDisabled(v); });
 
 }
 
@@ -311,14 +293,14 @@ void ColorSaturationDialog::addHueShift() {
 
 	m_hue_shift_le = new DoubleLineEdit(new DoubleValidator(0.0, 1.0, 4), drawArea());
 	m_hue_shift_le->setValue(0.0);
-	m_hue_shift_le->setFixedWidth(75);
+	m_hue_shift_le->setFixedWidth(80);
 	m_hue_shift_le->move(95, 290);
 	addLabel(m_hue_shift_le, new QLabel("Hue Shift:", drawArea()));
 
 	m_hue_shift_slider = new Slider(drawArea());
 	m_hue_shift_slider->setFixedWidth(280);
 	m_hue_shift_slider->setRange(0, 480);
-	m_hue_shift_le->addSlider(m_hue_shift_slider);
+	m_hue_shift_slider->move(195, 297);
 
 	auto action = [this](int) {
 		int pos = m_hue_shift_slider->sliderPosition();
@@ -341,55 +323,24 @@ void ColorSaturationDialog::addHueShift() {
 	connect(m_hue_shift_le, &DoubleLineEdit::editingFinished, this, edited);
 }
 
-
 void ColorSaturationDialog::addPointSelection() {
 
 	PushButton* pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekForward), "", drawArea());
 	pb->setAutoDefault(false);
-	pb->move(185, 257);
+	pb->move(255, 220);
+	connect(pb, &QPushButton::released, m_curve_scene, &CurveScene::nextItem);
 
-	auto next = [this]() {
-		CurveItem* curve = m_css->curveItem(ColorComponent::saturation);
-		const QGraphicsItem* item = curve->nextItem();
-		QPointF p = CurveItem::itemCenter(item);
-
-		m_hue_le->setValue(p.x() / m_css->width());
-		m_saturation_le->setValue(p.y() / m_css->height());
-
-		if (curve->isEnd(item))
-			m_hue_le->setDisabled(true);
-		else
-			m_hue_le->setEnabled(true);
-
-		onItemARC();
-	};
-
-	connect(pb, &QPushButton::released, this, next);
 
 	pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekBackward), "", drawArea());
 	pb->setAutoDefault(false);
-	pb->move(185, 222);
-
-	auto previous = [this]() {
-		CurveItem* curve = m_css->curveItem(ColorComponent::saturation);
-		const QGraphicsItem* item = curve->previousItem();
-		QPointF p = CurveItem::itemCenter(item);
-
-		m_hue_le->setValue(p.x() / m_css->width());
-		m_saturation_le->setValue(p.y() / m_css->height());
-
-		if (curve->isEnd(item))
-			m_hue_le->setDisabled(true);
-		else
-			m_hue_le->setEnabled(true);
-
-		onItemARC();
-	};
-	connect(pb, &QPushButton::released, this, previous);
+	pb->move(205, 220);
+	connect(pb, &QPushButton::released, m_curve_scene, &CurveScene::previousItem);
 
 	m_current_point = new QLabel("  1 / 2", drawArea());
-	m_current_point->move(230, 220);
+	m_current_point->move(300, 218);
 	m_current_point->resize(m_current_point->fontMetrics().horizontalAdvance("00 / 00"), m_current_point->size().height());
+
+	connect(m_curve_scene, &CurveScene::itemSelected, this, [this]() { m_current_point->setText(m_curve_scene->currentItemText()); });
 }
 
 void ColorSaturationDialog::resetDialog() {
@@ -401,13 +352,12 @@ void ColorSaturationDialog::resetDialog() {
 	m_saturation_le->setValue(0.0);
 	m_hue_le->setDisabled(true);
 	m_hue_shift_slider->setSliderPosition(0);
-	m_hue_shift_le->setValue(0.0);
+	m_hue_shift_le->setValue(m_cs.hueShift());
 	m_gv->shiftRGB(0);
 
 	m_curve_type_bg->button(0)->setChecked(true);
 
-	m_css->resetScene();
-	onItemARC();
+	m_curve_scene->resetScene();
 
 	applytoPreview();
 }

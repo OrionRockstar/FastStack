@@ -31,15 +31,13 @@ class MorphologicalTransformationDialog : public ProcessDialog {
 	QGraphicsView* m_gv;
 	MorphologicalKernelScene* m_mks;
 
-	DoubleLineEdit* m_selection_le;
-	Slider* m_selection_slider;
+	DoubleInput* m_selection_inp = nullptr;
 
-	DoubleLineEdit* m_amount_le;
-	Slider* m_amount_slider;
+	DoubleInput* m_amount_inp = nullptr;
 
-	ComboBox* m_filter_cb;
+	ComboBox* m_filter_combo = nullptr;
 
-	ComboBox* m_kerenl_size_cb;
+	ComboBox* m_kerenl_size_combo = nullptr;
 
 public:
 	MorphologicalTransformationDialog(Workspace* parent = nullptr);
@@ -66,9 +64,7 @@ private:
 
 	void addFilterSelectionCombo();
 
-	void addSelectionInputs();
-
-	void addAmountInputs();
+	void addInputs();
 
 	void resetDialog();
 

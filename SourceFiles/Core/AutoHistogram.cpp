@@ -52,16 +52,12 @@ void AutoHistogram::setTargetMedian(ColorComponent comp, float tgt_median) {
         m_target_median[int(comp)] = tgt_median;
 }
 
-float AutoHistogram::LTF(float pixel, float b) {
-    return log(pixel * b + 1);
-}
-
 double AutoHistogram::computeLogMultiplier(float median, float tgt_median) {
 
     double xn = median;
     double xnm1 = tgt_median;
 
-    auto ltf = [](double val, double b) {return log(1 + val * b); };
+    auto ltf = [](double val, double b)->double {return log(1 + val * b); };
 
     for (int i = 0; i < 100; ++i) {
 
@@ -86,10 +82,11 @@ double AutoHistogram::computeLogMultiplier(float median, float tgt_median) {
 template<typename T>
 static void rescaleChannel(Image<T>& img, T a, T b, uint32_t channel) {
 
-    if (b == a)
+    if (b <= a)
         return;
 
-    float dba = 1 / float(b - a);
+    float dba = 1 / Pixel<float>::toType(T(b - a));
+    float fa = Pixel<float>::toType(a);
 
     for (T& pixel : image_channel(img, channel)) {
 
@@ -100,7 +97,7 @@ static void rescaleChannel(Image<T>& img, T a, T b, uint32_t channel) {
             pixel = b;
 
         else
-            pixel = T((pixel - a) * dba);
+            pixel = Pixel<T>::toType((Pixel<float>::toType(pixel) - fa) * dba);
     }
 }
 
@@ -122,7 +119,7 @@ void AutoHistogram::apply(Image<T>& img) {
     for (int ch = 0; ch < img.channels(); ++ch) {
 
         histogram.constructHistogram(img, ch);
-        float median = (img.type() == ImageType::FLOAT) ? histogram.medianf() : histogram.median();
+        float median = (img.type() == ImageType::FLOAT) ? histogram.medianf() : float(histogram.median()) / Pixel<T>::max();
 
         if (m_histogram_clipping) {
 
@@ -159,20 +156,18 @@ void AutoHistogram::apply(Image<T>& img) {
             switch (m_stretch_method) {
 
             case StretchMethod::log: {
-
+                auto ltf = [](float val, float b)->float {return log(1 + val * b); };
                 float b = computeLogMultiplier(median, m_target_median[ch]);
 
                 if (b != -1.0f) {
 
-                    float c = 1 / LTF(1, b);
+                    float c = 1 / ltf(1, b);
 
                     if (isUByteImage(img) || isUShortImage(img)) {
 
                         std::vector<uint16_t> lut(Pixel<T>::max() + 1);
-
                         for (int i = 0; i < lut.size(); ++i)
-                            lut[i] = c * LTF(float(i) / Pixel<T>::max(), b) * Pixel<T>::max();
-
+                            lut[i] = Pixel<T>::toType(c * ltf(Pixel<float>::toType(T(i)), b));
 
                         for (T& pixel : image_channel(img, ch))
                             pixel = lut[pixel];
@@ -180,12 +175,11 @@ void AutoHistogram::apply(Image<T>& img) {
 
                     else {
                         for (T& pixel : image_channel(img, ch))
-                            pixel = c * LTF(pixel, b);
+                            pixel = c * ltf(pixel, b);
                     }
                 }
 
-                break;
-
+                return;
             }
 
             case StretchMethod::gamma: {
@@ -197,7 +191,7 @@ void AutoHistogram::apply(Image<T>& img) {
                     std::vector<uint16_t> lut(Pixel<T>::max() + 1);
 
                     for (int i = 0; i < lut.size(); ++i)
-                        lut[i] = pow(float(i) / Pixel<T>::max(), gamma) * Pixel<T>::max();
+                        lut[i] = Pixel<T>::toType(pow(Pixel<float>::toType(T(i)), gamma));
 
                     for (T& pixel : image_channel(img, ch))
                         pixel = lut[pixel];
@@ -207,7 +201,7 @@ void AutoHistogram::apply(Image<T>& img) {
                     for (T& pixel : image_channel(img, ch))
                         pixel = pow(pixel, gamma);
 
-                break;
+                return;
             }
 
             case StretchMethod::mtf: {
@@ -221,12 +215,11 @@ void AutoHistogram::apply(Image<T>& img) {
                 ht.setMidtone(comp, HistogramTransformation::MTF(median, m_target_median[ch]));
                 ht.apply(img);
 
-                break;
+                return;
             }
             }
         }
     }
-
 }
 template void AutoHistogram::apply(Image8&);
 template void AutoHistogram::apply(Image16&);

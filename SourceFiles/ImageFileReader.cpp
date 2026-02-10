@@ -21,8 +21,7 @@ Status ImageFileReader::read(std::filesystem::path file_path) {
 	std::string name = file_path.stem().string();
 
 	if (FITS::isFITS(filename)) {
-		FITS fits;
-		fits.open(file_path);
+		FITS fits(file_path);
 		switch (fits.imageType()) {
 		case ImageType::UBYTE: {
 			fits.read(img8);
@@ -37,13 +36,11 @@ Status ImageFileReader::read(std::filesystem::path file_path) {
 			break;
 		}
 		}
-		fits.close();
 	}
 
 	else if (TIFF::isTIFF(filename)) {
 		
-		TIFF tiff;
-		tiff.open(file_path);
+		TIFF tiff(file_path);
 
 		switch (tiff.imageType()) {
 		case ImageType::UBYTE: {
@@ -59,21 +56,17 @@ Status ImageFileReader::read(std::filesystem::path file_path) {
 			break;
 		}
 		}
-		tiff.close();
 	}
 
 	else if (WeightMapImage::isWeightMapImage(filename)) {
 		WeightMapImage wmi;
 		wmi.open(file_path);
 		wmi.read(img8);
-		wmi.close();
 	}
 
 	else if (ext == ".bmp") {
-		Bitmap bitmap;
-		bitmap.open(file_path);
-		bitmap.Read(img8);
-		bitmap.close();
+		Bitmap bitmap(file_path);
+		bitmap.read(img8);
 	}
 
 	else if (ext == ".jpg" || ext == ".jpeg" || ext == ".png") {
@@ -81,7 +74,6 @@ Status ImageFileReader::read(std::filesystem::path file_path) {
 		imgReader.setAutoTransform(true);
 		QImage img = imgReader.read();
 
-		//std::cout << img.format() << "\n";
 		if (img.format() == QImage::Format_RGB32 || img.format() == QImage::Format_ARGB32)
 			img = img.convertToFormat(QImage::Format_RGB888);
 

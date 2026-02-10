@@ -14,10 +14,11 @@ HistogramView::HistogramView(const QSize& size, QWidget* parent) : QGraphicsView
 	this->installEventFilter(this);
 	addScrollBars();
 
-	m_gs = new QGraphicsScene();
+	m_gs = new GraphicsScene(rect().adjusted(0, 0, -2, -2));
 	m_gs->setBackgroundBrush(QColor(19, 19, 19));
 	m_gs->setItemIndexMethod(QGraphicsScene::NoIndex);
 	m_gs->installEventFilter(this);
+	connect(m_gs, &GraphicsScene::cursorLeave, this, &HistogramView::cursorLeave);
 	this->setScene(m_gs);
 
 	this->setCursor(Qt::BlankCursor);
@@ -25,7 +26,6 @@ HistogramView::HistogramView(const QSize& size, QWidget* parent) : QGraphicsView
 	this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-	m_gs->setSceneRect(rect().adjusted(0, 0, -2, -2));
 	m_hist_rect = this->sceneRect().toRect();
 
 	this->drawGrid();
@@ -98,6 +98,17 @@ void HistogramView::emitHistogramValue(const QPoint& p) {
 	}
 }
 
+/*void HistogramView::drawCursor(const QPoint& p) {
+
+	removeCursor();
+
+	QPen pen({ 150,69,255 });
+	pen.setWidth(2);
+
+	m_cursor_lines[0] = m_gs->addLine(0, p.y(), m_gs->width(), p.y(), pen);
+	m_cursor_lines[1] = m_gs->addLine(p.x(), 0, p.x(), m_gs->height(), pen);
+}
+
 void HistogramView::removeCursor() {
 
 	if (m_cursor_lines[0]) {
@@ -111,35 +122,27 @@ void HistogramView::removeCursor() {
 	}
 }
 
-void HistogramView::drawCursor(const QPoint& p) {
-
-	removeCursor();
-
-	QPen pen({ 150,69,255 });
-	pen.setWidth(2);
-
-	m_cursor_lines[0] = m_gs->addLine(0, p.y(), m_gs->width(), p.y(), pen);
-	m_cursor_lines[1] = m_gs->addLine(p.x(), 0, p.x(), m_gs->height(), pen);
-}
-
 void HistogramView::moveCursor(const QPoint& dst) {
 
-	if (!m_gs->sceneRect().contains(dst))
-		return;
+	//if (!m_gs->sceneRect().contains(dst))
+		//return;
 
 	auto y = m_cursor_lines[0]->sceneBoundingRect().center().y();
 	m_cursor_lines[0]->moveBy(0, dst.y() - y);
 
 	auto x = m_cursor_lines[1]->sceneBoundingRect().center().x();
 	m_cursor_lines[1]->moveBy(dst.x() - x, 0);
-}
+}*/
 
+//turn into histogram scene
+//arg would be scrollbar offset(thickness) = 0
 void HistogramView::drawGrid() {
 
 	QPen pen = QColor(255, 255, 255);
 	pen.setWidthF(0.5);
 
 	int t = (m_hsb->isVisible()) ? m_hsb->thickness() : 0;
+	//t = 0;
 
 	//for (int y = m_gs->height() * scale() - m_offsety - t; y > 0; y -= 50)
 		//if (y < m_gs->height())
@@ -147,7 +150,8 @@ void HistogramView::drawGrid() {
 
 	//for (int x = (100 - m_offsetx % 100); x < m_gs->width(); x += 100)
 		//m_gs->addLine(x, 0, x, m_gs->height(), pen);
-
+		
+	std::cout << m_offsetx << '\n';
 	//not updating when no histogram
 	double y_gap = m_gs->height() / 4.0;
 	for (double y = m_gs->height() * scale() - m_offsety - t; y > 0; y -= y_gap)
@@ -155,6 +159,7 @@ void HistogramView::drawGrid() {
 			m_gs->addLine(0, y, m_gs->width(), y, pen);
 
 	double x_gap = m_gs->width() / 4.0;
+
 	for (double x = (x_gap - m_offsetx % (int)x_gap); x < m_gs->width(); x += x_gap)
 		m_gs->addLine(x, 0, x, m_gs->height(), pen);
 
@@ -167,6 +172,7 @@ void HistogramView::drawGrid() {
 
 	for (double x = (x_gap - m_offsetx % (int)x_gap) - x_gap / 2; x < m_gs->width(); x += x_gap)
 		m_gs->addLine(x, 0, x, m_gs->height(), pen);
+
 }
 
 void HistogramView::clearHistogram() {
@@ -180,7 +186,11 @@ void HistogramView::drawHistogram() {
 
 	using GS = GraphStyle;
 
-	this->clearScene();
+	for (auto item : m_hist_items)
+		m_gs->removeItem(item);
+
+	m_hist_items.clear();
+	//this->clearScene();
 
 	if (m_histograms.size() == 0)
 		return;
@@ -246,7 +256,7 @@ void HistogramView::drawHistogram() {
 		switch (m_graph_style) {
 		case GS::line: {
 			path.addPolygon(points);
-			m_gs->addPath(path, pen);
+			m_hist_items.push_back(m_gs->addPath(path, pen));
 			break;
 		}
 		case GS::area: {
@@ -254,18 +264,20 @@ void HistogramView::drawHistogram() {
 			points.push_back({ points.back().x(), h });
 			points.push_back({ 0, h });
 			path.addPolygon(points);
-			m_gs->addPath(path, pen, pen.color());
+			m_hist_items.push_back(m_gs->addPath(path, pen, pen.color()));
 			break;
 		}
 		case GS::bars: {
 			pen.setWidthF(math::max<float>(1, k / 2));
+			m_hist_items.reserve(points.size());
 			for (auto p : points)
-				m_gs->addLine({ p, {p.x(), h} }, pen);
+				m_hist_items.push_back(m_gs->addLine({ p, {p.x(), h} }, pen));
 			break;
 		}
 		case GS::dots: {
+			m_hist_items.reserve(points.size());
 			for (auto p : points)
-				m_gs->addLine({ p, p }, pen);
+				m_hist_items.push_back(m_gs->addLine({ p, p }, pen));
 		}
 		}
 
@@ -274,8 +286,7 @@ void HistogramView::drawHistogram() {
 
 void HistogramView::clearScene(bool draw_grid) {
 
-	m_gs->clear();
-	m_cursor_lines.fill(nullptr);
+	m_gs->clearScene(false);
 
 	if (draw_grid)
 		this->drawGrid();
@@ -350,15 +361,8 @@ void HistogramView::showScrollBars() {
 bool HistogramView::eventFilter(QObject* obj, QEvent* e) {
 
 	if (obj == m_gs) {
-		if (e->type() == QEvent::Enter) {
-			auto p = reinterpret_cast<QEnterEvent*>(e)->pos();
-			drawCursor(p);
-			emitHistogramValue(p);
-		}
-		else if (e->type() == QEvent::GraphicsSceneLeave) {
-			removeCursor();
-			emit cursorLeave();// histogramValue(0, 0, 0);
-		}
+		if (e->type() == QEvent::Enter) 
+			emitHistogramValue(reinterpret_cast<QEnterEvent*>(e)->pos());	
 	}
 
 	return false;
@@ -366,11 +370,13 @@ bool HistogramView::eventFilter(QObject* obj, QEvent* e) {
 
 void HistogramView::mouseMoveEvent(QMouseEvent* e) {
 
-	if (!m_gs->sceneRect().contains(e->pos()))
-		return;
+	QGraphicsView::mouseMoveEvent(e);
 
-	moveCursor(e->pos());
-	emitHistogramValue(e->pos());
+	//if (m_gs->sceneRect().contains(e->pos()))
+	//auto p = e->pos();
+	//p.rx() = math::clipf(p.x(), 0, scene()->width() - 1);
+	//p.ry() = math::clipf(p.y(), 0, scene()->height() - 1);
+	//emitHistogramValue(p);
 }
 
 void HistogramView::mouseReleaseEvent(QMouseEvent* e) {
@@ -385,7 +391,6 @@ void HistogramView::mouseReleaseEvent(QMouseEvent* e) {
 			m_offsetx = m_offsety = 0;
 			this->showScrollBars();
 			this->drawHistogram();
-			this->drawCursor(e->position().toPoint());
 			this->emitHistogramValue(e->position().toPoint());
 		}
 	}
@@ -411,6 +416,9 @@ void HistogramView::resizeEvent(QResizeEvent* e) {
 }
 
 void HistogramView::wheelEvent(QWheelEvent* e) {
+
+	//clearScene();
+	QGraphicsView::wheelEvent(e);
 
 	int dy = e->angleDelta().y() / 120;
 
@@ -449,6 +457,7 @@ void HistogramView::wheelEvent(QWheelEvent* e) {
 
 	this->showScrollBars();
 	this->drawHistogram();
-	this->drawCursor(e->position().toPoint());
+	//this->drawCursor(e->position().toPoint());
 	this->emitHistogramValue(e->position().toPoint());
+	//QGraphicsView::wheelEvent(e);
 }

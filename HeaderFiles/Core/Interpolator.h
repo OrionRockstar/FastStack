@@ -17,6 +17,7 @@ public:
 	};
 
 	Interpolator::Type m_type = Interpolator::Type::bicubic_spline;
+	float m_clamp_thresh = 0.3f;
 
 	Interpolator(Interpolator::Type type = Interpolator::Type::bicubic_spline) : m_type(type) {}
 
@@ -54,7 +55,7 @@ private:
 		float f03 = pixrow[0] * vec[0] + pixrow[3] * vec[3];
 		float f12 = pixrow[1] * vec[1] + pixrow[2] * vec[2];
 
-		return (-f03 < .3 * f12) ? f03 + f12 : f12 / (vec[1] + vec[2]);
+		return (-f03 < m_clamp_thresh * f12) ? f03 + f12 : f12 / (vec[1] + vec[2]);
 	}
 
 	float interpolatePixel(const std::array<float, 6>& pixrow, const std::array<float, 6>& vec) {
@@ -424,6 +425,26 @@ private:
 	}
 
 public:
+	static bool isClampedType(Interpolator::Type type) {
+		using IT = Interpolator::Type;
+		switch (type) {
+		case IT::bicubic_spline:
+			return true;
+		case IT::lanczos3:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	Interpolator::Type interpolate()const { return m_type; }
+
+	void setInterpolate(Interpolator::Type type) { m_type = type; }
+
+	float clampTheshod()const { return m_clamp_thresh; }
+
+	void setClampThreshold(float thresh) { m_clamp_thresh = thresh; }
+
 	template <typename T>
 	T interpolatePixel(const Image<T>& img, const DoubleImagePoint& p) {
 		using enum Type;

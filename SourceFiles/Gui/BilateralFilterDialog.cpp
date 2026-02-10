@@ -148,12 +148,12 @@ void BilateralFilterDialog::applyPreview() {
 	switch (preview()->type()) {
 
 	case ImageType::UBYTE:
-		return preview()->updatePreview(m_bf, &BilateralFilter::applyTo);
+		return preview()->updatePreview(m_bf);
 
 	case ImageType::USHORT:
-		return preview<uint16_t>()->updatePreview(m_bf, &BilateralFilter::applyTo);
+		return preview<uint16_t>()->updatePreview(m_bf);
 
 	case ImageType::FLOAT:
-		return preview<float>()->updatePreview(m_bf, &BilateralFilter::applyTo);
+		return preview<float>()->updatePreview(m_bf);
 	}
 }

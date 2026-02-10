@@ -9,6 +9,8 @@ class ColorSaturation {
 	int m_scale = 1;
 
 public:
+	double hueShift()const { return m_hue_shift; }
+
 	void setHueShift(double amount = 0) {
 		m_hue_shift = amount;
 	}
@@ -17,8 +19,9 @@ public:
 
     void setInterpolation(Curve::Type type) {
 		m_saturation_curve.setInterpolation(type);
-        m_saturation_curve.computeCoeffecients();
     }
+
+	int scale()const { return m_scale; }
 
 	void setScale(int scale) { m_scale = scale; }
 
