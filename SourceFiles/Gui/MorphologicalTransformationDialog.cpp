@@ -190,12 +190,12 @@ void MTD::addKernelSizeCombo() {
 	m_kerenl_size_combo->resize(175, 25);
 	m_kerenl_size_combo->move(120, 310);
 
-	auto activate = [this](int index) {
+	auto delta = [this](int index) {
 		m_mt.resizeKernel(3 + 2 * index);
 		m_mks->drawElements();
 	};
 
-	connect(m_kerenl_size_combo, &QComboBox::activated, this, activate);
+	connect(m_kerenl_size_combo, &QComboBox::currentIndexChanged, this, delta);
 }
 
 void MTD::addFilterSelectionCombo() {

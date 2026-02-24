@@ -134,7 +134,7 @@ template void LHE::KernelHistogram::update(Image32&, int, int);
 
 
 template<typename T>
-void LHE::apply(Image<T>& img) {
+void LHE::apply(Image<T>& img)const {
 
 	Image<T> temp;
 
@@ -194,6 +194,6 @@ void LHE::apply(Image<T>& img) {
 
 	m_ps->finished();
 }
-template void LHE::apply(Image8&);
-template void LHE::apply(Image16&);
-template void LHE::apply(Image32&);
+template void LHE::apply(Image8&)const;
+template void LHE::apply(Image16&)const;
+template void LHE::apply(Image32&)const;

@@ -11,11 +11,19 @@ public:
 		float m_max = 1.0;
 
 	public:
+		CDFCurve() = default;
+
+		CDFCurve(size_t size) : m_curve(size) {}
+
 		size_t size()const { return m_curve.size(); }
 
 		void resize(size_t new_size) { m_curve.resize(new_size); }
 
+		bool empty()const { return m_curve.empty(); }
+
 		float& operator[](int el) { return m_curve[el]; }
+
+		const float& operator[](int el)const { return m_curve[el]; }
 
 		float min()const { return m_min; }
 
@@ -34,7 +42,8 @@ private:
 
 	int m_data_points = 1'000'000;
 
-	CDFCurve m_cdf_curve;
+	//get rid of data member
+	//CDFCurve m_cdf_curve;
 
 public:
 	AdaptiveStretch() = default;
@@ -49,14 +58,18 @@ public:
 
 	void setContrastThreshold(float contrast) { m_contrast_threshold = contrast; }
 
+	int pointCount()const { return m_data_points; }
+
 	void setDataPoints(int num) { m_data_points = num; }
 
+	//CDFCurve& cdfcurve() { return m_cdf_curve; }
+
 	template<typename T>
-	void computeCDF(const Image<T>& img);
+	CDFCurve computeCDF(const Image<T>& img)const;
 
 	template <typename T>
-	void apply(Image<T>&img);
+	void apply(Image<T>&img)const;
 
 	template <typename T>
-	void apply_NoCDF(Image<T>& img);
+	void applyWith(Image<T>& img, CDFCurve& cdf)const;
 };

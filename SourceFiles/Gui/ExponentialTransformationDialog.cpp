@@ -30,12 +30,11 @@ void ETD::addMethodInput() {
 	m_method_combo->move(110, 20);
 	addLabel(m_method_combo, new QLabel("Method:"));
 
-	auto activation = [this](int index) {
+	auto delta = [this](int index) {
 		m_et.setMethod(m_method_combo->itemData(index).value<ET::Method>());
 		applytoPreview();
 	};
-
-	connect(m_method_combo, &QComboBox::activated, this, activation);
+	connect(m_method_combo, &QComboBox::currentIndexChanged, this, delta);
 }
 
 void ETD::addOrderInputs() {

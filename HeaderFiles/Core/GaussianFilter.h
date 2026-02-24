@@ -1,7 +1,6 @@
 #pragma once
 #include "Image.h"
 #include <vector>
-#include "ProcessDialog.h"
 
 class GaussianFilter {
 	uint32_t m_kernel_dim = 14;
@@ -65,6 +64,6 @@ private:
 public:
 
 	template<typename T>
-	void apply(Image<T>& img);
+	void apply(Image<T>& img)const;
 
 };

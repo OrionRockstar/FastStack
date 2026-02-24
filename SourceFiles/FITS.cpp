@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "FITS.h"
 
-FITS::FITSHeader::FITSHeader(int bitpix, std::array<uint32_t, 3> axis, bool end) {
+FITS::FITSHeader::FITSHeader(int bitpix, std::array<int, 3> axis, bool end) {
 
 	addLogicalKeyword("SIMPLE", true, "FASTStck FITS");
 	addIntegerKeyword("BITPIX", bitpix, "bitdepth of image");

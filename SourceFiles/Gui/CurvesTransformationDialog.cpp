@@ -201,7 +201,7 @@ void CTD::addPointLineEdits() {
 
 	m_output_le = new DoubleLineEdit(0.0, new DoubleValidator(0.0, 1.0, 6, this), drawArea());
 	m_output_le->setFixedWidth(75);
-	m_output_le->move(220, 430);
+	m_output_le->move(215, 430);
 	addLabel(m_output_le, new QLabel("Output:", drawArea()));
 
 	auto edited = [this]() { m_curve_scene->updateCurrentValue({ m_input_le->valuef(),  m_output_le->valuef() }); applytoPreview(); };
@@ -229,16 +229,16 @@ void CTD::addPointSelection() {
 
 	PushButton* pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekForward), "", drawArea());
 	pb->setAutoDefault(false);
-	pb->move(355, 430);
+	pb->move(350, 430);
 	connect(pb, &QPushButton::released, m_curve_scene, &CurveScene::nextItem);
 
 	pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekBackward), "", drawArea());
 	pb->setAutoDefault(false);
-	pb->move(320, 430);
+	pb->move(310, 430);
 	connect(pb, &QPushButton::released, m_curve_scene, &CurveScene::previousItem);
 
 	m_current_point = new QLabel("  1 / 2", drawArea());
-	m_current_point->move(330, 460);
+	m_current_point->move(325, 460);
 	m_current_point->resize(m_current_point->fontMetrics().horizontalAdvance("00 / 00"), m_current_point->size().height());
 	connect(m_curve_scene, &CurveScene::itemSelected, this, [this]() { m_current_point->setText(m_curve_scene->currentItemText()); });
 }

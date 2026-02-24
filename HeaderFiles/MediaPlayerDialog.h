@@ -10,41 +10,17 @@ class ToolTip : public QLabel {
 	QTimer m_timer;
 	QPropertyAnimation* m_pa = nullptr;
 public:
-	ToolTip(const QString& txt, QWidget* parent = nullptr) : QLabel(txt, parent, Qt::ToolTip) {
-		this->setContentsMargins(6, 4, 6, 4);
-		this->setStyleSheet("QLabel {border : 1px solid dark gray; background: rgb(169,169,169); color: black}");
-		m_timer.setSingleShot(true);
-		m_timer.setInterval(4'000);
-		//connect(&m_timer, &QTimer::timeout, this, &QLabel::hide);
+	ToolTip(const QString& txt, QWidget* parent = nullptr);
 
-		m_pa = new QPropertyAnimation(this, "windowOpacity");
-		m_pa->setStartValue(1.0);
-		m_pa->setEndValue(0.0);
-		m_pa->setDuration(500);
-		connect(&m_timer, &QTimer::timeout, this, [this]() { m_pa->start(); });
-		connect(m_pa, &QPropertyAnimation::finished, this, [this]() { QLabel::hide(); setWindowOpacity(1.0); });
-	}
+	void setDuration(int msec);
 
-	void setDuration(int msec) {
-		m_timer.setInterval(msec);
-	}
+	void setText(const QString& txt);
 
-	void setText(const QString& txt) {
-		QLabel::setText(txt);
-		this->adjustSize();
-		m_timer.start();
-	}
+	void show();
 
-	void show() {
-		//if (isHidden())
-		this->move(QCursor::pos() + QPoint(10, 20));
-		QLabel::show();
-		m_timer.start();
-	}
+	void show(const QPoint& pos);
 
-	void hide() {
-		m_pa->start();
-	}
+	void hide();
 };
 
 
@@ -365,6 +341,8 @@ public:
 	Slider* slider()const { return m_slider; }
 
 private:
+	QPoint tooltipPos()const;
+
 	bool eventFilter(QObject* obj, QEvent* e);
 };
 

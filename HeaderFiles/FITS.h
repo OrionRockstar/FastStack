@@ -13,7 +13,7 @@ class FITS : public ImageFile {
 
 		FITSHeader() = default;
 
-		FITSHeader(int bitpix, std::array<uint32_t, 3> axis, bool end = true);
+		FITSHeader(int bitpix, std::array<int, 3> axis, bool end = true);
 
 	private:
 		void addKeyword(const std::string& keyword, char* hbp, int& iter);

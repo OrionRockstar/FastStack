@@ -20,7 +20,7 @@ template void ASinhStretch::computeBlackpoint(const Image8&);
 template void ASinhStretch::computeBlackpoint(const Image16&);
 template void ASinhStretch::computeBlackpoint(const Image32&);
 
-float ASinhStretch::computeBeta() {
+float ASinhStretch::computeBeta()const {
 
 	float low = 0,
 		high = 10000,
@@ -29,14 +29,14 @@ float ASinhStretch::computeBeta() {
 	for (int i = 0; i < 20; i++){
 		mid = (low + high) / 2;
 		float multiplier_mid = mid / asinh(mid);
-		(m_stretch_factor <= multiplier_mid) ? high = mid : low = mid;
+		(stretchFactor() <= multiplier_mid) ? high = mid : low = mid;
 	}
 
 	return mid;
 }
 
 template<typename T>
-void ASinhStretch::applyMono(Image<T>& img) {
+void ASinhStretch::applyMono(Image<T>& img)const {
 
 	float beta = computeBeta();
 	float asinhb = asinh(beta);
@@ -49,12 +49,12 @@ void ASinhStretch::applyMono(Image<T>& img) {
 		img[el] = Pixel<T>::toType(math::clip((r != 0) ? asinh(r * beta) / asinhb : beta / asinhb));
 	}
 }
-template void ASinhStretch::applyMono(Image8&);
-template void ASinhStretch::applyMono(Image16&);
-template void ASinhStretch::applyMono(Image32&);
+//template void ASinhStretch::applyMono(Image8&);
+//template void ASinhStretch::applyMono(Image16&);
+//template void ASinhStretch::applyMono(Image32&);
 
 template<typename T>
-void ASinhStretch::applyRGB(Image<T>& img) {
+void ASinhStretch::applyRGB(Image<T>& img)const {
 
 	float beta = computeBeta();
 	float asinhb = asinh(beta);
@@ -84,18 +84,18 @@ void ASinhStretch::applyRGB(Image<T>& img) {
 		}
 	}
 }
-template void ASinhStretch::applyRGB(Image8&);
-template void ASinhStretch::applyRGB(Image16&);
-template void ASinhStretch::applyRGB(Image32&);
+//template void ASinhStretch::applyRGB(Image8&);
+//template void ASinhStretch::applyRGB(Image16&);
+//template void ASinhStretch::applyRGB(Image32&);
 
 template<typename Image>
-void ASinhStretch::apply(Image& img) {
+void ASinhStretch::apply(Image& img)const {
 
 	if (img.channels() == 1)
 		return applyMono(img);
 	else if (img.channels() == 3)
 		return applyRGB(img);
 }
-template void ASinhStretch::apply(Image8&);
-template void ASinhStretch::apply(Image16&);
-template void ASinhStretch::apply(Image32&);
+template void ASinhStretch::apply(Image8&)const;
+template void ASinhStretch::apply(Image16&)const;
+template void ASinhStretch::apply(Image32&)const;

@@ -32,12 +32,11 @@ void AHD::addTargetMedian() {
     addLabel(m_stretch_combo, new QLabel("Stretch Method:   ", m_tgt_med_gb));
     m_stretch_combo->addItems({ "Gamma", "Log", "MTF" });
 
-    auto activation = [this](int index) {
+    auto delta = [this](int index) {
         m_ah.setStretchMethod(AutoHistogram::StretchMethod(index));
         applytoPreview();
     };
-
-    connect(m_stretch_combo, &QComboBox::activated, this, activation);
+    connect(m_stretch_combo, &QComboBox::currentIndexChanged, this, delta);
 
     addTargetMedianInputs();
 
@@ -66,7 +65,6 @@ void AHD::addTargetMedian() {
         m_ah.enableStretching(v);
         applytoPreview();
     };
-
     connect(m_target_enable_cb, &QCheckBox::toggled, this, enabled);
     m_target_rgb_cb->click();
 }

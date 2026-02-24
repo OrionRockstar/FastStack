@@ -113,7 +113,7 @@ static void truncateChannel(Image<T>& img, T a, T b, uint32_t channel) {
 }
 
 template <typename T>
-void AutoHistogram::apply(Image<T>& img) {
+void AutoHistogram::apply(Image<T>& img)const {
 
     Histogram histogram;
     for (int ch = 0; ch < img.channels(); ++ch) {
@@ -207,12 +207,12 @@ void AutoHistogram::apply(Image<T>& img) {
             case StretchMethod::mtf: {
 
                 HistogramTransformation ht;
-                ColorComponent comp = ColorComponent::rgb_k;
+                Component comp = Component::rgb_k;
 
                 if (img.channels() == 3)
-                    comp = ColorComponent(ch);
+                    comp = Component(ch);
 
-                ht.setMidtone(comp, HistogramTransformation::MTF(median, m_target_median[ch]));
+                ht.setMidtone(comp, MTFCurve::MTF(median, m_target_median[ch]));
                 ht.apply(img);
 
                 return;
@@ -221,6 +221,6 @@ void AutoHistogram::apply(Image<T>& img) {
         }
     }
 }
-template void AutoHistogram::apply(Image8&);
-template void AutoHistogram::apply(Image16&);
-template void AutoHistogram::apply(Image32&);
+template void AutoHistogram::apply(Image8&)const;
+template void AutoHistogram::apply(Image16&)const;
+template void AutoHistogram::apply(Image32&)const;

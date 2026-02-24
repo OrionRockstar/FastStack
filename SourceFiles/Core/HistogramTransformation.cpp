@@ -6,7 +6,23 @@
 
 using HT = HistogramTransformation;
 
-float HT::MTFCurve::MTF(float pixel)const {
+float MTFCurve::MTF(float pixel, float midtone) {
+
+	if (pixel <= 0.0f) return 0;
+
+	else if (pixel >= 1) return 1;
+
+	else if (pixel == midtone)  return 0.5;
+
+	return ((midtone - 1) * pixel) / (((2 * midtone - 1) * pixel) - midtone);
+}
+
+float MTFCurve::transformPixel(float pixel)const {
+	pixel = (pixel - m_shadow) * m_dv;
+	return MTF(pixel);
+}
+
+float MTFCurve::MTF(float pixel)const {
 
 	if (pixel <= 0.0f) return 0;
 
@@ -14,58 +30,50 @@ float HT::MTFCurve::MTF(float pixel)const {
 
 	else if (pixel == m_midtone)  return 0.5;
 
-	return (m1 * pixel) / ((m2 * pixel) - m_midtone);
-
+	return (m_m1 * pixel) / ((m_m2 * pixel) - m_midtone);
 }
 
-float HT::MTFCurve::transformPixel(float pixel)const {
-	pixel = (pixel - m_shadow) * dv;
+std::vector<uint16_t> MTFCurve::generate16Bit_LUT()const {
 
-	return MTF(pixel);
-}
-
-void HT::MTFCurve::generate16Bit_LUT() {
-	m_lut.resize(65536);
+	std::vector<uint16_t>lut(65536);
 	for (int el = 0; el < 65536; ++el)
-		m_lut[el] = transformPixel(el / 65535.0f) * 65535;
+		lut[el] = transformPixel(el / 65535.0f) * 65535;
+
+	return lut;
 }
 
-void HT::MTFCurve::generate8Bit_LUT() {
-	m_lut.resize(256);
+std::vector<uint16_t> MTFCurve::generate8Bit_LUT()const {
+
+	std::vector<uint16_t> lut(256);
 	for (int el = 0; el < 256; ++el)
-		m_lut[el] = transformPixel(el / 255.0f) * 255;
+		lut[el] = transformPixel(el / 255.0f) * 255;
+
+	return lut;
 }
 
 template <typename T>
-void HT::MTFCurve::applyChannel(Image<T>& img, int ch) {
+void MTFCurve::apply(Image<T>& img, int channel_begin, int channel_end)const {
+
 
 	if (isFloatImage(img))
-		for (auto pixel = img.begin(ch); pixel != img.end(ch); ++pixel)
+		for (auto pixel = img.begin(channel_begin); pixel != img.end(channel_end); ++pixel)
 			*pixel = transformPixel(*pixel);
 
 	else {
-		if (isUByteImage(img))
-			generate8Bit_LUT();
+	
+		auto lut = (isUShortImage(img)) ? generate16Bit_LUT() : generate8Bit_LUT();
 
-		else if (isUShortImage(img))
-			generate16Bit_LUT();
-
-		for (auto pixel = img.begin(ch); pixel != img.end(ch); ++pixel)
-			*pixel = m_lut[*pixel];
+		for (auto pixel = img.begin(channel_begin); pixel != img.end(channel_end); ++pixel)
+			*pixel = lut[*pixel];
 	}
 }
-template void HT::MTFCurve::applyChannel(Image8&, int);
-template void HT::MTFCurve::applyChannel(Image16&, int);
-template void HT::MTFCurve::applyChannel(Image32&, int);
 
 
-
-
-float HT::transformPixel(ColorComponent component, float pixel)const {
+float HT::transformPixel(Component component, float pixel)const {
 	return (*this)[component].transformPixel(pixel);
 }
 
-Histogram HT::transformHistogram(ColorComponent component, const Histogram& histogram) {
+Histogram HT::transformHistogram(Component component, const Histogram& histogram) {
 
 	if ((*this)[component].isIdentity())
 		return histogram;
@@ -80,23 +88,39 @@ Histogram HT::transformHistogram(ColorComponent component, const Histogram& hist
 	return transformed;
 }
 
-float HT::MTF(float pixel, float midtone) {
+template<typename T>
+void HT::apply(Image<T>& img)const {
 
-	if (pixel <= 0.0f) return 0;
+	using C = Component;
 
-	else if (pixel >= 1) return 1;
+	if (!(*this)[C::rgb_k].isIdentity())
+		(*this)[C::rgb_k].apply(img, 0, img.channels() - 1);
+		
+	if (img.channels() == 1)
+		return;
 
-	else if (pixel == midtone)  return 0.5;
+	if (!(*this)[C::red].isIdentity())
+		(*this)[C::red].apply(img, 0, 0);
 
-	return ((midtone - 1) * pixel) / (((2 * midtone - 1) * pixel) - midtone);
+	if (!(*this)[C::green].isIdentity())
+		(*this)[C::green].apply(img, 1, 1);
+
+	if (!(*this)[C::blue].isIdentity())
+		(*this)[C::blue].apply(img, 2, 2);
 
 }
+template void HT::apply(Image8&)const;
+template void HT::apply(Image16&)const;
+template void HT::apply(Image32&)const;
+
+
+
+
 
 template<typename T>
-void HT::computeSTFCurve(const Image<T>& img){
+void ScreenTransferFunction::computeSTF(const Image<T>& img) {
 
-	auto rgbk = &(*this)[ColorComponent::rgb_k];
-	rgbk->setMidtone(0.25);
+	m_mtf.setMidtone(0.25);
 
 	float median = 0, nMAD = 0;
 	for (int ch = 0; ch < img.channels(); ++ch) {
@@ -109,53 +133,13 @@ void HT::computeSTFCurve(const Image<T>& img){
 	nMAD = Pixel<float>::toType(T(nMAD / img.channels()));
 
 	float shadow = (median > 2.8 * nMAD) ? median - 2.8f * nMAD : 0;
-	float midtone = rgbk->MTF(median - shadow);
+	float midtone = MTFCurve::MTF(median - shadow, m_mtf.midtone());
 
-	rgbk->setShadow(shadow);
-	rgbk->setMidtone(midtone);
+	m_mtf.setShadow(shadow);
+	m_mtf.setMidtone(midtone);
 }
-template void HT::computeSTFCurve(const Image8&);
-template void HT::computeSTFCurve(const Image16&);
-template void HT::computeSTFCurve(const Image32&);
+template void ScreenTransferFunction::computeSTF(const Image8&);
+template void ScreenTransferFunction::computeSTF(const Image16&);
+template void ScreenTransferFunction::computeSTF(const Image32&);
 
-template<typename T>
-void HT::apply(Image<T>& img) {
-
-	using CC = ColorComponent;
-
-	if (!(*this)[CC::rgb_k].isIdentity()) {
-		auto rgbk = (*this)[CC::rgb_k];
-
-		if (isFloatImage(img))
-			for (auto& pixel : img)
-				pixel = rgbk.transformPixel(pixel);
-
-		else {
-			if (isUByteImage(img))
-				rgbk.generate8Bit_LUT();
-
-			else if (isUShortImage(img))
-				rgbk.generate16Bit_LUT();
-
-			for (auto& pixel : img)
-				pixel = rgbk.m_lut[pixel];
-		}
-
-	}
-
-	if (img.channels() == 1)
-		return;
-
-	if (!(*this)[CC::red].isIdentity())
-		(*this)[CC::red].applyChannel(img, 0);
-
-	if (!(*this)[CC::green].isIdentity())
-		(*this)[CC::green].applyChannel(img, 1);
-
-	if (!(*this)[CC::blue].isIdentity())
-		(*this)[CC::blue].applyChannel(img, 2);
-
-}
-template void HT::apply(Image8&);
-template void HT::apply(Image16&);
-template void HT::apply(Image32&);
+float ScreenTransferFunction::transformPixel(float pixel)const { return m_mtf.transformPixel(pixel); }

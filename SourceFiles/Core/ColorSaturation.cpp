@@ -24,7 +24,7 @@ static double scalingFactor(double k) {
 }
 
 template<typename T>
-void ColorSaturation::apply(Image<T>& img) {
+void ColorSaturation::apply(Image<T>& img)const {
 
     if (!img.exists() || img.channels() == 1)
         return;
@@ -46,7 +46,7 @@ void ColorSaturation::apply(Image<T>& img) {
 		}
     }
 }
-template void ColorSaturation::apply(Image8&);
-template void ColorSaturation::apply(Image16&);
-template void ColorSaturation::apply(Image32&);
+template void ColorSaturation::apply(Image8&)const;
+template void ColorSaturation::apply(Image16&)const;
+template void ColorSaturation::apply(Image32&)const;
 

@@ -3,7 +3,7 @@
 #include "FastStack.h"
 
 template<typename T>
-void Binerize::apply(Image<T>& img) {
+void Binerize::apply(Image<T>& img)const {
 
 	std::array<T, 3> threshold;
 	for (int i = 0; i < m_threshold.size(); ++i)
@@ -13,6 +13,6 @@ void Binerize::apply(Image<T>& img) {
 		for (auto pixel = img.begin(ch); pixel != img.end(ch); ++pixel)
 			*pixel = (*pixel > threshold[ch]) ? Pixel<T>::max() : 0;
 }
-template void Binerize::apply(Image8&);
-template void Binerize::apply(Image16&);
-template void Binerize::apply(Image32&);
+template void Binerize::apply(Image8&)const;
+template void Binerize::apply(Image16&)const;
+template void Binerize::apply(Image32&)const;

@@ -6,7 +6,7 @@
 using ET = ExponentialTransformation;
 
 template<typename T>
-void ET::apply(Image<T>& img) {
+void ET::apply(Image<T>& img)const {
 
     Image<T> mask;
     if (sigma() != 0.0f) {
@@ -58,6 +58,6 @@ void ET::apply(Image<T>& img) {
         }
         }, img.rows());
 }
-template void ET::apply(Image8&);
-template void ET::apply(Image16&);
-template void ET::apply(Image32&);
+template void ET::apply(Image8&)const;
+template void ET::apply(Image16&)const;
+template void ET::apply(Image32&)const;

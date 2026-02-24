@@ -489,10 +489,10 @@ HistogramDialog::HistogramDialog(const QString& img_name, const Image<T>& img, Q
 	m_clip_cb->setToolTip("Clip Shadows && Highlights");
 	m_clip_cb->move(50, 18);
 	m_clip_cb->setChecked(true);
-	connect(m_clip_cb, &QCheckBox::clicked, this, [this](bool v) { m_hist_view->clipHistogram(v); });
+	connect(m_clip_cb, &QCheckBox::clicked, this, [this](bool v) { m_hist_view->histogramScene()->clipHistogram(v); });
 
 	QWidget* label_background = new QWidget(drawArea());
-	label_background->setGeometry(135, 55, 360, 20);
+	label_background->setGeometry(125, 55, 380, 20);
 	label_background->setStyleSheet("QWidget{background: rgb(69,69,69);}");
 
 	m_hist_data = new QLabel(label_background);
@@ -511,7 +511,7 @@ HistogramDialog::HistogramDialog(const QString& img_name, const Image<T>& img, Q
 	};
 
 	connect(m_hist_view, &HistogramView::histogramValue, this, setLabel);
-	connect(m_hist_view, &HistogramView::cursorLeave, this, [this]() { m_hist_data->setText(""); });
+	connect(m_hist_view->histogramScene(), &GraphicsScene::cursorLeave, this, [this]() { m_hist_data->setText(""); });
 
 	addResolutionCombo();
 	addGraphStyleCombo();
@@ -535,17 +535,18 @@ void HistogramDialog::addResolutionCombo() {
 	int index = (m_img->type() == ImageType::UBYTE) ? 0 : 4;
 	m_resolution_combo->setCurrentIndex(index);
 
+	
 	auto activation = [this](int index) {
 		auto hr = Histogram::Resolution(m_resolution_combo->itemData(index).toInt());
 		switch (m_img->type()) {
 		case ImageType::UBYTE:
-			return m_hist_view->drawHistogramView(*m_img, hr);
+			return m_hist_view->histogramScene()->setHistogram(*m_img, hr);
 
 		case ImageType::USHORT:
-			return m_hist_view->drawHistogramView(*reinterpret_cast<const Image16*>(m_img), hr);
+			return m_hist_view->histogramScene()->setHistogram(*reinterpret_cast<const Image16*>(m_img), hr);
 
 		case ImageType::FLOAT:
-			return m_hist_view->drawHistogramView(*reinterpret_cast<const Image32*>(m_img), hr);
+			return m_hist_view->histogramScene()->setHistogram(*reinterpret_cast<const Image32*>(m_img), hr);
 		}
 	};
 	connect(m_resolution_combo, &QComboBox::activated, this, activation);
@@ -554,7 +555,7 @@ void HistogramDialog::addResolutionCombo() {
 
 void HistogramDialog::addGraphStyleCombo() {
 
-	using GS = HistogramView::GraphStyle;
+	using GS = HistogramScene::GraphStyle;
 	m_gstyle_combo = new ComboBox(drawArea());
 	m_gstyle_combo->setFixedWidth(75);
 	m_gstyle_combo->move(500, 15);
@@ -565,7 +566,7 @@ void HistogramDialog::addGraphStyleCombo() {
 	m_gstyle_combo->addItem("Bars", QVariant::fromValue(GS::bars));
 	m_gstyle_combo->addItem("Dots", QVariant::fromValue(GS::dots));
 
-	connect(m_gstyle_combo, &QComboBox::activated, this, [this](int index)  {m_hist_view->setGraphStyle(m_gstyle_combo->itemData(index).value<GS>()); });
+	connect(m_gstyle_combo, &QComboBox::activated, this, [this](int index)  {m_hist_view->histogramScene()->setGraphStyle(m_gstyle_combo->itemData(index).value<GS>()); });
 }
 
 void HistogramDialog::resizeEvent(QResizeEvent* e) {

@@ -113,8 +113,10 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="SourceFiles\Core\Sharpen.cpp" />
+    <ClCompile Include="SourceFiles\Gui\SharpenDialog.cpp" />
     <ClCompile Include="SourceFiles\ImageFile.cpp" />
-    <ClCompile Include="NoiseReductionDialog.cpp" />
+    <ClCompile Include="SourceFiles\Gui\NoiseReductionDialog.cpp" />
     <ClCompile Include="SourceFiles\Core\Histogram.cpp" />
     <ClCompile Include="SourceFiles\Gui\HistogramView.cpp" />
     <ClCompile Include="SourceFiles\Gui\SubWindow.cpp" />
@@ -186,15 +188,15 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\GaussianFilter.cpp" />
-    <ClCompile Include="SourceFiles\EdgeDetection.cpp" />
-    <ClCompile Include="SourceFiles\StarAlignment.cpp" />
+    <ClCompile Include="SourceFiles\Core\EdgeDetection.cpp" />
+    <ClCompile Include="SourceFiles\Core\StarAlignment.cpp" />
     <ClCompile Include="SourceFiles\Core\StarDetector.cpp" />
     <ClCompile Include="SourceFiles\Core\StarMask.cpp" />
     <ClCompile Include="SourceFiles\Core\StarMatching.cpp" />
     <ClCompile Include="SourceFiles\Gui\Statistics.cpp" />
     <ClCompile Include="SourceFiles\TIFF.cpp" />
     <ClCompile Include="ProcessDialog.cpp" />
-    <ClCompile Include="SourceFiles\Wavelet.cpp" />
+    <ClCompile Include="SourceFiles\Core\Wavelet.cpp" />
     <ClCompile Include="SourceFiles\Gui\Workspace.cpp" />
     <ClCompile Include="SourceFiles\Gui\StarMaskDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\WaveletLayersDialog.cpp" />
@@ -206,6 +208,8 @@
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="HeaderFiles\Core\Sharpen.h" />
+    <ClInclude Include="HeaderFiles\Gui\SharpenDialog.h" />
     <QtMoc Include="SpecializedWidgets.h" />
     <ClInclude Include="HeaderFiles\Gui\ExponentialTransformationDialog.h" />
     <ClInclude Include="HeaderFiles\Core\ExponentialTransformation.h" />
@@ -282,20 +286,20 @@
     <QtMoc Include="HeaderFiles\MediaPlayerDialog.h" />
     <QtMoc Include="HeaderFiles\Gui\HistogramView.h" />
     <QtMoc Include="HeaderFiles\Gui\SubWindow.h" />
-    <QtMoc Include="NoiseReductionDialog.h" />
+    <QtMoc Include="HeaderFiles\Gui\NoiseReductionDialog.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="HeaderFiles\Core\RGBColorSpace.h" />
     <QtMoc Include="HeaderFiles\SaveFileOptionsWindows.h" />
-    <ClInclude Include="HeaderFiles\EdgeDetection.h" />
+    <ClInclude Include="HeaderFiles\Core\EdgeDetection.h" />
     <ClInclude Include="HeaderFiles\Core\Star.h" />
-    <QtMoc Include="HeaderFiles\StarAlignment.h" />
+    <QtMoc Include="HeaderFiles\Core\StarAlignment.h" />
     <ClInclude Include="HeaderFiles\Core\StarDetector.h" />
     <ClInclude Include="HeaderFiles\Core\StarMask.h" />
     <ClInclude Include="HeaderFiles\Core\StarMatching.h" />
     <QtMoc Include="HeaderFiles\Gui\Statistics.h" />
     <ClInclude Include="HeaderFiles\TIFF.h" />
     <QtMoc Include="ProcessDialog.h" />
-    <ClInclude Include="HeaderFiles\Wavelet.h" />
+    <ClInclude Include="HeaderFiles\Core\Wavelet.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include=".gitattributes" />

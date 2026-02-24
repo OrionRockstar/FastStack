@@ -5,9 +5,8 @@
 template <typename T>
 Image<T> RangeMask::generateMask(const Image<T>& img) {
 
-    int ch = (m_lightness && img.channels() == 3) ? 1 : img.channels();
-
-    Image<T> mask(img.rows(), img.cols(), ch);
+    int channels = (m_lightness && img.channels() == 3) ? 1 : img.channels();
+    Image<T> mask(img.rows(), img.cols(), channels);
 
     float z = (m_high - m_low) * m_fuzziness * 0.5;
 
@@ -65,9 +64,9 @@ template Image32 RangeMask::generateMask(const Image32&);
 template <typename T>
 void RangeMask::generateMask_overwrite(Image<T>& img) {
 
-	int ch = (m_lightness && img.channels() == 3) ? 1 : img.channels();
+	int channels = (m_lightness && img.channels() == 3) ? 1 : img.channels();
 
-	Image<T> mask(img.rows(), img.cols(), ch);
+	Image<T> mask(img.rows(), img.cols(), channels);
 
 	float z = (m_high - m_low) * m_fuzziness * 0.5;
 

@@ -27,5 +27,5 @@ public:
 
 public:
 	template<typename T>
-	void apply(Image<T>& img);
+	void apply(Image<T>& img)const;
 };

@@ -95,6 +95,6 @@ public:
 	void setHistogramResolution(Histogram::Resolution resolution) { m_hist_res = resolution; }
 
 	template<typename T>
-	void apply(Image<T>&img);
+	void apply(Image<T>&img)const;
 };
 

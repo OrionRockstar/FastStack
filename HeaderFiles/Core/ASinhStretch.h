@@ -8,13 +8,13 @@ class ASinhStretch {
 	float m_blackpoint = 0.0;
 	bool m_srbg = true;
 
-	float computeBeta();
+	float computeBeta()const;
 
 	template<typename T>
-	void applyMono(Image<T>& img);
+	void applyMono(Image<T>& img)const;
 
 	template<typename T>
-	void applyRGB(Image<T>& img);
+	void applyRGB(Image<T>& img)const;
 
 public:
 	ASinhStretch() = default;
@@ -33,6 +33,6 @@ public:
 	void computeBlackpoint(const Image<T>& img);
 
 	template<typename Image>
-	void apply(Image& img);
+	void apply(Image& img)const;
 };
 

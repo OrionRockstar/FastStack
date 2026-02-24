@@ -90,7 +90,7 @@ void GaussianFilterDialog::applyPreview() {
 	if (!isPreviewValid())
 		return;
 
-	GaussianFilter gf(m_sigma_le->value() * preview()->scaleFactor());
+	GaussianFilter gf(m_sigma_le->value() * preview()->computeScaleFactor());
 
 	switch (preview()->type()) {
 	case ImageType::UBYTE:

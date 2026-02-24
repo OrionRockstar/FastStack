@@ -10,6 +10,8 @@
 #include "StarAlignment.h"
 //#include "MediaPlayerDialog.h"
 #include "NoiseReductionDialog.h"
+#include "SharpenDialog.h"
+
 
 FastStack::FastStack(QWidget *parent) : QMainWindow(parent) { 
 
@@ -35,6 +37,8 @@ FastStack::FastStack(QWidget *parent) : QMainWindow(parent) {
     
     connect(m_workspace, &Workspace::imageActivated, m_toolbar->imageInformationLabel(), &ImageInformationLabel::displayText);
 
+
+    //SharpenDialog* sd = new SharpenDialog(m_workspace);
     //NoiseReductionDialog* nrd = new NoiseReductionDialog(m_workspace);
     //ResizeDialog* rd = new ResizeDialog(m_workspace);
     //PSFUtilityDialog* psfd = new PSFUtilityDialog(m_workspace);

@@ -6,7 +6,9 @@
 #include "HistogramTransformation.h"
 #include "AutomaticBackgroundExtraction.h"
 #include "BilateralFilter.h"
-#include "Wavelet.h"
+#include "AdaptiveStretch.h"
+#include "Sharpen.h"
+//#include "Wavelet.h"
 #include "Maths.h"
 //#include "CustomWidgets.h"
 
@@ -257,9 +259,9 @@ protected:
 	QString m_name;
 
 	QImage m_display;
-	uint32_t m_drows = 0;
-	uint32_t m_dcols = 0;
-	uint32_t m_dchannels = 0;
+	int m_drows = 0;
+	int m_dcols = 0;
+	int m_dchannels = 0;
 
 	const int m_min_factor_poll = -10;
 	const int m_max_factor_poll = 30;
@@ -271,7 +273,7 @@ protected:
 	PointD m_offset;
 	Point m_mousePos;
 
-	HistogramTransformation m_ht;
+	ScreenTransferFunction m_stf;
 	bool m_compute_stf = true;
 	bool m_enable_stf = false;
 
@@ -309,7 +311,7 @@ public:
 
 	SubWindow* subwindow()const { return m_sw_parent; }
 
-	const HistogramTransformation& histogramTransformation()const { return m_ht; }
+	const ScreenTransferFunction& stf()const { return m_stf; }
 
 	ZoomWindow* zoomWindow()const { return m_zoom_window.get(); }
 
@@ -317,11 +319,11 @@ public:
 
 	QString name()const { return m_name; }
 
-	uint32_t rows()const { return m_drows; }
+	int rows()const { return m_drows; }
 
-	uint32_t cols()const { return m_dcols; }
+	int cols()const { return m_dcols; }
 
-	uint32_t channels()const { return m_dchannels; }
+	int channels()const { return m_dchannels; }
 
 	PointD sourceOffset()const { return m_offset; }
 
@@ -521,6 +523,45 @@ public:
 				break;
 			}
 		};
+
+		QEventThreads::runThread([&, this]() { (maskEnabled() && this->maskExists()) ? mask_apply() : (obj.*apply)(m_source); });
+
+		//(maskEnabled() && this->maskExists()) ? mask_apply() : (obj.*apply)(m_source);
+
+		QApplication::restoreOverrideCursor();
+		m_workspace->enableChildren(true);
+		m_compute_stf = true;
+
+		resizeImageLabel();
+		displayImage();
+		updateStatisticsDialog();
+		updateHistogramDialog();
+
+		emit windowUpdated();
+	}
+
+	template<class P>
+	void applyToSource(P& obj, void (P::* apply)(Image<T>&)const) {
+
+		QApplication::setOverrideCursor(Qt::WaitCursor);
+		m_workspace->enableChildren(false);
+
+		auto mask_apply = [&, this]() {
+			Image<T> mod = Image<T>(m_source);
+			(obj.*apply)(mod);
+
+			switch (m_mask->type()) {
+			case ImageType::UBYTE:
+				applyMask<uint8_t>(mod);
+				break;
+			case ImageType::USHORT:
+				applyMask<uint16_t>(mod);
+				break;
+			case ImageType::FLOAT:
+				applyMask<float>(mod);
+				break;
+			}
+			};
 
 		QEventThreads::runThread([&, this]() { (maskEnabled() && this->maskExists()) ? mask_apply() : (obj.*apply)(m_source); });
 
@@ -852,7 +893,7 @@ protected:
 
 	void resizeWindow(int w, int h);
 
-	double computeScaleFactor(const QSize& n_size)const;
+	//double computeScaleFactor(const QSize& n_size)const;
 
 	void setOpacity(float opacity) {
 		m_opacity = opacity;
@@ -953,6 +994,10 @@ private:
 	void updatePreview_Mask();
 
 public:
+	QSize previewImageSize()const;
+
+	double computeScaleFactor()const;
+
 	void updatePreview(bool from_parent = true);
 
 	template<class P>
@@ -969,6 +1014,30 @@ public:
 		displayImage();
 	}
 
+	template<class P>
+	void updatePreview(P& obj, void (P::* apply)(Image<T>&)const) {
+
+		updateSource();
+
+		QEventThreads::runThread(apply, obj, std::ref(m_source));
+
+		if (m_image_window->maskEnabled() && m_image_window->maskExists())
+			return updatePreview_Mask();
+
+		displayImage();
+	}
+
+	void updatePreview(const AdaptiveStretch& as, AdaptiveStretch::CDFCurve& cdf) {
+
+		updateSource();
+		QEventThreads::runThread(&AdaptiveStretch::applyWith<T>, as, std::ref(m_source), std::ref(cdf));
+
+		if (m_image_window->maskEnabled() && m_image_window->maskExists())
+			return updatePreview_Mask();
+
+		displayImage();
+	}
+
 	void updatePreview(AutomaticBackgroundExtraction& abe) {
 
 		resizeSource();
@@ -976,13 +1045,13 @@ public:
 		displayImage();
 	}
 
-	void updatePreview(BilateralFilter& bf) {
+	void updatePreview(const BilateralFilter& bf) {
 
 		resizeSource();
 		auto& s = m_image_window->source();
 		auto r = (!m_ingore_zoom_window && m_image_window->zoomWindow()) ? m_image_window->zoomWindow()->imageRectF() : QRectF(0, 0, s.cols(), s.rows());
 
-		QEventThreads::runThread(&BilateralFilter::applyTo<T>, bf, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor(), r);
+		QEventThreads::runThread(&BilateralFilter::applyTo<T>, bf, std::ref(s), std::ref(m_source), scaleFactor(), r);
 
 		if (m_image_window->maskEnabled() && m_image_window->maskExists())
 			return updatePreview_Mask();

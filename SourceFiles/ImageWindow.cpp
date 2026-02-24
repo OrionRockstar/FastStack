@@ -823,7 +823,7 @@ void ImageWindow<T>::binToWindow(int factor) {
 
                 if (m_enable_stf) {
                     pix = Pixel<float>::toType(T(pix));
-                    pix = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, pix));
+                    pix = Pixel<T>::toType(m_stf.transformPixel(pix));
                 }
 
                 m_display.scanLine(y)[channels() * x + ch] = Pixel<uint8_t>::toType(T(pix));
@@ -858,9 +858,9 @@ void ImageWindow<T>::binToWindow_RGB(int factor) {
 
             if (m_enable_stf) {
                 ColorF c = ColorConversion::toColorF(Color<T>(r, g, b));
-                r = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, c.red));
-                g = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, c.green));
-                b = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, c.blue));
+                r = Pixel<T>::toType(m_stf.transformPixel(c.red));
+                g = Pixel<T>::toType(m_stf.transformPixel(c.green));
+                b = Pixel<T>::toType(m_stf.transformPixel(c.blue));
             }
 
             *p = Pixel<uint8_t>::toType(T(r));
@@ -940,7 +940,7 @@ void ImageWindow<T>::upsampleToWindow(int factor) {
                 T pix = m_source(x_s, y_s, ch);
 
                 if (m_enable_stf)
-                    pix = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, Pixel<float>::toType(pix)));
+                    pix = Pixel<T>::toType(m_stf.transformPixel(Pixel<float>::toType(pix)));
 
                 m_display.scanLine(y)[channels() * x + ch] = Pixel<uint8_t>::toType(pix);
             }
@@ -959,12 +959,12 @@ void ImageWindow<T>::upsampleToWindow_RGB(int factor) {
         uint8_t* p = m_display.scanLine(y);
         for (int x = 0; x < cols(); ++x, x_s += dd, p += 3) {
 
-            auto color = m_source.color<T>(x_s, y_s);
+            auto color = m_source.color<float>(x_s, y_s);
 
             if (m_enable_stf) {
-                color.red = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, Pixel<float>::toType(color.red)));
-                color.green = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, Pixel<float>::toType(color.green)));                //b = Pixel<float>::toType(T(b));
-                color.blue = Pixel<T>::toType(m_ht.transformPixel(ColorComponent::rgb_k, Pixel<float>::toType(color.blue)));
+                color.red = Pixel<T>::toType(m_stf.transformPixel(color.red));
+                color.green = Pixel<T>::toType(m_stf.transformPixel(color.green));                //b = Pixel<float>::toType(T(b));
+                color.blue = Pixel<T>::toType(m_stf.transformPixel(color.blue));
             }
 
             *p = Pixel<uint8_t>::toType(color.red);
@@ -1013,7 +1013,7 @@ template<typename T>
 void ImageWindow<T>::updateHistogramDialog() {
 
     if (m_hist_dialog != nullptr)
-        m_hist_dialog->histogramView()->drawHistogramView(m_source, Histogram::Resolution::_16bit);
+        m_hist_dialog->histogramView()->histogramScene()->setHistogram(m_source, Histogram::Resolution::_16bit);
 }
 
 template<typename T>
@@ -1071,7 +1071,7 @@ void ImageWindow<T>::enableSTF(bool enable) {
     m_enable_stf = enable;
 
     if (m_compute_stf) {
-        m_ht.computeSTFCurve(m_source);
+        m_stf.computeSTF(m_source);
         m_compute_stf = false;
     }
 
@@ -1440,7 +1440,8 @@ void PreviewWindowBase::resizeWindow(int w, int h) {
     this->resize(w + 2 * m_border_width, h + DialogTitleBar::titleBarHeight() + m_border_width);
 }
 
-double PreviewWindowBase::computeScaleFactor(const QSize& n_size)const {
+//get rid of?!
+/*double PreviewWindowBase::computeScaleFactor(const QSize& n_size)const {
 
     if (n_size.isEmpty())
         return 1.0;
@@ -1449,7 +1450,7 @@ double PreviewWindowBase::computeScaleFactor(const QSize& n_size)const {
     double rx = double(s.width()) / n_size.width();
     double ry = double(s.height()) / n_size.height();
     return math::min(rx, ry);
-}
+}*/
 
 void PreviewWindowBase::closeEvent(QCloseEvent* close) {
     emit windowClosed();
@@ -1530,7 +1531,8 @@ void PreviewWindowBase::resizeEvent(QResizeEvent* e) {
 template<typename T>
 PreviewWindow<T>::PreviewWindow(ImageWindow<T>* iw, bool ignore_zoomwindow)  : m_image_window(iw), PreviewWindowBase(iw->workspace(), ignore_zoomwindow){
 
-    m_scale_factor = computeScaleFactor(QSize(iw->source().cols(), iw->source().rows()));
+    m_scale_factor = computeScaleFactor();
+    //m_scale_factor = computeScaleFactor(QSize(iw->source().cols(), iw->source().rows()));
 }
 
 template<typename T>
@@ -1547,7 +1549,8 @@ void PreviewWindow<T>::resizeSource() {
         m_zwtl = r.topLeft();
     }
 
-    m_scale_factor = computeScaleFactor(size);
+    m_scale_factor = computeScaleFactor();
+    //m_scale_factor = computeScaleFactor(size);
 
     if (cols() != uint32_t(size.width() * scaleFactor()) || rows() != uint32_t(size.height() * scaleFactor()) || m_source.channels() != src.channels()) {
 
@@ -1611,6 +1614,34 @@ void PreviewWindow<T>::updateSource() {
 }
 
 template<typename T>
+QSize PreviewWindow<T>::previewImageSize()const {
+
+    const Image<T>& src = m_image_window->source();
+
+    if (!m_ingore_zoom_window && m_image_window->zoomWindow())
+        return m_image_window->zoomWindow()->imageRectF().toRect().size();
+
+    return QSize(src.cols(), src.rows());
+}
+
+template<typename T>
+double PreviewWindow<T>::computeScaleFactor()const {
+
+    const Image<T>& src = m_image_window->source();
+
+    QSize size = QSize(src.cols(), src.rows());
+
+    if (!m_ingore_zoom_window && m_image_window->zoomWindow())
+        size = m_image_window->zoomWindow()->imageRectF().toRect().size();
+
+    auto s = drawArea()->size();
+    double rx = double(s.width()) / size.width();
+    double ry = double(s.height()) / size.height();
+
+    return math::min(rx, ry);
+}
+
+template<typename T>
 void PreviewWindow<T>::updatePreview_Mask() {
 
     if (!m_image_window->maskExists())
@@ -1641,7 +1672,7 @@ void PreviewWindow<T>::updatePreview_Mask() {
     bool invert = m_image_window->maskInverted();
 
     bool apply_stf = m_image_window->stfEnabled();
-    auto ht = m_image_window->histogramTransformation();
+    auto stf = m_image_window->stf();
 
     for (int ch = 0; ch < channels(); ++ch) {
         int mask_ch = (ch < mask.channels()) ? ch : 0;
@@ -1656,7 +1687,7 @@ void PreviewWindow<T>::updatePreview_Mask() {
                 float pix = Pixel<float>::toType(T(m_source(x, y, ch) * (1 - m) + mod(x, y, ch) * m));
 
                 if (apply_stf)
-                    pix = ht.transformPixel(ColorComponent::rgb_k, pix);
+                    pix = stf.transformPixel(pix);
 
                 m_display.scanLine(y)[channels() * x + ch] = 255 * pix;
             }
@@ -1684,7 +1715,7 @@ void PreviewWindow<T>::displayImage() {
 
     if (m_image_window->stfEnabled()) {
 
-        auto ht = m_image_window->histogramTransformation();
+        auto stf = m_image_window->stf();
 
         if (rows() != m_display.height() || cols() != m_display.width() || channels() != m_display.depth() / 3)
             m_display = QImage(cols(), rows(), qimageFormat(channels()));
@@ -1692,7 +1723,7 @@ void PreviewWindow<T>::displayImage() {
         for (int ch = 0; ch < channels(); ++ch) {
             for (int y = 0; y < rows(); ++y) {
                 for (int x = 0; x < cols(); ++x) {
-                    float pix = ht.transformPixel(ColorComponent::rgb_k, Pixel<float>::toType(m_source(x, y, ch)));
+                    float pix = stf.transformPixel(Pixel<float>::toType(m_source(x, y, ch)));
                     m_display.scanLine(y)[channels() * x + ch] = Pixel<uint8_t>::toType(pix);
                 }
             }

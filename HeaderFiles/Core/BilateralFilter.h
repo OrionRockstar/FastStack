@@ -31,6 +31,6 @@ public:
 	void apply(Image<T>& img);
 
 	template<typename T>
-	void applyTo(const Image<T>& src, Image<T>& dst, float scale_factor, const QRectF& r);
+	void applyTo(const Image<T>& src, Image<T>& dst, float scale_factor, const QRectF& r)const;
 };
 

@@ -6,6 +6,7 @@
 #include "Star.h"
 #include "Matrix.h"
 #include "ImageStacking.h"
+#include "Wavelet.h"
 
 
 namespace StarInputs {

@@ -58,7 +58,7 @@
     <ClCompile Include="SourceFiles\Core\StarDetector.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\Wavelet.cpp">
+    <ClCompile Include="SourceFiles\Core\Wavelet.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\HistogramTransformation.cpp">
@@ -133,7 +133,7 @@
     <ClCompile Include="SourceFiles\Core\AutoHistogram.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\EdgeDetection.cpp">
+    <ClCompile Include="SourceFiles\Core\EdgeDetection.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\ColorSaturation.cpp">
@@ -154,7 +154,7 @@
     <ClCompile Include="SourceFiles\Core\Binerize.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\StarAlignment.cpp">
+    <ClCompile Include="SourceFiles\Core\StarAlignment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\ImageIntegrationProcess.cpp">
@@ -253,10 +253,16 @@
     <ClCompile Include="SourceFiles\ImageFile.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="NoiseReductionDialog.cpp">
+    <ClCompile Include="SourceFiles\Gui\NoiseReductionDialog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SpecializedWidgets.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Core\Sharpen.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Gui\SharpenDialog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -288,7 +294,7 @@
     <ClInclude Include="HeaderFiles\Core\Star.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HeaderFiles\Wavelet.h">
+    <ClInclude Include="HeaderFiles\Core\Wavelet.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="pch.h">
@@ -321,7 +327,7 @@
     <ClInclude Include="HeaderFiles\Gui\ImageGeometryDialogs.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HeaderFiles\EdgeDetection.h">
+    <ClInclude Include="HeaderFiles\Core\EdgeDetection.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="HeaderFiles\Core\LRGBCombination.h">
@@ -456,6 +462,12 @@
     <ClInclude Include="HeaderFiles\Core\ImageStacking.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\Sharpen.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Gui\SharpenDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="HeaderFiles\MenuBar.h">
@@ -473,7 +485,7 @@
     <QtMoc Include="HeaderFiles\Gui\Workspace.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="HeaderFiles\StarAlignment.h">
+    <QtMoc Include="HeaderFiles\Core\StarAlignment.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\Gui\ImageStackingDialog.h">
@@ -524,7 +536,7 @@
     <QtMoc Include="HeaderFiles\Gui\SubWindow.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="NoiseReductionDialog.h">
+    <QtMoc Include="HeaderFiles\Gui\NoiseReductionDialog.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="SpecializedWidgets.h">

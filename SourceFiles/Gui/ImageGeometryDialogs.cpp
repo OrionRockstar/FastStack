@@ -162,8 +162,6 @@ void FastRotationDialog::apply() {
 
 
 
-
-
 IntegerResampleDialog::IntegerResampleDialog(Workspace* parent) :ProcessDialog("IntegerResample", QSize(210, 155), parent, false) {
 
 	m_type_bg = new QButtonGroup(this);
@@ -225,8 +223,6 @@ void IntegerResampleDialog::apply() {
 	}
 	}
 }
-
-
 
 
 
@@ -477,10 +473,6 @@ template class CropPreview<float>;
 
 
 
-
-
-
-
 CropDialog::CropDialog(Workspace* parent) : ProcessDialog("Crop Image", QSize(220, 60), parent, false, false) {
 	
 	m_image_sel = new ImageComboBox(drawArea());
@@ -490,7 +482,7 @@ CropDialog::CropDialog(Workspace* parent) : ProcessDialog("Crop Image", QSize(22
 	for (auto sw : workspace()->subWindowList())
 		m_image_sel->addImage(imageRecast(sw->widget()));
 
-	connect(m_image_sel, &QComboBox::activated, this, &CropDialog::onActivation_imageSelection); // show preview on activation
+	connect(m_image_sel, &QComboBox::currentIndexChanged, this, &CropDialog::onActivation_imageSelection); // show preview on activation
 
 	show();
 }

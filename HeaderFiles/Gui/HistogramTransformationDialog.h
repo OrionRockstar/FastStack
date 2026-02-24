@@ -92,10 +92,7 @@ private:
 };
 
 
-
-
-
-class HistogramTransformationView : public HistogramView {
+class HistogramTransformationScene : public HistogramScene {
 
 	HistogramTransformation* m_ht = nullptr;
 
@@ -103,17 +100,31 @@ class HistogramTransformationView : public HistogramView {
 	QGraphicsPathItem* m_mtf_curve = nullptr;
 	QGraphicsLineItem* m_midtone_dash = nullptr;
 	QGraphicsLineItem* m_highlight_dash = nullptr;
+	QPen m_dash_pen;
+
+public:
+	HistogramTransformationScene(HistogramTransformation& ht, const QRectF& rect, QObject* parent = nullptr);
+
+	bool mtfVisible()const { return m_mtf_visible; }
+
+	void setMTFVisible(bool visible);
+
+	void clearScene(bool draw_grid = true)override;
+
+	void drawHistogram()override;
+
+	void drawMTFCurve();
+};
+
+
+
+
+class HistogramTransformationView : public HistogramView {
+
+	HistogramTransformation* m_ht = nullptr;
 
 public:
 	HistogramTransformationView(HistogramTransformation& ht, const QSize& size, QWidget* parent = nullptr);
-
-private:
-	void clearScene(bool draw_grid = true)override;
-
-public:
-	void clearHistogram();
-
-	void drawHistogram();
 
 	void setMTFVisible(bool visible);
 
@@ -126,7 +137,6 @@ private:
 
 
 
-
 class HistogramTransformationDialog : public ProcessDialog {
 
 	Q_OBJECT
@@ -134,10 +144,12 @@ class HistogramTransformationDialog : public ProcessDialog {
 private:
 	HistogramTransformation m_ht;
 	HistogramTransformationView* m_htv = nullptr;
+
 	HistogramVector m_current_histogram;
+
 	HistogramView* m_hv = nullptr;
 
-	ColorComponent m_current_comp = ColorComponent::rgb_k;
+	Component m_current_comp = Component::rgb_k;
 	const std::array<QColor, 4> m_colors = { Qt::red,Qt::green,Qt::blue,Qt::white };
 
 	HistogramSlider* m_histogram_slider = nullptr;

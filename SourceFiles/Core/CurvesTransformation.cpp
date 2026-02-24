@@ -11,7 +11,7 @@ void CurveTransform::setDataPoints(ColorComponent comp, std::vector<QPointF> poi
 }
 
 template<typename T>
-void CurveTransform::apply(Image<T>& img) {
+void CurveTransform::apply(Image<T>& img)const {
 
 	using CC = ColorComponent;
 	using CCR = const Curve&;
@@ -102,7 +102,7 @@ void CurveTransform::apply(Image<T>& img) {
 		}
 	}
 }
-template void CurveTransform::apply(Image8&);
-template void CurveTransform::apply(Image16&);
-template void CurveTransform::apply(Image32&);
+template void CurveTransform::apply(Image8&)const;
+template void CurveTransform::apply(Image16&)const;
+template void CurveTransform::apply(Image32&)const;
 

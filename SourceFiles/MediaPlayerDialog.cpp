@@ -3,6 +3,50 @@
 #include "Maths.h"
 
 
+ToolTip::ToolTip(const QString& txt, QWidget* parent) : QLabel(txt, parent, Qt::ToolTip) {
+	this->setContentsMargins(6, 4, 6, 4);
+	this->setStyleSheet("QLabel {border : 1px solid dark gray; background: rgb(169,169,169); color: black}");
+	m_timer.setSingleShot(true);
+	m_timer.setInterval(4'000);
+	//connect(&m_timer, &QTimer::timeout, this, &QLabel::hide);
+
+	m_pa = new QPropertyAnimation(this, "windowOpacity");
+	m_pa->setStartValue(1.0);
+	m_pa->setEndValue(0.0);
+	m_pa->setDuration(500);
+	connect(&m_timer, &QTimer::timeout, this, [this]() { m_pa->start(); });
+	connect(m_pa, &QPropertyAnimation::finished, this, [this]() { QLabel::hide(); setWindowOpacity(1.0); });
+}
+
+void ToolTip::setDuration(int msec) {
+	m_timer.setInterval(msec);
+}
+
+void ToolTip::setText(const QString& txt) {
+	QLabel::setText(txt);
+	this->adjustSize();
+	m_timer.start();
+}
+
+void ToolTip::show() {
+	this->move(QCursor::pos() + QPoint(10, 20));
+	QLabel::show();
+	m_timer.start();
+}
+
+void ToolTip::show(const QPoint& pos) {
+	this->move(pos);
+	QLabel::show();
+	m_timer.start();
+}
+
+void ToolTip::hide() {
+	m_pa->start();
+}
+
+
+
+
 QString timePointFromSeconds(int secs) {
 
 	int m = secs / 60;
@@ -13,6 +57,8 @@ QString timePointFromSeconds(int secs) {
 
 	return minutes + ":" + seconds;
 }
+
+
 
 
 MediaSlider::MediaSlider(QWidget* parent) : QSlider(Qt::Horizontal, parent) {
@@ -558,22 +604,31 @@ VolumeControl::VolumeControl(QWidget* parent) : QWidget(parent) {
 			int v = m_slider->sliderPosition();
 			m_tooltip->setText(QString::number(v) + "%");
 			m_label->setPixmap(adjustWaveOpacity(m_volume, v / 100.0));
-			m_handle->setGeometry(m_slider->handleRect());
-			m_tooltip->show();
+			m_handle->move(m_slider->handleRect().topLeft());
 		}
 		});
 	
+}
+
+QPoint VolumeControl::tooltipPos()const {
+	return { m_handle->mapToGlobal(m_handle->rect().topRight()).x(), mapToGlobal(QPoint(0, 0)).y() + 40};
 }
 
 bool VolumeControl::eventFilter(QObject* obj, QEvent* e) {
 
 	if (obj == m_handle) {
 		if (e->type() == QEvent::Enter)
-			m_tooltip->show();
+			m_tooltip->show(tooltipPos());
 		if (e->type() == QEvent::Leave)
 			m_tooltip->hide();
 		if (e->type() == QEvent::MouseButtonPress)
 			e->ignore();
+		if (e->type() == QEvent::MouseMove) {
+			QRect r = rect();
+			QPoint p = mapFromGlobal(QCursor::pos());
+			if (r.left() <= p.x() && p.x() <= r.right())
+				m_tooltip->show(tooltipPos());
+		}
 	}
 
 	return false;

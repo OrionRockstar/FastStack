@@ -22,5 +22,5 @@ public:
 	void setBlueThreshold(float t) { m_threshold[2] = t; }
 
 	template<typename T>
-	void apply(Image<T>& img);
+	void apply(Image<T>& img)const;
 };

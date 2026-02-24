@@ -335,6 +335,7 @@ MorphologyMenu::MorphologyMenu(Workspace* workspace, QWidget* parent) : Menu(wor
 	this->addAction(tr("Gaussian Filter"), this, &MorphologyMenu::GaussianBlurSelection);
 	this->addAction(tr("Morphological Transformations"), this, &MorphologyMenu::MorphologicalTransformationsSelection);
 	this->addAction(tr("Canny Edge Detection"), this, &MorphologyMenu::EdgeDetectionSelection);
+	this->addAction(tr("Image Sharpening"), this, &MorphologyMenu::sharpenSelection);
 }
 
 void MorphologyMenu::MorphologicalTransformationsSelection() {
@@ -369,7 +370,13 @@ void MorphologyMenu::EdgeDetectionSelection() {
 	}
 }
 
+void MorphologyMenu::sharpenSelection() {
 
+	if (m_sd == nullptr) {
+		m_sd = std::make_unique<SharpenDialog>(workspace());
+		connect(m_sd.get(), &ProcessDialog::windowClosed, this, [this]() { m_sd.reset(); });
+	}
+}
 
 
 
@@ -403,7 +410,7 @@ ProcessMenu::ProcessMenu(Workspace* wokrspace, QWidget* parent) : Menu(wokrspace
 	this->addMenu(new MaskMenu(m_workspace, this));
 	this->addMenu(new MediaMenu(parentWidget()));
 	this->addMenu(new MorphologyMenu(m_workspace, this));
-	this->addMenu(new NoiseReductionMenu(m_workspace, this));
+	//this->addMenu(new NoiseReductionMenu(m_workspace, this));
 }
 
 

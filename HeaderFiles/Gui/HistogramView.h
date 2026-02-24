@@ -4,20 +4,14 @@
 #include "qgraphicsscene.h"
 #include "qgraphicsview.h"
 
-class HistogramScene : QGraphicsScene {
-
-	QPen m_cursor_pen;
-public:
-	HistogramScene() = default;
-
-//private:
-	//void paintEvent(QPaintEvent* e) {}
+struct HistogramValue{
+	uint16_t pixel_low = 0;
+	uint16_t pixel_high = 65535;
+	uint32_t count = 0;
 };
 
 
-
-//create custom histogram scene
-class HistogramView : public QGraphicsView {
+class HistogramScene : public GraphicsScene {
 	Q_OBJECT
 
 public:
@@ -27,15 +21,82 @@ public:
 		bars,
 		dots
 	};
-private:
-	GraphicsScene* m_gs = nullptr;
 
-	ColorComponent m_comp = ColorComponent::rgb_k;
+private:
+	int m_grid_offsetx = 0;
+	int m_grid_offsety = 0;
 
 	HistogramVector m_histograms;
+	QRect m_hist_rect;
+	bool m_clip = true;
 
-	QPoint m_cursor_pos;
-	//std::array<QGraphicsLineItem*, 2> m_cursor_lines = { nullptr,nullptr };
+	Component m_comp = Component::rgb_k;
+	GraphStyle m_graph_style = GraphStyle::line;
+	QList<QGraphicsItem*> m_hist_items;
+
+protected:
+	const std::array<const QColor, 4> m_colors = { Qt::red, Qt::green, Qt::blue, Qt::white };
+
+public:
+	HistogramScene(const QRectF& rect, QObject* parent = nullptr);
+
+	Component component()const { return m_comp; }
+
+	void setComponent(Component comp) { m_comp = comp; drawHistogram(); }
+
+	GraphStyle graphStyle()const { return m_graph_style; }
+
+	void setGraphStyle(GraphStyle style) { m_graph_style = style; drawHistogram(); }
+
+	void clipHistogram(bool clip = true) { m_clip = clip; drawHistogram(); }
+
+	bool isClippedHistogram()const { return m_clip; }
+
+	void setHistogramRect(const QRect& rect) { m_hist_rect = rect; }
+
+	template<typename T>
+	void setHistogram(const Image<T>& img, Histogram::Resolution resolution);
+
+	void setHistogram(const HistogramVector& histogram) {
+		m_histograms = histogram;
+		drawHistogram();
+	}
+
+	virtual void clearScene(bool draw_grid = true);
+
+	virtual void drawHistogram();
+
+	void clearHistogram();
+
+	void scrollGridBy(int dx, int dy);
+
+signals:
+	void histogramValue(uint16_t pixelValue_low, uint16_t pixelValue_high, uint32_t pixel_count)const;
+
+protected:
+	void clearHistogramGraphic();
+
+	virtual bool event(QEvent* e)override;
+
+	virtual void mouseMoveEvent(QGraphicsSceneMouseEvent* e)override;
+private:
+	void drawGrid()override;
+
+	void emitHistogramValue(const QPoint& p)const;
+};
+
+
+
+
+
+
+//create custom histogram scene
+class HistogramView : public QGraphicsView {
+	Q_OBJECT
+
+private:
+
+	HistogramVector m_histograms;
 
 	int m_scale = 1;
 	int m_old_scale = 1;
@@ -49,65 +110,21 @@ private:
 	int m_offsetx = 0;
 	int m_offsety = 0;
 
-	GraphStyle m_graph_style = GraphStyle::line;
-	QList<QGraphicsItem*> m_hist_items;
-
-protected:
-	const std::array<QPen, 4> m_pens = { QPen(Qt::red), {Qt::green}, {Qt::blue}, {Qt::white} };
 
 public:
 	HistogramView(const QSize& size, QWidget* parent = nullptr);
 
+	HistogramScene* histogramScene()const { return dynamic_cast<HistogramScene*>(scene()); }
+
 signals:
 	void histogramValue(uint16_t pixelValue_low, uint16_t pixelValue_high, uint32_t pixel_count);
 
-	void cursorLeave();
-
-public:
-	ColorComponent colorComponent()const { return m_comp; }
-
-	void setColorComponent(ColorComponent comp) { m_comp = comp; }
-
-	void clipHistogram(bool clip = true) { m_clip = clip; drawHistogram(); }
-
-	bool isClippedHistogram()const { return m_clip; }
-
-	GraphStyle graphStyle()const { return m_graph_style; }
-
-	void setGraphStyle(GraphStyle style) { m_graph_style = style; drawHistogram(); }
-
-	template<typename T>
-	void drawHistogramView(const Image<T>& img, Histogram::Resolution resolution);
-
-	const std::vector<Histogram>& histogram()const { return m_histograms; }
-
-	void setHistogram(const std::vector<Histogram>& histogram) {
-		m_histograms = histogram;
-		drawHistogram();
-	}
 
 private:
 	void adjustHistogramRect();
 
-	void emitHistogramValue(const QPoint& p);
+	QRect computeHistogramRect()const;
 
-	//void drawCursor(const QPoint& p);
-
-	//void removeCursor();
-
-	//void moveCursor(const QPoint& dst);
-
-	void drawGrid();
-
-public:
-	virtual void clearHistogram();
-
-protected:
-	virtual void drawHistogram();
-
-	virtual void clearScene(bool draw_grid = true);
-
-private:
 	int scale()const { return m_scale; }
 
 	int oldScale()const { return m_old_scale; }
@@ -119,10 +136,6 @@ private:
 	void showVerticalScrollBar();
 
 	void showScrollBars();
-
-	bool eventFilter(QObject* obj, QEvent* e);
-
-	void mouseMoveEvent(QMouseEvent* e);
 
 	void mouseReleaseEvent(QMouseEvent* e);
 

@@ -97,12 +97,12 @@ void BilateralFilterDialog::addKernelSizeInputs() {
 	m_kernel_size_cb->move(270, 100);
 	addLabel(m_kernel_size_cb, new QLabel("Kernel Size:", drawArea()));
 
-	auto activation = [this](int index) {
+	auto delta = [this](int index) {
 		m_bf.setKernelSize(3 + 2 * index);
 		applytoPreview();
 	};
 
-	connect(m_kernel_size_cb, &QComboBox::activated, this, activation);
+	connect(m_kernel_size_cb, &QComboBox::currentIndexChanged, this, delta);
 }
 
 void BilateralFilterDialog::resetDialog() {

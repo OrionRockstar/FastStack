@@ -96,25 +96,14 @@ void ASSD::addFinetuneInputs() {
 	m_fine_tune->setSingleStep(0);
 
 	auto moved = [this](int value) {
+
 		value += (value - m_fine_tune->value());
-
 		value = math::clip(value, m_fine_tune->minimum(), m_fine_tune->maximum());
-
-		double new_bp = m_current_bp + value / 1'000'000.0;
-
 		auto vp = m_bp_le->doubleValidator();
-
-		if (new_bp < vp->bottom())
-			new_bp = vp->bottom();
-
-		if (new_bp > vp->top())
-			new_bp = vp->top();
-
+		double new_bp = math::clip(m_current_bp + value / 1'000'000.0, vp->bottom(), vp->top());
 		m_ash.setBlackpoint(new_bp);
-
 		m_bp_le->setValue(new_bp);
-		m_bp_slider->setValue(new_bp * 1000);
-
+		m_bp_slider->setValue(new_bp * 1'000);
 		startTimer();
 	};
 
@@ -122,7 +111,6 @@ void ASSD::addFinetuneInputs() {
 	connect(m_fine_tune, &QSlider::sliderMoved, this, moved);
 	connect(m_fine_tune, &QSlider::sliderReleased, this, [this]() { m_fine_tune->setValue(0); });
 }
-
 
 void ASSD::computeBlackpoint() {
 	if (!workspace()->hasSubWindows() || !isPreviewValid())

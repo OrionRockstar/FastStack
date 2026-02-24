@@ -26,9 +26,9 @@ private:
 
 	Type m_type;
 protected:
-	uint32_t m_rows = 0;
-	uint32_t m_cols = 0;
-	uint32_t m_channels = 1;
+	int m_rows = 0;
+	int m_cols = 0;
+	int m_channels = 1;
 	uint32_t m_px_count = 0;
 	ImageType m_img_type = ImageType::UBYTE;
 
@@ -48,11 +48,11 @@ public:
 		m_px_count = other.m_px_count;
 	}
 
-	uint32_t rows()const { return m_rows; }
+	int rows()const { return m_rows; }
 
-	uint32_t cols()const { return m_cols; }
+	int cols()const { return m_cols; }
 
-	uint32_t channels()const { return m_channels; }
+	int channels()const { return m_channels; }
 
 	uint32_t pxCount()const { return m_px_count; }
 

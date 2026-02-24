@@ -46,9 +46,9 @@ public:
 	void setStretchMethod(StretchMethod method) { m_stretch_method = method; }
 
 private:
-	double computeLogMultiplier(float median, float tgt_median);
+	static double computeLogMultiplier(float median, float tgt_median);
 
 public:
-	template <typename P>
-	void apply(Image<P>& img);
+	template <typename T>
+	void apply(Image<T>& img)const;
 };

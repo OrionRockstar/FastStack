@@ -4,6 +4,57 @@
 
 using ASD = AdaptiveStretchDialog;
 
+ChartDialog::ChartDialog(QWidget* parent) : Dialog(parent) {
+
+	this->resizeDialog(420, 420);
+	this->setTitle("CDF Curve");
+
+	m_series = new QLineSeries();
+
+	m_chart = new QChart();
+	m_chart->addSeries(m_series);
+	m_chart->legend()->hide();
+	m_chart->setBackgroundRoundness(0);
+	m_chart->setTheme(QChart::ChartThemeBlueCerulean);
+	m_chart->setMargins({ 0,0,0,0 });
+	m_chart->resize(420, 420);
+	QPen pen(m_series->pen());
+	pen.setWidthF(1.5);
+	pen.setColor({0,169,0});
+	m_series->setPen(pen);
+
+	for (int i = 0; i < 2; ++i) {
+		QValueAxis* axis = new QValueAxis();
+		axis->setRange(0.0, 1.0);
+		axis->setLabelFormat("%0.1f");
+		axis->setTickCount(11);
+		m_chart->addAxis(axis, ((i == 0) ? Qt::AlignBottom : Qt::AlignLeft));
+	}
+
+	QChartView* view = new QChartView(m_chart, drawArea());
+	view->setBackgroundBrush(Qt::transparent);
+	view->setRenderHints(QPainter::Antialiasing);
+
+	this->show();
+}
+
+void ChartDialog::setCDFCurve(const AdaptiveStretch::CDFCurve& curve) {
+
+	int w = m_chart->plotArea().width();
+	int h = m_chart->plotArea().height();
+	QList<QPointF> list(math::min<int>(w, curve.size()));
+	int n = math::max<int>(curve.size() / w, 1);
+
+	for (int i = 0; i < list.size(); ++i) 
+		list[i] = QPointF(float(i) / list.size(), curve[i * n] / curve.max());
+	
+	m_series->replace(list);
+}
+
+
+
+
+
 ASD::AdaptiveStretchDialog(Workspace* parent) : ProcessDialog("AdaptiveStretch", QSize(650, 135), parent) {
 
 	setDefaultTimerInterval(500);
@@ -19,14 +70,6 @@ ASD::AdaptiveStretchDialog(Workspace* parent) : ProcessDialog("AdaptiveStretch",
 		m_as.setDataPoints(m_curve_pts_le->value());
 		applytoPreview(); });
 
-
-	//m_series = new QLineSeries;
-	//m_graph = new QChart;
-	//m_graph->addSeries(m_series);
-	//m_graph->resize(400, 400);
-	//QChartView* cv = new QChartView(m_graph, parent);
-	//cv->resize(400, 400);
-
 	this->show();
 }
 
@@ -34,7 +77,7 @@ void ASD::addNoiseThresholdInputs() {
 
 	int dy = 15;
 
-	m_noise_le = new DoubleLineEdit(0.001, new DoubleValidator(0.0, 1.0, 8), drawArea());
+	m_noise_le = new DoubleLineEdit(0.001, new DoubleValidator(0.0, 1.0, 6), drawArea());
 	m_noise_le->setFixedWidth(85);
 	m_noise_le->move(150, dy);
 	addLabel(m_noise_le, new QLabel("Noise Threshold:", drawArea()));
@@ -130,7 +173,7 @@ void ASD::addContrastProtectionInputs() {
 
 	int dy = 55;
 
-	m_contrast_le = new DoubleLineEdit(0.01, new DoubleValidator(0.0, 1.0, 8), drawArea());
+	m_contrast_le = new DoubleLineEdit(0.01, new DoubleValidator(0.0, 1.0, 6), drawArea());
 	m_contrast_le->setFixedWidth(85);
 	m_contrast_le->move(150, dy);
 	addLabel(m_contrast_le, new QLabel("Contrast:", drawArea()));
@@ -247,11 +290,23 @@ void ASD::resetDialog() {
 
 	m_contrast_coef_le->setValue(1.0);
 	m_contrast_coef_slider->setValue(0);
-	m_contrast_coef_exp->setValue(-4);
+	m_contrast_coef_exp->setValue(-2);
 	m_contrast_le->setValue(0.0001);
 
 	m_contrast_cb->setChecked(false);
 	m_contrast_cb->clicked(false);
+}
+
+void ASD::showPreview() {
+
+	ProcessDialog::showPreview();
+
+	if (m_chart_dialog == nullptr && preview()) {
+		m_chart_dialog = std::make_unique<ChartDialog>(workspace());
+		connect(m_chart_dialog.get(), &Dialog::windowClosed, this, [this]() { m_chart_dialog.reset(); });
+		connect(preview(), &PreviewWindowBase::windowClosed, this, [this]() { m_chart_dialog.reset(); });
+		m_chart_dialog->setCDFCurve(m_cdf_curve);
+	}
 }
 
 void ASD::apply() {
@@ -279,18 +334,23 @@ void ASD::applyPreview() {
 	switch (preview()->type()) {
 	case ImageType::UBYTE: {
 		auto p = preview();
-		m_as.computeCDF(p->imageWindow()->source());
-		return p->updatePreview(m_as, &AdaptiveStretch::apply_NoCDF);
+		m_cdf_curve = m_as.computeCDF(p->imageWindow()->source());
+		p->updatePreview(m_as, m_cdf_curve);
+		break;
 	}
 	case ImageType::USHORT: {
 		auto p = preview<uint16_t>();
-		m_as.computeCDF(p->imageWindow()->source());
-		return p->updatePreview(m_as, &AdaptiveStretch::apply_NoCDF);
+		m_cdf_curve = m_as.computeCDF(p->imageWindow()->source());
+		p->updatePreview(m_as, m_cdf_curve);
+		break;
 	}
 	case ImageType::FLOAT: {
 		auto p = preview<float>();
-		m_as.computeCDF(p->imageWindow()->source());
-		return p->updatePreview(m_as, &AdaptiveStretch::apply_NoCDF);
+		m_cdf_curve = m_as.computeCDF(p->imageWindow()->source());
+		p->updatePreview(m_as, m_cdf_curve);
 	}
 	}
+
+	if (m_chart_dialog)
+		m_chart_dialog->setCDFCurve(m_cdf_curve);
 }

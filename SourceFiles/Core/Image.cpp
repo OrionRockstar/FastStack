@@ -5,8 +5,9 @@
 //class Histogram;
 
 template<typename T>
-Image<T>::Image(uint32_t rows, uint32_t cols, uint32_t ch) :m_rows(rows), m_cols(cols), m_channels(ch) {
+Image<T>::Image(int rows, int cols, int ch) :m_rows(rows), m_cols(cols), m_channels(ch) {
 	assert(ch == 1 || ch == 3);
+	assert(rows > -1 || cols > -1);
 
 	m_type = getImageType<T>();
 

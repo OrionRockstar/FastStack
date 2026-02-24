@@ -19,7 +19,6 @@ Status LRGBCombination::isImagesSameSize()const {
 
 template<typename T>
 void LRGBCombination::combineLuminance(Image32& rgb, const Image<T>& lum) {
-    using HT = HistogramTransformation;
 
     double Lt_w = 1 - m_L_weight;
     //max value of lum midtone is 0.5
@@ -35,8 +34,8 @@ void LRGBCombination::combineLuminance(Image32& rgb, const Image<T>& lum) {
             double L, c, h;
 
             ColorSpace::RGBtoCIELch(color, L, c, h);
-            L = HT::MTF(L * Lt_w + m_L_weight * lum(x,y), m_lightness_mtf);
-            c = HT::MTF(c, m_saturation_mtf) * L + c * (1 - L);
+            L = MTFCurve::MTF(L * Lt_w + m_L_weight * lum(x,y), m_lightness_mtf);
+            c = MTFCurve::MTF(c, m_saturation_mtf) * L + c * (1 - L);
             rgb.setColor(x, y, ColorSpace::CIELchtoRGB(L, c, h));
         }
     }

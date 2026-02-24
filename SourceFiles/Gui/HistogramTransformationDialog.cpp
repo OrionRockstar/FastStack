@@ -197,81 +197,96 @@ void HistogramSlider::drawHandle(QStyleOptionSlider& handle, QPainter& p) {
 
 
 
+HistogramTransformationScene::HistogramTransformationScene(HistogramTransformation& ht, const QRectF& rect, QObject* parent) : m_ht(&ht), HistogramScene(rect, parent) {
 
-using HTV = HistogramTransformationView;
-HTV::HistogramTransformationView(HistogramTransformation& ht, const QSize& size, QWidget* parent) : m_ht(&ht), HistogramView(size, parent) {
-
+	m_dash_pen.setDashPattern({ 10,5 });
 	drawMTFCurve();
-	this->show();
 }
 
-void HTV::clearScene(bool draw_grid) {
+void HistogramTransformationScene::setMTFVisible(bool v) {
 
-	HistogramView::clearScene(draw_grid);
+	m_mtf_visible = v;
+	m_mtf_curve->setVisible(v);
+	m_midtone_dash->setVisible(v);
+	m_highlight_dash->setVisible(v);
+}
+
+void HistogramTransformationScene::clearScene(bool draw_grid) {
+
+	HistogramScene::clearScene(draw_grid);
 	m_mtf_curve = nullptr;
 	m_highlight_dash = m_midtone_dash = nullptr;
 }
 
-void HTV::clearHistogram() {
-
-	HistogramView::clearHistogram();
+void HistogramTransformationScene::drawHistogram() {
+	HistogramScene::drawHistogram();
 	this->drawMTFCurve();
 }
 
-void HTV::drawHistogram() {
-
-	HistogramView::drawHistogram();
-	drawMTFCurve();
-}
-
-void HTV::setMTFVisible(bool visible) {
-
-	m_mtf_visible = visible;
-	m_mtf_curve->setVisible(visible);
-	m_midtone_dash->setVisible(visible);
-	m_highlight_dash->setVisible(visible);
-}
-
-void HTV::drawMTFCurve() {
+void HistogramTransformationScene::drawMTFCurve() {
 
 	if (m_mtf_curve != nullptr && !m_mtf_curve->isVisible())
 		return;
 
 	//pointer may be created when drawing grid
-	for (auto item : scene()->items())
+	for (auto item : items())
 		if (item == m_mtf_curve || item == m_highlight_dash || item == m_midtone_dash)
-			scene()->removeItem(item);
+			removeItem(item);
 
-	int w = scene()->width();
-	int h = scene()->height();
+	int w = width();
+	int h = height();
 
-	int start = m_ht->shadow(colorComponent()) * w;
-	int end = m_ht->highlight(colorComponent()) * w;
-	int mid = start + (end - start) * m_ht->midtone(colorComponent());
+	int start = m_ht->shadow(component()) * w;
+	int end = m_ht->highlight(component()) * w;
+	int mid = start + (end - start) * m_ht->midtone(component());
 
 	QPolygonF line(end - start + 2);
 
-	double s = m_ht->shadow(colorComponent());
+	double s = m_ht->shadow(component());
 	double dx = 1.0 / w;
 
 	for (int i = 0; i < line.size(); ++i, s += dx)
-		line[i] = QPointF(start + i, (1 - m_ht->transformPixel(colorComponent(), s)) * h);
+		line[i] = QPointF(start + i, (1 - m_ht->transformPixel(component(), s)) * h);
 
 	QPainterPath mtf_path;
 	mtf_path.addPolygon(line);
-	m_mtf_curve = scene()->addPath(mtf_path, m_pens[int(colorComponent())]);
+	m_mtf_curve = addPath(mtf_path, m_colors[int(component())]);
 
-	QPen pen = m_pens[int(colorComponent())];
-	pen.setDashPattern({ 10,5 });
-	QColor c = pen.color();
-	pen.setColor({ c.red(),c.green(),c.blue(),169 });
+	QColor c = m_colors[int(component())];
+	c.setAlpha(169);
+	m_dash_pen.setColor(c);
 
-	m_highlight_dash = scene()->addLine(QLine( QPoint(end,0),{end, h}), pen);
-	m_midtone_dash = scene()->addLine(QLine(QPoint(mid, line[mid - start].y()), { mid, h }), pen);
+	//m_highlight_dash->setPen(pen);
+	//m_highlight_dash->setLine(QLine(QPoint(end, 0), { end, h }));
+
+	m_highlight_dash = addLine(QLine(QPoint(end, 0), { end, h }), m_dash_pen);
+	//m_midtone_dash = addLine(QLine(QPoint(mid, line[mid - start].y()), { mid, h }), pen);
+	m_midtone_dash = addLine(QLine(QPoint(mid, h / 2), { mid, h }), m_dash_pen);
 
 	m_mtf_curve->setVisible(m_mtf_visible);
 	m_midtone_dash->setVisible(m_mtf_visible);
 	m_highlight_dash->setVisible(m_mtf_visible);
+}
+
+
+
+
+using HTV = HistogramTransformationView;
+using HTS = HistogramTransformationScene;
+HTV::HistogramTransformationView(HistogramTransformation& ht, const QSize& size, QWidget* parent) : m_ht(&ht), HistogramView(size, parent) {
+
+	this->setScene(new HistogramTransformationScene(ht, rect().adjusted(0,0,-2,-2)));
+	this->show();
+}
+
+void HTV::setMTFVisible(bool visible) {
+	dynamic_cast<HTS*>(scene())->setMTFVisible(visible);
+}
+
+void HTV::drawMTFCurve() {
+	auto hts = dynamic_cast<HTS*>(scene());
+	if (hts)
+		hts->drawMTFCurve();
 }
 
 
@@ -284,10 +299,8 @@ HTD::HistogramTransformationDialog(Workspace* parent) : ProcessDialog("Histogram
 
 	m_hv = new HistogramView({ 402, 200 }, drawArea());
 	m_hv->move(10, 10);
-
 	m_htv = new HistogramTransformationView(m_ht, { 402,200 }, drawArea());
 	m_htv->move(10, 220);
-
 	QWidget* w = new QWidget(drawArea());
 	w->setGeometry(10, 214, 402, 2);
 	w->setStyleSheet("QWidget{background: rgb(69,0,128);}");
@@ -313,8 +326,8 @@ void HTD::onImageWindowClosed() {
 
 	if (index == m_image_sel->currentIndex()) {
 		m_current_histogram.clear();
-		m_htv->clearHistogram();
-		m_hv->clearHistogram();
+		m_htv->histogramScene()->clearHistogram();
+		m_hv->histogramScene()->clearHistogram();
 		m_image_sel->setCurrentIndex(0);
 	}
 
@@ -323,8 +336,8 @@ void HTD::onImageWindowClosed() {
 
 void HTD::onClick(int id) {
 
-	m_current_comp = ColorComponent(id);
-	m_htv->setColorComponent(m_current_comp);
+	m_current_comp = Component(id);
+	m_htv->histogramScene()->setComponent(m_current_comp);
 	m_histogram_slider->setHandleColor(m_colors[id]);
 
 	float shadow = m_ht.shadow(m_current_comp);
@@ -339,15 +352,14 @@ void HTD::onClick(int id) {
 	m_histogram_slider->setSliderPosition(Tone::midtone, toPos(midtone));
 	m_histogram_slider->setSliderPosition(Tone::highlight, toPos(highlight));
 
-	m_htv->drawHistogram();
-	m_hv->clearHistogram();
+	m_htv->histogramScene()->drawHistogram();
+	m_hv->histogramScene()->clearHistogram();
 	transformHistogram();
 }
 
 void HTD::onImageSelection() {
 
 	auto img = m_image_sel->currentImage();
-	// redoing if same image is selected
 	if (img) {
 		m_current_histogram.resize(img->channels());
 		for (int ch = 0; ch < img->channels(); ++ch) {
@@ -365,13 +377,13 @@ void HTD::onImageSelection() {
 				break;
 			}
 		}
-		m_htv->setHistogram(m_current_histogram);
+		m_htv->histogramScene()->setHistogram(m_current_histogram);
 		return transformHistogram();
 	}
 
 	m_current_histogram.clear();
-	m_hv->clearHistogram();
-	m_htv->clearHistogram();
+	m_hv->histogramScene()->clearHistogram();
+	m_htv->histogramScene()->clearHistogram();
 }
 
 void HTD::onResolutionSelection() {
@@ -382,7 +394,7 @@ void HTD::onResolutionSelection() {
 		auto histograms = m_current_histogram;
 		for (auto& hist : histograms)
 			hist.resample(hr);
-		m_htv->setHistogram(histograms);
+		m_htv->histogramScene()->setHistogram(histograms);
 		transformHistogram();
 	}
 }
@@ -394,17 +406,17 @@ void HTD::transformHistogram() {
 	auto hr = Histogram::Resolution(m_hist_res_combo->currentData().toInt());
 	HistogramVector transformed(m_current_histogram.size());
 
-	if (m_current_comp == ColorComponent::rgb_k) {
+	if (m_current_comp == Component::rgb_k) {
 		for (int ch = 0; ch < transformed.size(); ++ch) {
-			transformed[ch] = m_ht.transformHistogram(ColorComponent::rgb_k, m_current_histogram[ch]);
+			transformed[ch] = m_ht.transformHistogram(Component::rgb_k, m_current_histogram[ch]);
 			transformed[ch].resample(hr);
 		}
-		m_hv->setHistogram(transformed);
+		m_hv->histogramScene()->setHistogram(transformed);
 	}
 	else if (m_current_histogram.size() == 3) {
 		transformed[uint32_t(m_current_comp)] = m_ht.transformHistogram(m_current_comp, m_current_histogram[uint32_t(m_current_comp)]);
 		transformed[uint32_t(m_current_comp)].resample(hr);
-		m_hv->setHistogram(transformed);
+		m_hv->histogramScene()->setHistogram(transformed);
 	}
 }
 
@@ -450,24 +462,24 @@ void HTD::addHistogramSlider() {
 
 void HTD::addChannelSelection() {
 
-	using CC = ColorComponent;
+	using C = Component;
 
 	m_component_bg = new QButtonGroup(this);
 
 	ComponentPushButton* pb = new ComponentPushButton("Red", drawArea());
-	m_component_bg->addButton(pb, int(CC::red));
+	m_component_bg->addButton(pb, int(C::red));
 	pb->move(250, 450);
 
 	pb = new ComponentPushButton("Green", drawArea());
-	m_component_bg->addButton(pb, int(CC::green));
+	m_component_bg->addButton(pb, int(C::green));
 	pb->move(300, 450);
 
 	pb = new ComponentPushButton("Blue", drawArea());
-	m_component_bg->addButton(pb, int(CC::blue));
+	m_component_bg->addButton(pb, int(C::blue));
 	pb->move(350, 450);
 
 	pb = new ComponentPushButton("RGB/K", drawArea());
-	m_component_bg->addButton(pb, int(CC::rgb_k));
+	m_component_bg->addButton(pb, int(C::rgb_k));
 	pb->setChecked(true);
 	pb->move(200, 450);
 
@@ -541,7 +553,7 @@ void HTD::addMTFPushButton() {
 	m_mtf_curve_pb = new CheckablePushButton("MTF Curve", drawArea());
 	m_mtf_curve_pb->setChecked(true);
 	m_mtf_curve_pb->move(260, 485);
-	connect(m_mtf_curve_pb, &QPushButton::clicked, this, [this](bool v) { m_htv->setMTFVisible(v); m_htv->drawMTFCurve(); });
+	connect(m_mtf_curve_pb, &QPushButton::toggled, this, [this](bool v) { m_htv->setMTFVisible(v); m_htv->drawMTFCurve(); });
 }
 
 void HTD::addResolutionCombo() {
@@ -555,7 +567,7 @@ void HTD::addResolutionCombo() {
 
 	m_hist_res_combo->setCurrentIndex(4);
 	m_hist_res_combo->move(253, 560);
-	connect(m_hist_res_combo, &QComboBox::activated, this, &HTD::onResolutionSelection);
+	connect(m_hist_res_combo, &QComboBox::currentIndexChanged, this, &HTD::onResolutionSelection);
 
 	addLabel(m_hist_res_combo, new QLabel("Histogram Resolution:", drawArea()));
 }
@@ -564,11 +576,13 @@ void HTD::resetDialog() {
 
 	m_ht = HistogramTransformation();
 
-	m_shadow_le->setValue(m_ht.shadow(ColorComponent::rgb_k));
-	m_midtone_le->setValue(m_ht.midtone(ColorComponent::rgb_k));
-	m_highlight_le->setValue(m_ht.highlight(ColorComponent::rgb_k));
+	m_shadow_le->setValue(m_ht.shadow(Component::rgb_k));
+	m_midtone_le->setValue(m_ht.midtone(Component::rgb_k));
+	m_highlight_le->setValue(m_ht.highlight(Component::rgb_k));
 	m_histogram_slider->resetSlider();
-	m_mtf_curve_pb->clicked(true);
+	m_mtf_curve_pb->toggled(true);
+	m_mtf_curve_pb->setChecked(true);
+
 	transformHistogram();
 
 	applytoPreview();

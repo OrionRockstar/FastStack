@@ -92,9 +92,9 @@ NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("N
 	rb->move(140, 55);
 	rb->setDisabled(true);
 	addLabel(rb, new QLabel("Linear:"), 1);
-	connect(m_algo_combo, &QComboBox::activated, this, [this](int i) { 
+	connect(m_algo_combo, &QComboBox::currentIndexChanged, this, [this](int index) { 
 		using ST = Wavelet::ScaleTransform;
-		switch (m_algo_combo->itemData(i).value<ST>()) {
+		switch (m_algo_combo->itemData(index).value<ST>()) {
 		case ST::starlet:
 			m_nr.setScaleTransform(ST::starlet);
 			m_scale_bg->button(1)->setChecked(true);
@@ -122,7 +122,7 @@ NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("N
 	m_scaling_combo = new ScalingFunctionCombo(drawArea());
 	m_scaling_combo->move(170, 90);
 	addLabel(m_scaling_combo, new QLabel("Scaling Function:"),2);
-	connect(m_scaling_combo, &QComboBox::activated, this, [this](int) { m_nr.setScalingFuntion(m_scaling_combo->currentData().value<Wavelet::ScalingFunction>()); applytoPreview(); });
+	connect(m_scaling_combo, &QComboBox::currentIndexChanged, this, [this](int) { m_nr.setScalingFuntion(m_scaling_combo->currentData().value<Wavelet::ScalingFunction>()); applytoPreview(); });
 
 	m_layers_combo = new ComboBox(drawArea());
 	m_layers_combo->move(310, 50);
@@ -159,7 +159,7 @@ NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("N
 			m_noise_red_cw->enableItems(v);
 		}
 		applytoPreview(); });
-	connect(m_layers_combo, &QComboBox::activated, this, [this](int index) {
+	connect(m_layers_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
 
 		int v = m_layers_combo->currentData().toInt();
 		int old_count = m_layers->rowCount();

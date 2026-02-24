@@ -224,7 +224,7 @@ protected:
 
 	void startTimer()const { m_timer->start(); }
 
-	void startTimer(uint32_t msec)const { m_timer->start(msec); }
+	//void startTimer(uint32_t msec)const { m_timer->start(msec); }
 
 	void setDefaultTimerInterval(int msec) {
 		m_timer->setDefaultInterval(msec);

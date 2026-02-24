@@ -35,6 +35,6 @@ public:
 	void setSigma(float sigma) { m_gf.setSigma(sigma); }
 
 	template<typename T>
-	void apply(Image<T>&img);
+	void apply(Image<T>&img)const;
 };
 

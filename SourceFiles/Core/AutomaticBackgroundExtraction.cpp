@@ -99,7 +99,7 @@ Image32 ABE::createBackgroundModel(const Image<T>& src)const {
         T med = src.computeMedian(ch);
         float median = Pixel<float>::toType(med);
 
-        float sigma = Pixel<float>::toType(src.computeAvgDev(ch, med));//src.ComputeStdDev(ch);
+        float sigma = Pixel<float>::toType(src.computeMAD(ch, med));//src.ComputeStdDev(ch);
 
         float upper = median + sigmaKUpper() * sigma;
         float lower = median - sigmaKLower() * sigma;
@@ -141,7 +141,7 @@ Image32 ABE::createBackgroundModel(const Image<T>& src)const {
 }
 
 template<typename T>
-void ABE::apply(Image<T>& img) {
+void ABE::apply(Image<T>& img)const {
 
     Image32 background = createBackgroundModel(img);
 
@@ -167,12 +167,12 @@ void ABE::apply(Image<T>& img) {
     for (int i = 0; i < img.totalPxCount(); ++i)
         img[i] = Pixel<T>::toType(n_copy[i]);
 }
-template void ABE::apply(Image8&);
-template void ABE::apply(Image16&);
-template void ABE::apply(Image32&);
+template void ABE::apply(Image8&)const;
+template void ABE::apply(Image16&)const;
+template void ABE::apply(Image32&)const;
 
 template<typename T>
-void ABE::applyTo(const Image<T>& src, Image<T>& dst, float scale_factor) {
+void ABE::applyTo(const Image<T>& src, Image<T>& dst, float scale_factor)const {
 
     Image32 background = createBackgroundModel(src);
 
@@ -210,6 +210,6 @@ void ABE::applyTo(const Image<T>& src, Image<T>& dst, float scale_factor) {
         }
     }
 }
-template void ABE::applyTo(const Image8&, Image8&, float);
-template void ABE::applyTo(const Image16&, Image16&, float);
-template void ABE::applyTo(const Image32&, Image32&, float);
+template void ABE::applyTo(const Image8&, Image8&, float)const;
+template void ABE::applyTo(const Image16&, Image16&, float)const;
+template void ABE::applyTo(const Image32&, Image32&, float)const;

@@ -22,7 +22,9 @@ public:
 
 	Curve& curve(ColorComponent comp) { return m_curves[int(comp)]; }
 
+	const Curve& curve(ColorComponent comp)const { return m_curves[int(comp)]; }
+
 	template<typename T>
-	void apply(Image<T>& img);
+	void apply(Image<T>& img)const;
 };
 

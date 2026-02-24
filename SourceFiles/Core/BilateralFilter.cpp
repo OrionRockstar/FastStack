@@ -46,7 +46,7 @@ void BilateralFilter::apply(Image<T>& img) {
 
 	float k_r = 1 / (2 * m_sigma_r * m_sigma_r);
 
-	for (uint32_t ch = 0; ch < img.channels(); ++ch) {
+	for (int ch = 0; ch < img.channels(); ++ch) {
 #pragma omp parallel for firstprivate(kernel, k_r)
 		for (int y = 0; y < img.rows(); ++y) {
 
@@ -92,7 +92,7 @@ template void BilateralFilter::apply(Image32&);
 
 
 template<typename T>
-void BilateralFilter::applyTo(const Image<T>& src, Image<T>& dst, float scale_factor, const QRectF& r) {
+void BilateralFilter::applyTo(const Image<T>& src, Image<T>& dst, float scale_factor, const QRectF& r)const {
 
 	auto gaussian = generateGausianKernel(m_kernel_dim, m_sigma_s);
 	std::vector<uint8_t> kmask(m_kernel_dim * m_kernel_dim, true);
@@ -104,7 +104,7 @@ void BilateralFilter::applyTo(const Image<T>& src, Image<T>& dst, float scale_fa
 	float k_r = 1 / (2 * m_sigma_r * m_sigma_r);
 	float _s = 1 / scale_factor;
 
-	for (uint32_t ch = 0; ch < dst.channels(); ++ch) {
+	for (int ch = 0; ch < dst.channels(); ++ch) {
 #pragma omp parallel for firstprivate(kernel_rad, _s, k_r) num_threads(4)
 		for (int y = 0; y < dst.rows(); ++y) {
 			int y_s = y * _s + r.y();
@@ -142,6 +142,6 @@ void BilateralFilter::applyTo(const Image<T>& src, Image<T>& dst, float scale_fa
 		}
 	}
 }
-template void BilateralFilter::applyTo(const Image8&, Image8&, float, const QRectF&);
-template void BilateralFilter::applyTo(const Image16&, Image16&, float, const QRectF&);
-template void BilateralFilter::applyTo(const Image32&, Image32&, float, const QRectF&);
+template void BilateralFilter::applyTo(const Image8&, Image8&, float, const QRectF&)const;
+template void BilateralFilter::applyTo(const Image16&, Image16&, float, const QRectF&)const;
+template void BilateralFilter::applyTo(const Image32&, Image32&, float, const QRectF&)const;

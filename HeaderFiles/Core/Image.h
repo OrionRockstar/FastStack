@@ -201,9 +201,9 @@ template <typename T = uint8_t>
 class Image {
 
 private:
-	uint32_t m_rows = 0;
-	uint32_t m_cols = 0;
-	uint32_t m_channels = 0;
+	int m_rows = 0;
+	int m_cols = 0;
+	int m_channels = 0;
 	ImageType m_type = getImageType<T>();
 
 	uint32_t m_pixel_count = m_rows * m_cols;
@@ -216,7 +216,7 @@ private:
 	std::unique_ptr<T[]> m_data;
 
 public:
-	Image(uint32_t rows, uint32_t cols, uint32_t channels = 1);
+	Image(int rows, int cols, int channels = 1);
 
 	Image() = default;
 
@@ -518,11 +518,11 @@ public:
 
 	T* data()const { return m_data.get(); }
 
-	uint32_t rows()const { return m_rows; }
+	int rows()const { return m_rows; }
 
-	uint32_t cols()const { return m_cols; }
+	int cols()const { return m_cols; }
 
-	uint32_t channels()const { return m_channels; }
+	int channels()const { return m_channels; }
 
 	ImageType type()const { return m_type; }
 

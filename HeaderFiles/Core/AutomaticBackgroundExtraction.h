@@ -12,46 +12,6 @@ public:
 
 private:
 
-    template<typename T>
-    class Sample : std::vector<T> {
-        uint32_t m_dimension = 0;
-        uint32_t m_radius = 0;
-        
-    public:
-        using std::vector<T>::operator[];
-
-        using std::vector<T>::begin;
-
-        using std::vector<T>::end;
-
-        using std::vector<T>::size;
-
-        Sample(uint32_t radius) : m_radius(radius), m_dimension(2*radius+1) {
-            (*this).resize(m_dimension * m_dimension);
-        }
-
-        uint32_t dimension()const { return m_dimension; }
-
-        uint32_t radius()const { return m_radius; }
-
-        void populate(const Image<T>& img, const ImagePoint& p) {
-
-            size_t memsize = dimension() * sizeof(T);
-            int x = p.x() - radius();
-            int y = p.y() - radius();
-
-            for (int i = 0; i < dimension(); ++i)
-                memcpy(&(*this)[i * dimension()], &img(x, y + i, p.channel()), memsize);
-        }
-
-        float median() {
-            auto mid = size() / 2;
-            std::nth_element(begin(), begin() + mid, end());
-            return Pixel<float>::toType((*this)[mid]);
-        }
-    };
-
-
     uint32_t m_radius = 5;
     uint32_t m_seperation = 5;
 
@@ -135,8 +95,8 @@ private:
 
 public:
     template<typename T>
-    void apply(Image<T>&img);
+    void apply(Image<T>&img)const;
 
     template<typename T>
-    void applyTo(const Image<T>& src, Image<T>& dst, float scale_factor);
+    void applyTo(const Image<T>& src, Image<T>& dst, float scale_factor)const;
 };

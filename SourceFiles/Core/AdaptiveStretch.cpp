@@ -17,8 +17,9 @@ static Image<T> RGBtoL(const Image<T>& src) {
 	return dst;
 }
 
+//breaks with ushort(uint8)
 template<typename T>
-void AdaptiveStretch::computeCDF(const Image<T>& img) {
+AdaptiveStretch::CDFCurve AdaptiveStretch::computeCDF(const Image<T>& img)const {
 
 	if (img.channels() == 3) {
 		Image<T> temp = RGBtoL(img);
@@ -35,21 +36,19 @@ void AdaptiveStretch::computeCDF(const Image<T>& img) {
 		case ImageType::USHORT:
 			return 65536;
 		case ImageType::FLOAT:
-			return m_data_points;
+			return pointCount();
 		default:
 			return 256;
 		}
 	}();
-	uint32_t K = size - 1;
 
+	uint32_t K = size - 1;
 	pos.resize(size, 0);
 	neg.resize(size, 0);
-	m_cdf_curve.resize(size);	
+	CDFCurve cdf(size);
 
-	float thresh = m_noise_thresh;
-	float contrast = (m_contrast_protection) ? m_contrast_threshold : 0;
-
-	auto tp = getTimePoint();
+	float thresh = noiseThreshold();
+	
 #pragma omp parallel for firstprivate(K, thresh) num_threads(4)
 	for (int y = 0; y < img.rows(); ++y) {
 		for (int x = 0; x < img.cols(); ++x) {
@@ -89,20 +88,21 @@ void AdaptiveStretch::computeCDF(const Image<T>& img) {
 				neg[l4]++;
 		}
 	}
-	displayTimeDuration(tp);
-	m_cdf_curve[0] = pos[0] - contrast * neg[0];
-	for (int i = 1; i < m_cdf_curve.size(); ++i)
-		m_cdf_curve[i] = pos[i] - contrast * neg[i] + m_cdf_curve[i - 1];
 
-	T min, max;
-	img.computeMinMax(min, max, 0);
+	float contrast = (m_contrast_protection) ? contrastTreshold() : 0;
+	cdf[0] = pos[0] - contrast * neg[0];
+	for (int i = 1; i < cdf.size(); ++i)
+		cdf[i] = pos[i] - contrast * neg[i] + cdf[i - 1];
 
-	int bm = min * K, bM = max * K;
+	//T min, max;
+	//img.computeMinMax(min, max, 0);
+
+	int bm = 0, bM = K;// Pixel<float>::toType(max)* K;
 	double mindiff = 0;
 
 	//find "greatest" net_cdf decrease
 	for (int i = bm; i < bM; ++i) {
-		float d = m_cdf_curve[i + 1] - m_cdf_curve[i];
+		float d = cdf[i + 1] - cdf[i];
 		if (d < mindiff)
 			mindiff = d;
 	}
@@ -110,44 +110,48 @@ void AdaptiveStretch::computeCDF(const Image<T>& img) {
 	if (mindiff < 0) {
 		mindiff = -mindiff;
 		for (int i = bm; i <= bM; ++i)
-			m_cdf_curve[i] += (i - bm) * (mindiff + 1 / (bM - bm));
+			cdf[i] += (i - bm) * (mindiff + 1 / (bM - bm));
 	}
 
-	m_cdf_curve.setMin(m_cdf_curve[bm]);
-	m_cdf_curve.setMax(m_cdf_curve[bM]);
-}
-template void AdaptiveStretch::computeCDF(const Image8& img);
-template void AdaptiveStretch::computeCDF(const Image16& img);
-template void AdaptiveStretch::computeCDF(const Image32& img);
+	cdf.setMin(cdf[bm]);
+	cdf.setMax(cdf[bM]);
 
+	return cdf;
+}
+template AdaptiveStretch::CDFCurve AdaptiveStretch::computeCDF(const Image8& img)const;
+template AdaptiveStretch::CDFCurve AdaptiveStretch::computeCDF(const Image16& img)const;
+template AdaptiveStretch::CDFCurve AdaptiveStretch::computeCDF(const Image32& img)const;
 
 template <typename T>
-void AdaptiveStretch::apply(Image<T>& img) {
+void AdaptiveStretch::apply(Image<T>& img)const {
 
-	computeCDF(img);
+	auto cdf = computeCDF(img);
 
 	int multiplier = (img.type() == ImageType::FLOAT) ? m_data_points - 1 : 1;
 
-	float n = 1.0 / (m_cdf_curve.max() - m_cdf_curve.min());
+	float n = 1.0 / (cdf.max() - cdf.min());
 
 	for (auto& v : img)
-		v = Pixel<T>::toType((m_cdf_curve[v * multiplier] - m_cdf_curve.min()) * n);
+		v = Pixel<T>::toType((cdf[v * multiplier] - cdf.min()) * n);
 
 }
-template void AdaptiveStretch::apply(Image8&);
-template void AdaptiveStretch::apply(Image16&);
-template void AdaptiveStretch::apply(Image32&);
+template void AdaptiveStretch::apply(Image8&)const;
+template void AdaptiveStretch::apply(Image16&)const;
+template void AdaptiveStretch::apply(Image32&)const;
 
 template <typename T>
-void AdaptiveStretch::apply_NoCDF(Image<T>& img) {
+void AdaptiveStretch::applyWith(Image<T>& img, CDFCurve& cdf)const {
+
+	if (cdf.empty())
+		cdf = computeCDF(img);
 
 	int multiplier = (isFloatImage(img)) ? m_data_points - 1 : 1;
 
-	float n = 1.0 / (m_cdf_curve.max() - m_cdf_curve.min());
+	float n = 1.0 / (cdf.max() - cdf.min());
 
 	for (auto& v : img)
-		v = Pixel<T>::toType((m_cdf_curve[v * multiplier] - m_cdf_curve.min()) * n);
+		v = Pixel<T>::toType((cdf[v * multiplier] - cdf.min()) * n);
 }
-template void AdaptiveStretch::apply_NoCDF(Image8&);
-template void AdaptiveStretch::apply_NoCDF(Image16&);
-template void AdaptiveStretch::apply_NoCDF(Image32&);
+template void AdaptiveStretch::applyWith(Image8&, CDFCurve&)const;
+template void AdaptiveStretch::applyWith(Image16&, CDFCurve&)const;
+template void AdaptiveStretch::applyWith(Image32&, CDFCurve&)const;

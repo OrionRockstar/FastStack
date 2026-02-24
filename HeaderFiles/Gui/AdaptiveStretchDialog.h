@@ -1,6 +1,23 @@
 #pragma once
 #include "ProcessDialog.h"
 #include "AdaptiveStretch.h"
+#include <QChart>
+#include <QLineSeries>
+#include <QChartView>
+#include <qvalueaxis.h>
+
+class ChartDialog : public Dialog {
+
+	QLineSeries* m_series = nullptr;
+	QChart* m_chart = nullptr;
+	QChartView* m_view = nullptr;
+
+public:
+	ChartDialog(QWidget* parent);
+
+	void setCDFCurve(const AdaptiveStretch::CDFCurve& curve);
+};
+
 
 class AdaptiveStretchDialog : public ProcessDialog {
 
@@ -23,8 +40,10 @@ private:
 
 	IntLineEdit* m_curve_pts_le;
 
-	//QLineSeries* m_series;
-	//QChart* m_graph;
+	AdaptiveStretch::CDFCurve m_cdf_curve;
+	std::unique_ptr<ChartDialog> m_chart_dialog;
+	//QLineSeries* m_series = nullptr;
+	//QChart* m_graph = nullptr;
 public:
 	AdaptiveStretchDialog(Workspace* parent);
 
@@ -38,6 +57,8 @@ private:
 	void connectContrastInputs();
 
 	void resetDialog();
+
+	void showPreview()override;
 
 	void apply();
 

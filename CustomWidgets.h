@@ -887,7 +887,7 @@ public:
 
 	void setCursorThickness(int t) { m_cursor_pen.setWidth(t); }
 
-	void clearScene(bool draw_grid = true);
+	virtual void clearScene(bool draw_grid = true);
 
 protected:
 	void drawCursor(const QPoint& p);

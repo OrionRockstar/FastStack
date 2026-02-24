@@ -33,11 +33,11 @@ LHED::LocalHistogramEqualizationDialog(Workspace* parent) : ProcessDialog("Local
 	m_hist_res_combo->addItem("12-bit", QVariant::fromValue(HR::_12bit));
 	addLabel(m_hist_res_combo, new QLabel("Histogram Resolution:", drawArea()));
 
-	auto activated = [this](int index) {
+	auto delta = [this](int index) {
 		m_lhe.setHistogramResolution(m_hist_res_combo->itemData(index).value<HR>());
 		applytoPreview();
 	};
-	connect(m_hist_res_combo, &QComboBox::activated, this, activated);
+	connect(m_hist_res_combo, &QComboBox::currentIndexChanged, this, delta);
 
 	this->show();
 }
@@ -166,7 +166,7 @@ void LHED::applyPreview() {
 		return;
 
 	auto lhe = m_lhe;
-	double sf = preview()->scaleFactor();
+	double sf = preview()->computeScaleFactor();
 
 	//needs to run in own event loop
 	if (sf < 1.0)

@@ -2,6 +2,14 @@
 #include "Matrix.h"
 #include "Maths.h"
 
+
+enum class Component : uint8_t {
+    red,
+    green,
+    blue,
+    rgb_k
+};
+
 enum class ColorComponent : uint8_t {
     red = 0,
     green,

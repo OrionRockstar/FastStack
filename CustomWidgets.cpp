@@ -1535,7 +1535,8 @@ void FileSelection::onClearList() {
 GraphicsScene::GraphicsScene(const QRectF& scene_rect, QObject* parent) : QGraphicsScene(scene_rect, parent) {
 	drawGrid();
 	this->installEventFilter(this);
-	m_cursor_pen.setColor({ 150,69,255 });
+	//m_cursor_pen.setColor({ 150,69,255 });
+	m_cursor_pen.setColor({ 69,0,169 });
 	m_cursor_pen.setWidth(2);
 }
 
@@ -1546,6 +1547,13 @@ void GraphicsScene::clearScene(bool draw_grid) {
 
 	if (draw_grid)
 		this->drawGrid();
+
+	auto v = this->views()[0];
+	if (v) {
+		auto p = v->mapToScene(v->mapFromGlobal(QCursor::pos())).toPoint();
+		if (sceneRect().contains(p))
+			drawCursor(p);
+	}
 }
 
 void GraphicsScene::drawCursor(const QPoint& p) {

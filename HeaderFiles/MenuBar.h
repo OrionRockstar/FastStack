@@ -41,6 +41,7 @@
 #include "BilateralFilterDialog.h"
 #include "EdgeDetection.h"
 #include "MorphologicalTransformationDialog.h"
+#include "SharpenDialog.h"
 
 //noise reduction
 #include "SCNRDialog.h"
@@ -224,6 +225,7 @@ class MorphologyMenu : public Menu {
     std::unique_ptr<BilateralFilterDialog> m_bfd;
     std::unique_ptr<GaussianFilterDialog> m_gfd;
     std::unique_ptr<EdgeDetectionDialog> m_edd;
+    std::unique_ptr<SharpenDialog> m_sd;
 
 public:
     MorphologyMenu(Workspace* workspace, QWidget* parent = nullptr);
@@ -236,6 +238,8 @@ private:
     void bilateralFilterSelection();
 
     void EdgeDetectionSelection();
+
+    void sharpenSelection();
 };
 
 

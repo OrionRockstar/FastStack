@@ -111,7 +111,7 @@ std::vector<float> GaussianFilter::buildGaussianKernel_1D(uint32_t size, float s
 }
 
 template<typename T>
-void GaussianFilter::apply(Image<T>& img) {
+void GaussianFilter::apply(Image<T>& img)const {
 
 	Image32 temp(img.rows(), img.cols());
 
@@ -157,7 +157,7 @@ void GaussianFilter::apply(Image<T>& img) {
 		}
 	}
 }
-template void GaussianFilter::apply(Image8&);
-template void GaussianFilter::apply(Image16&);
-template void GaussianFilter::apply(Image32&);
+template void GaussianFilter::apply(Image8&)const;
+template void GaussianFilter::apply(Image16&)const;
+template void GaussianFilter::apply(Image32&)const;
 
