@@ -73,7 +73,7 @@ void drawFilledCircle(Image<T>& img, int xc, int yc, int radius) {
 template<typename T>
 Image<T> StarMask::generateStarMask(const Image<T>& src) {
 
-	StarVector sv = m_sd.DAOFIND(src);
+	StarVector sv = m_sd.daofind(src);
     Image<T> mask(src.rows(), src.cols());
 
     for (const Star& star : sv) {
@@ -84,10 +84,12 @@ Image<T> StarMask::generateStarMask(const Image<T>& src) {
 
         //mask(star.xc, star.yc) = Pixel<T>::max();
         for (int y = star.yc - star.radius_y; y <= int(star.yc + star.radius_y); ++y) {
+            float ys = (y - star.yc) * st;
+            float yc = (y - star.yc) * ct;
             for (int x = star.xc - star.radius_x; x <= int(star.xc + star.radius_x); ++x) {
                 if (mask.isInBounds(x, y)) {
-                    double X = (x - star.xc) * ct + (y - star.yc) * st;
-                    double Y = -(x - star.xc) * st + (y - star.yc) * ct;
+                    float X = (x - star.xc) * ct + ys;
+                    float Y = -(x - star.xc) * st + yc;
                     if (((X * X) / rx2) + ((Y * Y) / ry2) <= 1.0)
                         mask(x, y) = (m_real_value) ? src(x, y) : Pixel<T>::max();
                 }

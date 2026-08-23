@@ -258,7 +258,7 @@ std::vector<uint16_t> MT::maskedLocations()const {
 }
 
 template<typename T>
-void MT::erosion(Image<T>& img) {
+void MT::erosion(Image<T>& img)const {
 
 	Image<T> temp(img);
 
@@ -295,12 +295,12 @@ void MT::erosion(Image<T>& img) {
 	temp.moveTo(img);
 
 }
-template void MT::erosion(Image8&);
-template void MT::erosion(Image16&);
-template void MT::erosion(Image32&);
+template void MT::erosion(Image8&)const;
+template void MT::erosion(Image16&)const;
+template void MT::erosion(Image32&)const;
 
 template<typename T>
-void MT::dialation(Image<T>& img) {
+void MT::dialation(Image<T>& img)const {
 
 	Image<T> temp(img);
 
@@ -335,32 +335,32 @@ void MT::dialation(Image<T>& img) {
 
 	temp.moveTo(img);
 }
-template void MT::dialation(Image8&);
-template void MT::dialation(Image16&);
-template void MT::dialation(Image32&);
+template void MT::dialation(Image8&)const;
+template void MT::dialation(Image16&)const;
+template void MT::dialation(Image32&)const;
 
 template <typename T>
-void MT::opening(Image<T>& img) {
+void MT::opening(Image<T>& img)const {
 
 	dialation(img);
 	erosion(img);
 }
-template void MT::opening(Image8&);
-template void MT::opening(Image16&);
-template void MT::opening(Image32&);
+template void MT::opening(Image8&)const;
+template void MT::opening(Image16&)const;
+template void MT::opening(Image32&)const;
 
 template <typename T>
-void MT::closing(Image<T>& img) {
+void MT::closing(Image<T>& img)const {
 
 	erosion(img);
 	dialation(img);
 }
-template void MT::closing(Image8&);
-template void MT::closing(Image16&);
-template void MT::closing(Image32&);
+template void MT::closing(Image8&)const;
+template void MT::closing(Image16&)const;
+template void MT::closing(Image32&)const;
 
 template <typename T>
-void MT::selection(Image<T>& img) {
+void MT::selection(Image<T>& img)const {
 
 	Image<T> temp(img);
 
@@ -398,12 +398,12 @@ void MT::selection(Image<T>& img) {
 
 	temp.moveTo(img);
 }
-template void MT::selection(Image8&);
-template void MT::selection(Image16&);
-template void MT::selection(Image32&);
+template void MT::selection(Image8&)const;
+template void MT::selection(Image16&)const;
+template void MT::selection(Image32&)const;
 
 template <typename T>
-void MT::median(Image<T>& img) {
+void MT::median(Image<T>& img)const {
 
 	if (maskCount() == m_kmask.size() && m_kernel_dim <= 9)
 		return fastMedian(img, m_kernel_dim);
@@ -441,12 +441,12 @@ void MT::median(Image<T>& img) {
 
 	temp.moveTo(img);
 }
-template void MT::median(Image8&);
-template void MT::median(Image16&);
-template void MT::median(Image32&);
+template void MT::median(Image8&)const;
+template void MT::median(Image16&)const;
+template void MT::median(Image32&)const;
 
 template<typename T>
-void MT::midpoint(Image<T>& img) {
+void MT::midpoint(Image<T>& img)const {
 
 	Image<T> temp(img);
 
@@ -481,21 +481,21 @@ void MT::midpoint(Image<T>& img) {
 
 	temp.moveTo(img);
 }
-template void MT::midpoint(Image8&);
-template void MT::midpoint(Image16&);
-template void MT::midpoint(Image32&);
+template void MT::midpoint(Image8&)const;
+template void MT::midpoint(Image16&)const;
+template void MT::midpoint(Image32&)const;
 
 
 template <typename T>
-void MT::fastMedian3x3(Image<T>& img) {
+void MT::fastMedian3x3(Image<T>& img)const {
 
 	Image<T> temp(img);
+	std::array<T, 9>kernel = {0};
 
 	for (int ch = 0; ch < img.channels(); ++ch) {
-#pragma omp parallel for
+#pragma omp parallel for firstprivate(kernel)
 		for (int y = 0; y < img.rows(); ++y) {
 			for (int x = 0; x < img.cols(); ++x) {
-				std::array<T, 9>kernel{ 0 };
 
 				kernel[0] = img.at_mirrored(x - 1, y - 1, ch);
 				kernel[1] = img.at_mirrored(x, y - 1, ch);
@@ -522,23 +522,23 @@ void MT::fastMedian3x3(Image<T>& img) {
 			}
 		}
 	}
-
 	temp.moveTo(img);
 }
-template void MT::fastMedian3x3(Image8&);
-template void MT::fastMedian3x3(Image16&);
-template void MT::fastMedian3x3(Image32&);
+template void MT::fastMedian3x3(Image8&)const;
+template void MT::fastMedian3x3(Image16&)const;
+template void MT::fastMedian3x3(Image32&)const;
 
 template <typename T>
-void MT::fastMedian5x5(Image<T>& img) {
+void MT::fastMedian5x5(Image<T>& img)const {
 
-	Image<T> temp(img);
+	Image<T> temp(img);		
+	std::array<T, 25>kernel = { 0 };
+
 
 	for (int ch = 0; ch < img.channels(); ++ch) {
-#pragma omp parallel for
+#pragma omp parallel for firstprivate(kernel)
 		for (int y = 0; y < img.rows(); ++y) {
 			for (int x = 0; x < img.cols(); ++x) {
-				std::array<T, 25>kernel{ 0 };
 
 				for (int j = -2, el = 0; j <= 2; ++j)
 					for (int i = -2; i <= 2; ++i)
@@ -558,20 +558,20 @@ void MT::fastMedian5x5(Image<T>& img) {
 	}
 	temp.moveTo(img);
 }
-template void MT::fastMedian5x5(Image8&);
-template void MT::fastMedian5x5(Image16&);
-template void MT::fastMedian5x5(Image32&);
+template void MT::fastMedian5x5(Image8&)const;
+template void MT::fastMedian5x5(Image16&)const;
+template void MT::fastMedian5x5(Image32&)const;
 
 template <typename T>
-void MT::fastMedian7x7(Image<T>& img) {
+void MT::fastMedian7x7(Image<T>& img)const {
 
 	Image<T> temp(img);
+	std::array<T, 49> kernel = { 0 };
 
 	for (int ch = 0; ch < img.channels(); ++ch) {
-#pragma omp parallel for
+#pragma omp parallel for firstprivate(kernel)
 		for (int y = 0; y < img.rows(); ++y) {
 			for (int x = 0; x < img.cols(); ++x) {
-				std::array<T, 49> kernel;
 
 				for (int j = -3, el = 0; j <= 3; ++j)
 					for (int i = -3; i <= 3; ++i)
@@ -593,12 +593,12 @@ void MT::fastMedian7x7(Image<T>& img) {
 
 	temp.moveTo(img);
 }
-template void MT::fastMedian7x7(Image8&);
-template void MT::fastMedian7x7(Image16&);
-template void MT::fastMedian7x7(Image32&);
+template void MT::fastMedian7x7(Image8&)const;
+template void MT::fastMedian7x7(Image16&)const;
+template void MT::fastMedian7x7(Image32&)const;
 
 template <typename T>
-void MT::fastMedian9x9(Image<T>& img) {
+void MT::fastMedian9x9(Image<T>& img)const {
 
 	Image<T> temp(img);
 
@@ -644,12 +644,12 @@ void MT::fastMedian9x9(Image<T>& img) {
 
 	temp.moveTo(img);
 }
-template void MT::fastMedian9x9(Image8&);
-template void MT::fastMedian9x9(Image16&);
-template void MT::fastMedian9x9(Image32&);
+template void MT::fastMedian9x9(Image8&)const;
+template void MT::fastMedian9x9(Image16&)const;
+template void MT::fastMedian9x9(Image32&)const;
 
 template <typename T>
-void MT::fastMedian(Image<T>& img, int kernel_dim) {
+void MT::fastMedian(Image<T>& img, int kernel_dim)const {
 	if (kernel_dim > 9 || kernel_dim % 2 == 0)
 		return;
 
@@ -666,12 +666,12 @@ void MT::fastMedian(Image<T>& img, int kernel_dim) {
 		return fastMedian9x9(img);
 	}
 }
-template void MT::fastMedian(Image8&, int);
-template void MT::fastMedian(Image16&, int);
-template void MT::fastMedian(Image32&, int);
+template void MT::fastMedian(Image8&, int)const;
+template void MT::fastMedian(Image16&, int)const;
+template void MT::fastMedian(Image32&, int)const;
 
 template <typename T>
-void MT::apply(Image<T>& src) {
+void MT::apply(Image<T>& src)const {
 
 	//GetMaskedLocations();
 	if (maskCount() == 0)
@@ -696,6 +696,6 @@ void MT::apply(Image<T>& src) {
 		return erosion(src);
 	}
 }
-template void MT::apply(Image8&);
-template void MT::apply(Image16&);
-template void MT::apply(Image32&);
+template void MT::apply(Image8&)const;
+template void MT::apply(Image16&)const;
+template void MT::apply(Image32&)const;

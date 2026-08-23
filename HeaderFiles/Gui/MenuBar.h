@@ -3,7 +3,8 @@
 #include "Image.h"
 #include "ImageWindow.h"
 
-#include "ImageCalibration.h"
+//#include "ImageCalibration.h"
+#include "CalibrationCombinationDialog.h"
 #include "ImageStackingDialog.h"
 
 #include "ImageGeometryDialogs.h"
@@ -25,6 +26,7 @@
 #include "ExponentialTransformationDialog.h"
 #include "HistogramTransformationDialog.h"
 #include "LocalHistogramEqualizationDialog.h"
+#include "MaskedStretchDialog.h"
 
 
 //
@@ -163,6 +165,7 @@ class ImageTransformationsMenu : public Menu {
     std::unique_ptr<ExponentialTransformationDialog> m_etd;
     std::unique_ptr<HistogramTransformationDialog> m_ht;
     std::unique_ptr<LocalHistogramEqualizationDialog> m_lhed;
+    std::unique_ptr<MaskedStretchDialog> m_msd;
 
 public:
     ImageTransformationsMenu(Workspace* workspace, QWidget* parent = nullptr);
@@ -185,6 +188,8 @@ private:
     void exponentialTransformationSelection();
 
     void localHistogramEqualizationSelection();
+
+    void maskedStretchSelection();
 };
 
 
@@ -283,11 +288,14 @@ public:
     ProcessMenu(Workspace* wokrspace, QWidget* parent);
 };
 
+
+
+class MainWindow;
 class MenuBar: public QMenuBar {
     Q_OBJECT
     //Ui::MenuBarClass ui;
 public:
-    MenuBar(FastStack* parent);
+    MenuBar(MainWindow* parent);
 
 private:
     Workspace* m_workspace = nullptr;

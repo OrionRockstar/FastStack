@@ -69,10 +69,14 @@
       <OpenMPSupport>true</OpenMPSupport>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>C:\Users\Zack\source\repos\FastStack\HeaderFiles\Gui;C:\Users\Zack\source\repos\FastStack\HeaderFiles\Core;C:\Users\Zack\source\repos\FastStack\HeaderFiles;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\Zack\source\repos\FastStack\EFW_Windows_SDK_V1.8.4\include;C:\Users\Zack\source\repos\FastStack\ASI SDK\include;C:\Users\Zack\source\repos\FastStack\qhysdk\include;C:\Users\Zack\source\repos\FastStack\EFW_Windows_SDK_V1.8.4\include;C:\Users\Zack\source\repos\FastStack\ASI SDK\include;C:\Users\Zack\source\repos\FastStack\qhysdk\include;C:\Users\Zack\source\repos\FastStack\HeaderFiles\Gui;C:\Users\Zack\source\repos\FastStack\HeaderFiles\Core;C:\Users\Zack\source\repos\FastStack\HeaderFiles;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <ConformanceMode>true</ConformanceMode>
       <WarningLevel>Level4</WarningLevel>
     </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>C:\Users\Zack\source\repos\FastStack\EFW_Windows_SDK_V1.8.4\lib\x64\Release;C:\Users\Zack\source\repos\FastStack\ASI SDK\lib\x64;C:\Users\Zack\source\repos\FastStack\qhysdk\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>EFW_filter.lib;ASICamera2.lib;qhyccd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
@@ -82,9 +86,13 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <OpenMPSupport>true</OpenMPSupport>
-      <AdditionalIncludeDirectories>C:\Users\Zack\source\repos\FastStack\HeaderFiles\Gui;C:\Users\Zack\source\repos\FastStack\HeaderFiles\Core;C:\Users\Zack\source\repos\FastStack\HeaderFiles;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\Zack\source\repos\FastStack\EFW_Windows_SDK_V1.8.4\include;C:\Users\Zack\source\repos\FastStack\ASI SDK\include;C:\Users\Zack\source\repos\FastStack\qhysdk\include;C:\Users\Zack\source\repos\FastStack\HeaderFiles\Gui;C:\Users\Zack\source\repos\FastStack\HeaderFiles\Core;C:\Users\Zack\source\repos\FastStack\HeaderFiles;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <QtRcc />
+    <Link>
+      <AdditionalDependencies>EFW_filter.lib;ASICamera2.lib;qhyccd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>C:\Users\Zack\source\repos\FastStack\EFW_Windows_SDK_V1.8.4\lib\x64\Release;C:\Users\Zack\source\repos\FastStack\ASI SDK\lib\x64;C:\Users\Zack\source\repos\FastStack\qhysdk\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
     <ClCompile>
@@ -113,6 +121,17 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="ImageCaptureDialog.cpp" />
+    <ClCompile Include="SourceFiles\Core\RawImage.cpp" />
+    <ClCompile Include="SourceFiles\Gui\MainWindow.cpp" />
+    <ClCompile Include="SourceFiles\Core\MaskedStretch.cpp" />
+    <ClCompile Include="SourceFiles\Gui\MaskedStretchDialog.cpp" />
+    <ClCompile Include="SourceFiles\Core\Maths.cpp" />
+    <ClCompile Include="SourceFiles\UndoCommand.cpp" />
+    <ClCompile Include="SourceFiles\Core\BitImage.cpp" />
+    <ClCompile Include="SourceFiles\ImageStackingFiles.cpp" />
+    <ClCompile Include="SourceFiles\Gui\CalibrationCombinationDialog.cpp" />
     <ClCompile Include="SourceFiles\Core\Sharpen.cpp" />
     <ClCompile Include="SourceFiles\Gui\SharpenDialog.cpp" />
     <ClCompile Include="SourceFiles\ImageFile.cpp" />
@@ -159,9 +178,9 @@
     <ClCompile Include="SourceFiles\CurveInterpolation.cpp" />
     <ClCompile Include="SourceFiles\Core\CurvesTransformation.cpp" />
     <ClCompile Include="SourceFiles\Core\Drizzle.cpp" />
-    <ClCompile Include="SourceFiles\FastStackToolBar.cpp" />
+    <ClCompile Include="SourceFiles\Gui\ToolBar.cpp" />
     <ClCompile Include="SourceFiles\FITS.cpp" />
-    <ClCompile Include="SourceFiles\ImageCalibration.cpp" />
+    <ClCompile Include="SourceFiles\Core\ImageCalibration.cpp" />
     <ClCompile Include="SourceFiles\ImageFileReader.cpp" />
     <ClCompile Include="SourceFiles\Core\ImageGeometry.cpp" />
     <ClCompile Include="SourceFiles\Gui\ImageGeometryDialogs.cpp" />
@@ -176,7 +195,7 @@
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\LRGBCombination.cpp" />
     <ClCompile Include="SourceFiles\Core\RangeMask.cpp" />
-    <ClCompile Include="SourceFiles\MenuBar.cpp" />
+    <ClCompile Include="SourceFiles\Gui\MenuBar.cpp" />
     <ClCompile Include="SourceFiles\Core\HistogramTransformation.cpp" />
     <ClCompile Include="SourceFiles\Core\Homography.cpp" />
     <ClCompile Include="SourceFiles\Core\Image.cpp" />
@@ -189,7 +208,7 @@
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\GaussianFilter.cpp" />
     <ClCompile Include="SourceFiles\Core\EdgeDetection.cpp" />
-    <ClCompile Include="SourceFiles\Core\StarAlignment.cpp" />
+    <ClCompile Include="SourceFiles\StarAlignment.cpp" />
     <ClCompile Include="SourceFiles\Core\StarDetector.cpp" />
     <ClCompile Include="SourceFiles\Core\StarMask.cpp" />
     <ClCompile Include="SourceFiles\Core\StarMatching.cpp" />
@@ -200,26 +219,38 @@
     <ClCompile Include="SourceFiles\Gui\Workspace.cpp" />
     <ClCompile Include="SourceFiles\Gui\StarMaskDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\WaveletLayersDialog.cpp" />
-    <ClCompile Include="SpecializedWidgets.cpp" />
+    <ClCompile Include="SourceFiles\Gui\SpecializedWidgets.cpp" />
     <QtRcc Include="FastStack.qrc" />
     <QtUic Include="FastStack.ui" />
-    <QtMoc Include="FastStack.h" />
+    <ClInclude Include="Camera.h" />
+    <ClInclude Include="Cursors.h" />
+    <ClInclude Include="FastStack.h" />
     <ClCompile Include="FastStack.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <QtMoc Include="HeaderFiles\UndoCommand.h" />
+    <ClInclude Include="HeaderFiles\Core\BitImage.h" />
+    <ClInclude Include="HeaderFiles\Gui\CalibrationCombinationDialog.h" />
     <ClInclude Include="HeaderFiles\Core\Sharpen.h" />
     <ClInclude Include="HeaderFiles\Gui\SharpenDialog.h" />
-    <QtMoc Include="SpecializedWidgets.h" />
+    <QtMoc Include="HeaderFiles\Gui\SpecializedWidgets.h" />
     <ClInclude Include="HeaderFiles\Gui\ExponentialTransformationDialog.h" />
     <ClInclude Include="HeaderFiles\Core\ExponentialTransformation.h" />
     <ClInclude Include="HeaderFiles\Gui\ChannelCombinationDialog.h" />
     <ClInclude Include="HeaderFiles\Gui\GaussianFilterDialog.h" />
-    <ClInclude Include="HeaderFiles\Gui\StarMaskDialog.h" />
+    <QtMoc Include="HeaderFiles\Gui\StarMaskDialog.h" />
     <ClInclude Include="HeaderFiles\Gui\WaveletLayersDialog.h" />
     <ClInclude Include="HeaderFiles\Core\SCNR.h" />
     <ClInclude Include="HeaderFiles\Gui\SCNRDialog.h" />
     <QtMoc Include="ProcessSignals.h" />
+    <QtMoc Include="ImageCaptureDialog.h" />
+    <ClInclude Include="HeaderFiles\ImageStackingFiles.h" />
+    <ClInclude Include="HeaderFiles\Core\MaskedStretch.h" />
+    <ClInclude Include="HeaderFiles\Gui\MaskedStretchDialog.h" />
+    <ClInclude Include="HeaderFiles\Core\Pixel.h" />
+    <QtMoc Include="HeaderFiles\Gui\MainWindow.h" />
+    <ClInclude Include="HeaderFiles\Core\RawImage.h" />
     <ClInclude Include="resource.h" />
     <QtMoc Include="HeaderFiles\Gui\RangeMaskDialog.h" />
     <QtMoc Include="HeaderFiles\Gui\Workspace.h" />
@@ -244,8 +275,8 @@
     <QtMoc Include="HeaderFiles\CurveInterpolation.h" />
     <ClInclude Include="HeaderFiles\Core\CurvesTransformation.h" />
     <ClInclude Include="HeaderFiles\Core\Drizzle.h" />
-    <QtMoc Include="HeaderFiles\MenuBar.h" />
-    <ClInclude Include="HeaderFiles\FastStackToolBar.h" />
+    <QtMoc Include="HeaderFiles\Gui\MenuBar.h" />
+    <ClInclude Include="HeaderFiles\Gui\ToolBar.h" />
     <ClInclude Include="HeaderFiles\FITS.h" />
     <ClInclude Include="HeaderFiles\Core\GaussianFilter.h" />
     <ClInclude Include="HeaderFiles\Core\HistogramTransformation.h" />
@@ -262,7 +293,7 @@
     <ClInclude Include="HeaderFiles\Core\Histogram.h" />
     <ClInclude Include="HeaderFiles\Core\Homography.h" />
     <ClInclude Include="HeaderFiles\Core\Image.h" />
-    <ClInclude Include="HeaderFiles\ImageCalibration.h" />
+    <ClInclude Include="HeaderFiles\Core\ImageCalibration.h" />
     <ClInclude Include="HeaderFiles\ImageFile.h" />
     <ClInclude Include="HeaderFiles\ImageFileReader.h" />
     <ClInclude Include="HeaderFiles\Core\ImageGeometry.h" />
@@ -292,7 +323,7 @@
     <QtMoc Include="HeaderFiles\SaveFileOptionsWindows.h" />
     <ClInclude Include="HeaderFiles\Core\EdgeDetection.h" />
     <ClInclude Include="HeaderFiles\Core\Star.h" />
-    <QtMoc Include="HeaderFiles\Core\StarAlignment.h" />
+    <QtMoc Include="HeaderFiles\StarAlignment.h" />
     <ClInclude Include="HeaderFiles\Core\StarDetector.h" />
     <ClInclude Include="HeaderFiles\Core\StarMask.h" />
     <ClInclude Include="HeaderFiles\Core\StarMatching.h" />
@@ -307,6 +338,11 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="FastStack.rc" />
+    <ResourceCompile Include="icon.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="Icons\akima.bmp" />
+    <Image Include="x64\Release\Icons\fast_stack_icon.png" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">

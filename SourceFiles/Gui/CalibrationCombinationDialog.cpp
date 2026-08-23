@@ -1,96 +1,9 @@
 #include "pch.h"
-#include "ImageCalibration.h"
-#include "FITS.h"
+#include "CalibrationCombinationDialog.h"
 #include "TIFF.h"
-#include "FastStack.h"
-//#include "ImageStackingDialog.h"
-
-void ImageCalibrator::loadMasterDark() {
-
-	if (m_master_dark.exists() || !std::filesystem::exists(m_dark_path))
-		return;
-
-	if (FITS::isFITS(m_dark_path)) {
-		FITS fits;
-		fits.open(m_dark_path);
-		fits.readAny(m_master_dark);
-	}
-
-	else if (TIFF::isTIFF(m_dark_path)) {
-		TIFF tiff;
-		tiff.open(m_dark_path);
-		tiff.readAny(m_master_dark);
-	}
-
-	else
-		return;
-}
-
-void ImageCalibrator::loadMasterFlat() {
-
-	if (m_master_flat.exists() || !std::filesystem::exists(m_flat_path))
-		return;
-
-	if (FITS::isFITS(m_flat_path)) {
-		FITS fits;
-		fits.open(m_flat_path);
-		fits.readAny(m_master_flat);
-	}
-
-	else if (TIFF::isTIFF(m_flat_path)) {
-		TIFF tiff;
-		tiff.open(m_flat_path);
-		tiff.readAny(m_master_flat);
-	}
-
-	else
-		return;
-
-	for (int ch = 0; ch < m_master_flat.channels(); ++ch)
-		m_flat_mean[ch] = m_master_flat.computeMean(ch);
-}
-
-void ImageCalibrator::calibrateImage(Image32& src) {
-
-	loadMasterDark();
-	loadMasterFlat();
-
-	bool dark = false, flat = false;
-
-	if (m_master_dark.exists() && src.isSameShape(m_master_dark))
-		dark = true;
-
-	if (m_master_flat.exists() && src.isSameShape(m_master_flat))
-		flat = true;
-
-	for (int ch = 0; ch < src.channels(); ++ch)
-
-	if (dark && flat) {
-		for (int ch = 0; ch < src.channels(); ++ch)
-			for (auto s = src.begin(ch), d = m_master_dark.begin(ch), f = m_master_flat.begin(ch); s != src.end(ch); ++s, ++d, ++f)
-				*s = math::clip(((*s - *d) * m_flat_mean[ch]) / *f);
-	}
-
-	else if (dark && !flat) {
-		for (int ch = 0; ch < src.channels(); ++ch)
-			for (auto s = src.begin(ch), d = m_master_dark.begin(ch); s != src.end(ch); ++s, ++d)
-				*s = math::clip(*s - *d);
-	}
-
-	else if (dark && !flat) {
-		for (int ch = 0; ch < src.channels(); ++ch)
-			for (auto s = src.begin(ch), f = m_master_flat.begin(ch); s != src.end(ch); ++s, ++f)
-				*s = math::clip((*s * m_flat_mean[ch]) / *f);
-	}
-}
-
-
-
-
-
 
 using CCD = CalibrationCombinationDialog;
-CCD::FileSelectionGroupBox::FileSelectionGroupBox(QWidget * parent) : GroupBox(parent) {
+CCD::FileSelectionGroupBox::FileSelectionGroupBox(QWidget* parent) : GroupBox(parent) {
 
 	this->setMinimumHeight(235);
 	this->setMinimumWidth(520);
@@ -132,7 +45,7 @@ void CCD::FileSelectionGroupBox::addFileSelection() {
 
 		for (int i = 0; i < file_paths.size(); ++i)
 			m_paths.push_back(file_paths[i].toStdString());
-	};
+		};
 
 	auto removefile = [this]() {
 
@@ -146,21 +59,24 @@ void CCD::FileSelectionGroupBox::addFileSelection() {
 
 		m_file_list_view->takeItem(index);
 		m_paths.erase(m_paths.begin() + index);
-	};
+		};
 
 	auto clearlist = [this]() {
 		m_file_list_view->clear();
 		m_paths.clear();
-	};
+		};
 
-	connect(m_add_files_pb, &QPushButton::pressed, this, addlightfiles);
-	connect(m_remove_file_pb, &QPushButton::pressed, this, removefile);
-	connect(m_clear_list_pb, &QPushButton::pressed, this, clearlist);
+	connect(m_add_files_pb, &QPushButton::released, this, addlightfiles);
+	connect(m_remove_file_pb, &QPushButton::released, this, removefile);
+	connect(m_clear_list_pb, &QPushButton::released, this, clearlist);
 }
 
 void CCD::FileSelectionGroupBox::reset() {
 
-	m_clear_list_pb->pressed();
+	m_file_list_view->clear();
+	m_paths.clear();
+	//emit m_clear_list_pb->released();
+	//m_clear_list_pb->pressed();
 }
 
 
@@ -219,9 +135,11 @@ void CCD::IntegrationGroupBox::reset() {
 }
 
 
-CCD::CalibrationCombinationDialog(Workspace* parent) :ProcessDialog("Calibration Combination", QSize(540, 400), parent, false) {
 
-	m_toolbox = new QToolBox(this);
+
+CCD::CalibrationCombinationDialog(Workspace* parent) : ProcessDialog("Calibration Combination", QSize(540, 400), parent, false, false) {
+
+	m_toolbox = new QToolBox(drawArea());
 	m_toolbox->setFixedWidth(520);
 	m_toolbox->move(10, 0);
 
@@ -245,8 +163,8 @@ CCD::CalibrationCombinationDialog(Workspace* parent) :ProcessDialog("Calibration
 
 	auto selected = [this](int index) {
 		m_toolbox->resize(520, m_toolbox->currentWidget()->minimumHeight() + 35 * m_toolbox->count());
-		this->resize(QSize(this->width(), m_toolbox->height() + 35));
-	};
+		this->resizeDialog(QSize(drawArea()->width(), m_toolbox->height() + 15));
+		};
 
 	connect(m_toolbox, &QToolBox::currentChanged, this, selected);
 	m_toolbox->setCurrentIndex(0);
@@ -293,6 +211,7 @@ void CCD::resetDialog() {
 void CCD::apply() {
 
 	Image32 master;
+	//why create local var
 	ImageStacking is;
 
 	if (m_dark_gb->filePaths().size() > 1) {
@@ -334,9 +253,9 @@ void CCD::apply() {
 			//is.stackImages(temp.filePaths(), master);
 		}
 
-		else 
+		else
 			//is.stackImages(m_flat_gb->filePaths(), master);
 
-		ImageWindow32* iw32 = new ImageWindow32(std::move(master), "MasterFlat", reinterpret_cast<Workspace*>(workspace()));
+			ImageWindow32* iw32 = new ImageWindow32(std::move(master), "MasterFlat", reinterpret_cast<Workspace*>(workspace()));
 	}
 }

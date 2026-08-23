@@ -26,6 +26,7 @@ AdaptiveStretch::CDFCurve AdaptiveStretch::computeCDF(const Image<T>& img)const 
 		return computeCDF(temp);
 	}
 
+
 	std::vector<uint32_t> pos;
 	std::vector<uint32_t> neg;
 
@@ -41,6 +42,19 @@ AdaptiveStretch::CDFCurve AdaptiveStretch::computeCDF(const Image<T>& img)const 
 			return 256;
 		}
 	}();
+
+	int sx = 0; 
+	int sy = 0;
+	int cols = img.cols();
+	int rows = img.rows();
+
+	if (m_include_roi) {
+		sx = (m_roi.left() >= img.cols()) ? 0 : math::max(m_roi.left(), 0);
+		sy = (m_roi.top() >= img.rows()) ? 0 : math::max(m_roi.top(), 0);
+		cols = math::min(m_roi.right(), cols);
+		rows = math::min(m_roi.bottom(), rows);
+	}
+
 
 	uint32_t K = size - 1;
 	pos.resize(size, 0);

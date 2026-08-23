@@ -5,17 +5,21 @@
 
 
 
-class RangeSlider : public Slider {
+//rewrite and inherit q slider
+class RangeSlider : public QSlider {
 	Q_OBJECT
 
 private:
 	const int m_handle_width = style()->pixelMetric(QStyle::PM_SliderLength) - 1;
 
 	QStyleOptionSlider m_low;
-	bool m_low_act = false;
-
 	QStyleOptionSlider m_high;
-	bool m_high_act = false;
+
+	QPen m_pen = QPen(QColor(123, 0, 216), 1.5);
+	QPen m_pressed_pen = QPen(QColor(0, 169, 216), 1.5);
+
+	QBrush m_brush = QBrush({ 39,39,39 });
+
 
 public:
 	RangeSlider(int min, int max, QWidget* parent);
@@ -53,6 +57,8 @@ public:
 
 
 private:
+	void drawHandle(QPainter& p, QStyleOptionSlider& opt);
+
 	bool event(QEvent* e);
 
 	void mousePressEvent(QMouseEvent* e);
@@ -61,7 +67,7 @@ private:
 
 	void mouseReleaseEvent(QMouseEvent* e);
 
-	void paintEvent(QPaintEvent* e);
+	void paintEvent(QPaintEvent* e)override;
 
 	void wheelEvent(QWheelEvent* e) {}
 };

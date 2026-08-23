@@ -1,5 +1,5 @@
 #include "pch.h"
-#include "FastStackToolBar.h"
+#include "ToolBar.h"
 #include "ImageWindow.h"
 
 ImageInformationLabel::ImageInformationLabel(QWidget* parent) : QLabel(parent) {}
@@ -107,8 +107,7 @@ void PixelValueLabel::displayPreviewText(const Image8* img, const QPoint& previe
 
 
 
-
-FastStackToolBar::FastStackToolBar(QWidget* parent) : QToolBar(parent) {
+ToolBar::ToolBar(QWidget* parent) : QToolBar(parent) {
 
     QPalette p;
     p.setBrush(QPalette::Window, Qt::darkGray);

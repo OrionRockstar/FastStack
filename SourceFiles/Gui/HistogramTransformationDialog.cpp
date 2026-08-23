@@ -5,8 +5,8 @@
 
 int HistogramSlider::computeMidtone() {
 
-	auto& shadow = m_handles[Tone::shadow].option;
-	auto& highlight = m_handles[Tone::highlight].option;
+	auto& shadow = m_handles[Tone::shadow];
+	auto& highlight = m_handles[Tone::highlight];
 
 	return shadow.sliderPosition + (highlight.sliderPosition - shadow.sliderPosition) * m_med;
 }
@@ -17,7 +17,7 @@ HistogramSlider::HistogramSlider(QWidget* parent) : QSlider(Qt::Horizontal, pare
 	this->setRange(0, 400);
 
 	for (int i = 0; i < m_handles.data.size(); ++i) {
-		auto& opt = m_handles.data[i].option;
+		auto& opt = m_handles.data[i];
 		initStyleOption(&opt);
 		opt.subControls = QStyle::SC_SliderHandle;
 		opt.sliderValue = opt.sliderPosition = (maximum() * i) / 2;
@@ -27,7 +27,7 @@ HistogramSlider::HistogramSlider(QWidget* parent) : QSlider(Qt::Horizontal, pare
 void HistogramSlider::resetSlider() {
 
 	for (int i = 0; i < m_handles.data.size(); ++i) {
-		auto& opt = m_handles.data[i].option;
+		auto& opt = m_handles.data[i];
 		opt.sliderValue = opt.sliderPosition = (maximum() * i) / 2;
 	}
 	m_med = 0.5;
@@ -36,9 +36,9 @@ void HistogramSlider::resetSlider() {
 
 void HistogramSlider::setSliderPosition_shadow(int value) {
 
-	auto& shadow = m_handles[Tone::shadow].option;
-	auto& midtone = m_handles[Tone::midtone].option;
-	auto& highlight = m_handles[Tone::highlight].option;
+	auto& shadow = m_handles[Tone::shadow];
+	auto& midtone = m_handles[Tone::midtone];
+	auto& highlight = m_handles[Tone::highlight];
 
 	shadow.sliderValue = shadow.sliderPosition = value = math::clip(value, this->minimum(), this->maximum());
 
@@ -51,9 +51,9 @@ void HistogramSlider::setSliderPosition_shadow(int value) {
 
 void HistogramSlider::setSliderPosition_midtone(int value) {
 
-	int shadow_pos = m_handles[Tone::shadow].option.sliderPosition;
-	auto& midtone = m_handles[Tone::midtone].option;
-	int highlight_pos = m_handles[Tone::highlight].option.sliderPosition;
+	int shadow_pos = m_handles[Tone::shadow].sliderPosition;
+	auto& midtone = m_handles[Tone::midtone];
+	int highlight_pos = m_handles[Tone::highlight].sliderPosition;
 
 	m_med = value / double(maximum());
 	midtone.sliderValue = midtone.sliderPosition = shadow_pos + (highlight_pos - shadow_pos) * m_med;
@@ -63,9 +63,9 @@ void HistogramSlider::setSliderPosition_midtone(int value) {
 
 void HistogramSlider::setSliderPosition_highlight(int value) {
 
-	auto& shadow = m_handles[Tone::shadow].option;
-	auto& midtone = m_handles[Tone::midtone].option;
-	auto& highlight = m_handles[Tone::highlight].option;
+	auto& shadow = m_handles[Tone::shadow];
+	auto& midtone = m_handles[Tone::midtone];
+	auto& highlight = m_handles[Tone::highlight];
 
 	highlight.sliderValue = highlight.sliderPosition = value = math::clip(value, this->minimum(), this->maximum());
 
@@ -80,8 +80,9 @@ void HistogramSlider::mousePressEvent(QMouseEvent* event) {
 
 	if (event->buttons() == Qt::LeftButton) {
 		for (auto& handle : m_handles.data) {
-			if (handle.option.rect.contains(event->pos())) {
-				handle.active = true;
+			if (handle.rect.contains(event->pos())) {
+				handle.state |= QStyle::State_Sunken;
+				update();
 				return;
 			}
 		}
@@ -94,26 +95,23 @@ void HistogramSlider::mouseMoveEvent(QMouseEvent* e) {
 		int diff = width() - maximum();
 		int x = QStyle::sliderValueFromPosition(minimum(), maximum(), e->x() - diff / 2, width() - diff, false);
 
-		auto& shadow_handle = m_handles[Tone::shadow];
-		auto& midtone_handle = m_handles[Tone::midtone];
-		auto& highlight_handle = m_handles[Tone::highlight];
+		auto& shadow = m_handles[Tone::shadow];
+		auto& midtone = m_handles[Tone::midtone];
+		auto& highlight = m_handles[Tone::highlight];
 
-		if (shadow_handle.active) {
+		if (shadow.state & QStyle::State_Sunken) {
 			setSliderPosition_shadow(x);
 			emit sliderMoved_shadow(x);
 		}
 
-		if (midtone_handle.active) {
-			auto& shadow = shadow_handle.option;
-			auto& midtone = midtone_handle.option;
-			auto& highlight = highlight_handle.option;
+		if (midtone.state & QStyle::State_Sunken) {
 			midtone.sliderValue = midtone.sliderPosition = x = math::clip(x, shadow.sliderPosition, highlight.sliderPosition);
 			m_med = (x - shadow.sliderPosition) / double(highlight.sliderPosition - shadow.sliderPosition);
 			update();
 			emit sliderMoved_midtone(x);
 		}
 
-		if (highlight_handle.active) {
+		if (highlight.state & QStyle::State_Sunken) {
 			setSliderPosition_highlight(x);
 			emit sliderMoved_highlight(x);
 		}
@@ -123,7 +121,9 @@ void HistogramSlider::mouseMoveEvent(QMouseEvent* e) {
 void HistogramSlider::mouseReleaseEvent(QMouseEvent* e) {
 
 	for (auto& handle : m_handles.data)
-		handle.active = false;
+		handle.state &= ~QStyle::State_Sunken;
+
+	update();
 }
 
 void HistogramSlider::paintEvent(QPaintEvent* event) {
@@ -149,13 +149,13 @@ void HistogramSlider::paintEvent(QPaintEvent* event) {
 	p.setPen("#5c5c5c");
 
 	//handles
-	auto& shadow = m_handles[Tone::shadow].option;
+	auto& shadow = m_handles[Tone::shadow];
 	drawHandle(shadow, p);
 
-	auto& midtone = m_handles[Tone::midtone].option;
+	auto& midtone = m_handles[Tone::midtone];
 	drawHandle(midtone, p);
 
-	auto& highlight = m_handles[Tone::highlight].option;
+	auto& highlight = m_handles[Tone::highlight];
 	drawHandle(highlight, p);
 }
 
@@ -163,31 +163,23 @@ void HistogramSlider::drawHandle(QStyleOptionSlider& handle, QPainter& p) {
 
 	QStyleOptionSlider opt;
 	initStyleOption(&opt);
-	opt.subControls = QStyle::SC_SliderHandle;
-	opt.sliderPosition = handle.sliderPosition;
-	QRectF r = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle);
+	QRect r = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle);
 
-	float dx = (r.width() - m_handle_width) / 2.0;
-	r.translate((opt.sliderPosition - r.x()) - (dx - (m_handle_width / 2)), 0);
-	r.adjust(dx, 4, -dx, 0);
+	int w_3 = r.width() / 3;
+	//5 = (histview width - slider_width) / 2
+	r.translate(handle.sliderPosition + 5 - (r.width() / 2) + 1, 0);
+	r.adjust(w_3, 2, -w_3, -2);
 
-	if (r.height() < m_handle_height) {
-		int dy = r.height() - m_handle_height;
-		r.adjust(0, 0, 0, -dy);
-	}
-
-	handle.rect = r.toRect();
+	handle.rect = r;
 
 	QPainterPath pp;
 	pp.moveTo(r.bottomLeft().x(), r.bottomLeft().y() + 1);
 
-	float hw = r.width() / 2.0;
-	int h = r.height() - hw;
-
+	int h = r.height() / 2;
 	pp.lineTo(r.x(), h);
-	pp.lineTo(r.x() + hw, r.y());
-	pp.lineTo(r.topRight().x() + 1, h);
-	pp.lineTo(r.bottomRight().x() + 1, r.bottomRight().y() + 1);
+	pp.lineTo(r.x() + r.width() / 2, r.y());
+	pp.lineTo(r.right() + 1, h);
+	pp.lineTo(r.right() + 1, r.bottom() + 1);
 	pp.closeSubpath();
 
 	p.drawPath(pp);
@@ -200,7 +192,8 @@ void HistogramSlider::drawHandle(QStyleOptionSlider& handle, QPainter& p) {
 HistogramTransformationScene::HistogramTransformationScene(HistogramTransformation& ht, const QRectF& rect, QObject* parent) : m_ht(&ht), HistogramScene(rect, parent) {
 
 	m_dash_pen.setDashPattern({ 10,5 });
-	drawMTFCurve();
+	//m_dash_pen.setWidthF(0.5);
+	//drawMTFCurve();
 }
 
 void HistogramTransformationScene::setMTFVisible(bool v) {
@@ -211,9 +204,9 @@ void HistogramTransformationScene::setMTFVisible(bool v) {
 	m_highlight_dash->setVisible(v);
 }
 
-void HistogramTransformationScene::clearScene(bool draw_grid) {
+void HistogramTransformationScene::clearScene() {
 
-	HistogramScene::clearScene(draw_grid);
+	HistogramScene::clearScene();
 	m_mtf_curve = nullptr;
 	m_highlight_dash = m_midtone_dash = nullptr;
 }
@@ -228,7 +221,6 @@ void HistogramTransformationScene::drawMTFCurve() {
 	if (m_mtf_curve != nullptr && !m_mtf_curve->isVisible())
 		return;
 
-	//pointer may be created when drawing grid
 	for (auto item : items())
 		if (item == m_mtf_curve || item == m_highlight_dash || item == m_midtone_dash)
 			removeItem(item);
@@ -251,16 +243,11 @@ void HistogramTransformationScene::drawMTFCurve() {
 	QPainterPath mtf_path;
 	mtf_path.addPolygon(line);
 	m_mtf_curve = addPath(mtf_path, m_colors[int(component())]);
-
 	QColor c = m_colors[int(component())];
-	c.setAlpha(169);
+	//c.setAlpha(169);
 	m_dash_pen.setColor(c);
 
-	//m_highlight_dash->setPen(pen);
-	//m_highlight_dash->setLine(QLine(QPoint(end, 0), { end, h }));
-
 	m_highlight_dash = addLine(QLine(QPoint(end, 0), { end, h }), m_dash_pen);
-	//m_midtone_dash = addLine(QLine(QPoint(mid, line[mid - start].y()), { mid, h }), pen);
 	m_midtone_dash = addLine(QLine(QPoint(mid, h / 2), { mid, h }), m_dash_pen);
 
 	m_mtf_curve->setVisible(m_mtf_visible);
@@ -275,7 +262,7 @@ using HTV = HistogramTransformationView;
 using HTS = HistogramTransformationScene;
 HTV::HistogramTransformationView(HistogramTransformation& ht, const QSize& size, QWidget* parent) : m_ht(&ht), HistogramView(size, parent) {
 
-	this->setScene(new HistogramTransformationScene(ht, rect().adjusted(0,0,-2,-2)));
+	this->setScene(new HistogramTransformationScene(ht, rect().adjusted(1,1,-1,-1)));
 	this->show();
 }
 
@@ -295,7 +282,7 @@ using HTD = HistogramTransformationDialog;
 
 HTD::HistogramTransformationDialog(Workspace* parent) : ProcessDialog("HistogramTransformation", QSize(422, 600), parent) {
 
-	setDefaultTimerInterval(150);
+	setTimerInterval(150);
 
 	m_hv = new HistogramView({ 402, 200 }, drawArea());
 	m_hv->move(10, 10);
@@ -357,8 +344,9 @@ void HTD::onClick(int id) {
 	transformHistogram();
 }
 
-void HTD::onImageSelection() {
+void HTD::drawHistograms() {
 
+	//update histogram on image update
 	auto img = m_image_sel->currentImage();
 	if (img) {
 		m_current_histogram.resize(img->channels());
@@ -424,7 +412,7 @@ void HTD::addHistogramSlider() {
 
 	m_histogram_slider = new HistogramSlider(drawArea());
 
-	m_histogram_slider->move(5, 418);
+	m_histogram_slider->move(5, 420);
 
 	auto shadow = [this](int pos) {
 		float s = toValue(pos);
@@ -545,14 +533,20 @@ void HTD::addImageSelectionCombo() {
 	for (auto sw : workspace()->subWindowList())
 		m_image_sel->addImage(imageRecast<>(sw->widget()));
 
-	connect(m_image_sel, &QComboBox::currentIndexChanged, this, &HTD::onImageSelection);
+	connect(m_image_sel, &QComboBox::currentIndexChanged, this, [this](int index) {
+		drawHistograms();
+		disconnect(m_connection);
+		if (m_image_sel->imageWindowAt(index))
+			m_connection = connect(m_image_sel->imageWindowAt(index), &ImageWindowBase::windowUpdated, this, &HTD::drawHistograms);
+		});
+	//connect(m_image_sel, &QComboBox::currentIndexChanged, this, &HTD::drawHistograms);
 }
 
 void HTD::addMTFPushButton() {
 
 	m_mtf_curve_pb = new CheckablePushButton("MTF Curve", drawArea());
 	m_mtf_curve_pb->setChecked(true);
-	m_mtf_curve_pb->move(260, 485);
+	m_mtf_curve_pb->move(260, 482);
 	connect(m_mtf_curve_pb, &QPushButton::toggled, this, [this](bool v) { m_htv->setMTFVisible(v); m_htv->drawMTFCurve(); });
 }
 
@@ -593,6 +587,8 @@ void HTD::apply() {
 	if (!workspace()->hasSubWindows())
 		return;
 
+	//connect(currentImageWindow(), &ImageWindowBase::windowUpdated, this, &HistogramTransformationDialog::onImageSelection, Qt::UniqueConnection);
+
 	switch (currentImageType()) 
 	case ImageType::UBYTE: {
 		currentImageWindow()->applyToSource(m_ht, &HistogramTransformation::apply);
@@ -607,7 +603,8 @@ void HTD::apply() {
 		break;
 	}
 
-	onImageSelection();
+	//only do on windowUpdated
+	//onImageSelection();
 }
 
 void HTD::applyPreview() {

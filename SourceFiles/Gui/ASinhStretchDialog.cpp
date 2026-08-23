@@ -6,7 +6,7 @@ using ASSD = ASinhStretchDialog;
 
 ASSD::ASinhStretchDialog(Workspace* parent) : ProcessDialog("ASinhStretch", QSize(500, 155), parent) {
 
-	setDefaultTimerInterval(250);
+	setTimerInterval(250);
 
 	m_bp_comp = new PushButton("Compute Blackpoint", drawArea());
 	m_bp_comp->move(90, 110);

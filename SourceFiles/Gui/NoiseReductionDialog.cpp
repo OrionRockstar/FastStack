@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "NoiseReductionDialog.h"
-
+#include "QtConcurrent/qtconcurrentrun.h"
 
 
 LayerTable::LayerTable(int rows, int cols, const NoiseReduction& nr,QWidget* parent) : m_nr(&nr), QTableWidget( rows, cols, parent) {
@@ -49,6 +49,7 @@ void LayerTable::addLayersFrom(int layer) {
 }
 
 void LayerTable::updateParameter(int layer) {
+	//why only init hide when selecting
 	dynamic_cast<QLabel*>(cellWidget(layer - 1, 2))->setText(paramaeterText(m_nr->parameter(layer)));
 }
 
@@ -71,7 +72,7 @@ int LayerTable::layerScale(int layer)const {
 
 NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("Noise reduction", {400,650}, parent) {
 
-	setDefaultTimerInterval(250);
+	setTimerInterval(250);
 
 	m_algo_combo = new ComboBox(drawArea());
 	m_algo_combo->addItem("Starlet Transform",QVariant().fromValue(Wavelet::ScaleTransform::starlet));
@@ -183,6 +184,8 @@ NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("N
 	m_layers->addLayersFrom(1);
 	m_layers->setCurrentCell(0, 0);
 
+	connect(this, &NoiseReductionDialog::previewRemoved, this, [this]() { m_curent_source = nullptr; });
+
 	addDetailLayer();
 	addNoiseReduction();
 	this->show();
@@ -192,6 +195,7 @@ void NoiseReductionDialog::addDetailLayer() {
 
 	m_detail_layer_cw = new CollapsableWidget("Detail Layer", true, drawArea());
 	m_detail_layer_cw->move(5, 390);
+	
 	m_detail_layer_cw->setWidth(drawArea()->width() - 10);
 	m_detail_layer_cw->setSectionHeight(50);
 	connectCollapsableWidget(m_detail_layer_cw);
@@ -212,8 +216,8 @@ void NoiseReductionDialog::addNoiseReduction() {
 	m_noise_red_cw->setWidth(drawArea()->width() - 10);
 	m_noise_red_cw->setSectionHeight(130);
 	connectCollapsableWidget(m_noise_red_cw);
-	connect(m_detail_layer_cw, &CollapsableWidget::clicked, m_noise_red_cw, &CollapsableWidget::enableItems);
-	connect(m_noise_red_cw, &CollapsableWidget::clicked, this, [this](bool v) { m_nr.enableNoiseReduction(currentLayer(), v); updateParameter(); applytoPreview(); });
+	connect(m_detail_layer_cw, &CollapsableWidget::toggled, m_noise_red_cw, &CollapsableWidget::enableItems);
+	connect(m_noise_red_cw, &CollapsableWidget::toggled, this, [this](bool v) { m_nr.enableNoiseReduction(currentLayer(), v); updateParameter(); applytoPreview(); });
 
 	auto da = m_noise_red_cw->drawArea();
 	m_nr_threshold = new DoubleInput("Threshold:  ", 3.0, new DoubleValidator(0, 30.0, 2), da, 2);
@@ -244,31 +248,73 @@ void NoiseReductionDialog::generateLayers(const Image8* img) {
 	if (img == nullptr)
 		return;
 
-	drawArea()->setDisabled(true);
+	this->setDisabled(true);
 
 	switch (img->type()) {
 
 	case ImageType::UBYTE:
-		QEventThreads::runThread(&NoiseReductionPreview::generateWaveletLayers<uint8_t>, m_nrp.get(), *img);
-		 //m_nrp.get()->generateWaveletLayers(*img);
+		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<uint8_t>, m_nrp.get(), *img);
 		break;
 
 	case ImageType::USHORT:
-		QEventThreads::runThread(&NoiseReductionPreview::generateWaveletLayers<uint16_t>, m_nrp.get(), *reinterpret_cast<const Image16*>(img));
-		//m_nrp.get()->generateWaveletLayers(*reinterpret_cast<const Image16*>(img));
+		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<uint16_t>, m_nrp.get(), *reinterpret_cast<const Image16*>(img));
 		break;
 
-	case ImageType::FLOAT:
-
-		QEventThreads::runThread(&NoiseReductionPreview::generateWaveletLayers<float>, m_nrp.get(), *reinterpret_cast<const Image32*>(img));
-		//m_nrp.get()->generateWaveletLayers(*reinterpret_cast<const Image32*>(img));
+	case ImageType::FLOAT:		
+		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<float>, m_nrp.get(), * reinterpret_cast<const Image32*>(img));
 		break;
 	}
 
-	drawArea()->setEnabled(true);
+	connect(m_thread, &QThread::finished, this, std::bind(&QWidget::setEnabled, this, true));
+	m_thread->start();
 }
 
-// on show preview(only if diff image), num of layers change, and after apply(only if same image)
+void NoiseReductionDialog::onAction() {
+
+	generate_image = false;
+	applytoPreview();
+	generate_image = true;
+}
+
+void NoiseReductionDialog::connectZoomWindow() {
+
+	auto ptr = imageRecast<>(workspace()->currentSubWindow()->widget());
+	if (ptr->preview())
+		if (ptr->preview()->processType() == name())
+			if (ptr->zoomWindow())
+				ptr->zoomWindow()->connectZoomWindow(this, reinterpret_cast<void(ProcessDialog::*)()>(&NoiseReductionDialog::onAction));
+}
+
+void NoiseReductionDialog::onZoomWindowCreated() {
+	NoiseReductionDialog::connectZoomWindow();
+	onAction();
+}
+
+void NoiseReductionDialog::onZoomWindowClosed() {
+	onAction();
+}
+
+void NoiseReductionDialog::resetDialog() {
+
+	m_nr = NoiseReduction();
+	m_detail_layer_cw->setChecked(true);
+	m_bias->reset();
+	m_layers->setCurrentCell(0,0);
+
+	m_noise_red_cw->setChecked(false);
+	m_nr_threshold->reset();
+	m_nr_amount->reset();
+	m_current_layer = 1;
+	m_nr_iterations->setValue(m_nr.iterations(m_current_layer));
+
+	m_algo_combo->setCurrentIndex(m_algo_combo->findData(QVariant::fromValue(m_nr.scaleTransform())));
+	m_layers_combo->setCurrentIndex(m_layers_combo->findData(m_nr.layers()));
+	m_scaling_combo->findFunction(m_nr.scalingFuntion());
+	m_scale_bg->button(1)->setChecked(true);
+	for (int i = 0; i < m_layers->rowCount(); ++i)
+		m_layers->includeLayer(i + 1, true);
+}
+
 void NoiseReductionDialog::showPreview() {
 
 	if (!workspace()->hasSubWindows())
@@ -281,24 +327,13 @@ void NoiseReductionDialog::showPreview() {
 		return;
 
 	m_curent_source = &currentImageWindow()->source();
+
 	generateLayers(m_curent_source);
 
-	switch (currentImageType()) {
-	case ImageType::UBYTE: {
-		this->showPreviewWindow(false, new NoiseReductionPreviewWindow(currentImageWindow()));
-		break;
-	}
-	case ImageType::USHORT: {
-		this->showPreviewWindow(false, new NoiseReductionPreviewWindow<uint16_t>(currentImageWindow<uint16_t>()));
-		break;
-	}
-	case ImageType::FLOAT: {
-		this->showPreviewWindow(false, new NoiseReductionPreviewWindow<float>(currentImageWindow<float>()));
-		break;
-	}
-	}
-
-	connect(preview(), &PreviewWindowBase::windowClosed, this, &NoiseReductionDialog::onPreviewClose, Qt::UniqueConnection);
+	connect(m_thread, &QThread::finished, this, [this]() {
+		ProcessDialog::showPreviewWindow();
+		connect(preview(), &PreviewWindowBase::windowClosed, this, &NoiseReductionDialog::onPreviewClose, Qt::UniqueConnection);
+		});
 }
 
 void NoiseReductionDialog::apply() {
@@ -330,14 +365,15 @@ void NoiseReductionDialog::applyPreview() {
 	if (!isPreviewValid())
 		return;
 
+	//dynamic cast only works when derived, template types match 
 	switch (preview()->type()) {
 	case ImageType::UBYTE:
-		return dynamic_cast<NoiseReductionPreviewWindow<uint8_t>*>(preview())->updatePreview(*m_nrp.get());
+		return preview()->updatePreview(*m_nrp.get(), generate_image);
 
 	case ImageType::USHORT:
-		return dynamic_cast<NoiseReductionPreviewWindow<uint16_t>*>(preview<uint16_t>())->updatePreview(*m_nrp.get());
+		return preview<uint16_t>()->updatePreview(*m_nrp.get(), generate_image);
 
 	case ImageType::FLOAT:
-		return dynamic_cast<NoiseReductionPreviewWindow<float>*>(preview<float>())->updatePreview(*m_nrp.get());
-	}
+		return preview<float>()->updatePreview(*m_nrp.get(), generate_image);
+	}	
 }

@@ -280,6 +280,7 @@ void StackingCollapsable::addRejectionCombo() {
 	m_rejection_combo->addItem("Linear Fit Clipping", QVariant::fromValue(ISR::linear_fit));
 
 	connect(m_rejection_combo, &QComboBox::activated, this, [this]() { m_is->setRejectionMethod(m_rejection_combo->currentData().value<ISR>()); });
+	connect(m_rejection_combo, &QComboBox::currentIndexChanged, this, [this](int index) { emit rejectionSelected(m_rejection_combo->currentData().value<ISR>() != ISR::none); });
 }
 
 void StackingCollapsable::addRejectionNormCombo() {

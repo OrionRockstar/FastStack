@@ -1,24 +1,23 @@
 #pragma once
 #include "pch.h"
 #include <numbers>
+#include <Complex>
+
+
+
+typedef std::complex<float> Complexf;
+typedef std::complex<double> Complex;
+typedef std::vector<Complexf> ComplexVectorf;
+typedef std::vector<Complex> ComplexVector;
+
+
 
 namespace math {
+    constexpr inline double _2pi = 2 * std::numbers::pi;
 
-    inline double clip(double value, double low = 0.0, double high = 1.0) {
-        if (value > high)
-            return high;
-        else if (value < low)
-            return low;
-        return value;
-    }
+    double clip(double value, double low = 0.0, double high = 1.0);
 
-    inline float clipf(float value, float low = 0.0, float high = 1.0) {
-        if (value > high)
-            return high;
-        else if (value < low)
-            return low;
-        return value;
-    }
+    float clipf(float value, float low = 0.0, float high = 1.0);
 
     /*inline int clip(int value, int low, int high) {
         if (value > high)
@@ -29,10 +28,10 @@ namespace math {
     }*/
 
     template<typename T>
-    T min(T a, T b) { return (a < b) ? a : b; }
-
+    T min(T a, T b);
+    
     template<typename T>
-    T max(T a, T b) { return (a > b) ? a : b; }
+    T max(T a, T b);
 
     inline double distance(double x1, double y1, double x2, double y2) { return sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)); }
 
@@ -46,7 +45,7 @@ namespace math {
 
     constexpr inline double degreesToRadians(double deg) { return deg * std::numbers::pi / 180; }
 
-    template<typename T>
+    /*template<typename T>
     double mean(const std::vector<T>& vector) {
 
         double sum = 0;
@@ -54,12 +53,12 @@ namespace math {
             sum += val;
 
         return sum / vector.size();
-    }
+    }*/
 
     //what if vec value is less than mean and is an unsighed int??!!!
     //template <typename T>
 
-    inline double standardDeviation(const std::vector<double>& vector) {
+    /*inline double standardDeviation(const std::vector<double>& vector) {
 
         double mean = math::mean(vector);
 
@@ -113,24 +112,10 @@ namespace math {
         }
 
         return sqrt(var / vector.size());
-    }
+    }*/
 
     template<typename T>
-    T median(std::vector<T>& vector, bool inplace = true) {
-
-        if (inplace) {
-            size_t mid = vector.size() / 2;
-            std::nth_element(vector.begin(), vector.begin() + mid, vector.end());
-            return vector[mid];
-        }
-
-        std::vector<T> copy(vector.size());
-        memcpy(&copy[0], &vector[0], vector.size() * sizeof(T));
-
-        size_t mid = copy.size() / 2;
-        std::nth_element(copy.begin(), copy.begin() + mid, copy.end());
-        return copy[mid];
-    }
+    T median(std::vector<T>& vector, bool inplace = true);
 
     template<typename T>
     double avgDev(const std::vector<T>& vector, T median) {
@@ -144,28 +129,15 @@ namespace math {
     }
 
     template<typename T>
-    T mad(std::vector<T>& vector, T median, bool inplace = true) {
+    T mad(std::vector<T>& vector, T median, bool inplace = true);
 
-        if (inplace) {
-            size_t mid = vector.size() / 2;
-
-            for (auto& val : vector)
-                val = abs(double(val) - median);
-
-            std::nth_element(vector.begin(), vector.begin() + mid, vector.end());
-            return vector[mid];
-        }
-
-        std::vector<T> copy(vector.size());
-        memcpy(&copy[0], &vector[0], vector.size() * sizeof(T));
-
-        size_t mid = copy.size() / 2;
-        for (auto& val : copy)
-            val = abs(double(val) - median);
-
-        std::nth_element(copy.begin(), copy.begin() + mid, copy.end());
-        return copy[mid];
+    inline float magnitude(const Complexf& n) {
+        return sqrtf(std::norm(n));
     }
+
+    void fft(ComplexVectorf& sample);
+
+    void ifft(ComplexVectorf& sample);
 }
 
 inline std::chrono::steady_clock::time_point getTimePoint() {
@@ -202,173 +174,192 @@ struct Status {
 };
 
 
-template<typename T>
-struct PointBase {
-    T x = 0;
-    T y = 0;
 
-    PointBase() = default;
 
-    PointBase(T x, T y) : x(x), y(y) {}
+class Point {
+    int m_x = 0;
+    int m_y = 0;
 
-    PointBase(const PointBase<T>& point) {
-        x = point.x;
-        y = point.y;
-    }
-
-    PointBase(const QPoint& qpoint) {
-        x = qpoint.x();
-        y = qpoint.y();
-    }
-
-    PointBase(const QPointF& qpoint) {
-        x = qpoint.x();
-        y = qpoint.y();
-    }
-   
 public:
-    PointBase& operator*=(int factor) {
-        x *= factor;
-        y *= factor;
-        return *this;
+    Point() = default;
+
+    Point(int x, int y) : m_x(x), m_y(y) {}
+
+    friend bool operator!=(const Point& lhs, const Point& rhs) {
+        return (lhs.x() != rhs.x() || lhs.y() != rhs.y());
     }
 
-    PointBase& operator*=(float factor) {
-        x *= factor;
-        y *= factor;
-        return *this;
+    friend bool operator==(const Point& lhs, const Point& rhs) {
+        return (lhs.x() == rhs.x() && lhs.y() == rhs.y());
     }
 
-    PointBase& operator*=(double factor) {
-        x *= factor;
-        y *= factor;
-        return *this;
+    friend std::ostream& operator<<(std::ostream& stream, const Point& point) {
+        return stream << point.x() << " " << point.y();
     }
 
-    PointBase& operator/=(double divisor) {
-        x /= divisor;
-        y /= divisor;
-        return *this;
-    }
+    int x()const { return m_x; }
 
-    PointBase& operator+=(const PointBase& point) {
-        x += point.x;
-        y += point.y;
-        return *this;
-    }
+    int& rx() { return m_x; }
 
-    PointBase& operator-=(const PointBase& point) {
-        x -= point.x;
-        y -= point.y;
-        return *this;
-    }
+    void setX(int x) { m_x = x; }
 
-    PointBase operator*(int factor) {
-        return PointBase(x * factor, y * factor);
-    }
+    int y()const { return m_y; }
 
-    PointBase operator*(float factor) {
-        return PointBase(x * factor, y * factor);
-    }
+    int& ry() { return m_y; }
 
-    PointBase operator*(double factor) {
-        return PointBase(x * factor, y * factor);
-    }
+    void setY(int y) { m_y = y; }
 
-    PointBase operator/(int divisor) {
-        return PointBase(x / divisor, y / divisor);
-    }
-
-    PointBase operator/(float divisor) {
-        return PointBase(x / divisor, y / divisor);
-    }
-
-    PointBase operator/(double divisor) {
-        return PointBase(x / divisor, y / divisor);
-    }
-
-    friend bool operator==(const PointBase& lhs, const PointBase& rhs) {
-        return (lhs.x == rhs.x && lhs.y == rhs.y);
-    }
-
-    friend PointBase operator+(const PointBase& lhs, const PointBase& rhs) {
-        return PointBase(lhs.x + rhs.x, lhs.y + rhs.y);
-    }
-
-    friend PointBase operator-(const PointBase& lhs, const PointBase& rhs) {
-        return PointBase(lhs.x - rhs.x, lhs.y - rhs.y);
-    }
-
-    friend std::ostream& operator<<(std::ostream& os, const PointBase& p) {
-        return os << p.x << " " << p.y;
-    }
-
-    QPoint toQPoint()const { return QPoint(x, y); }
-
-    QPointF toQPointF()const { return QPointF(x, y); }
-
-    /*T x()const { return m_x; }
-
-    T& rx() { return m_x; }
-
-    void setX(T x) { m_x = x; }
-
-    T y()const { return m_y; }
-
-    T& ry() { return m_y; }
-
-    void setY(T y) { m_y = y; }*/
-
-    //bool operator()(PointBase& a, PointBase& b) { return (a.x() < b.x()); }
+    //PointFt toPointFt()const { return PointFt(m_x, m_y); }
 };
-template struct PointBase<int>;
-typedef PointBase<int> Point;
 
-template struct PointBase<float>;
-typedef PointBase<float> PointF;
 
-template struct PointBase<double>;
-typedef PointBase<double> PointD;
 
-template<typename T>
-struct ImagePointBase {
+class PointF {
+    float m_x = 0;
+    float m_y = 0;
 
-private:
-    T m_x = 0;
-    T m_y = 0;
+public:
+    PointF() = default;
+
+    PointF(float x, float y) : m_x(x), m_y(y) {}
+
+    friend bool operator!=(const PointF& lhs, const PointF& rhs) {
+        return (lhs.x() != rhs.x() || lhs.y() != rhs.y());
+    }
+
+    friend bool operator==(const PointF& lhs, const PointF& rhs) {
+        return (lhs.x() == rhs.x() && lhs.y() == rhs.y());
+    }
+
+    friend std::ostream& operator<<(std::ostream& stream, const PointF& point) {
+        return stream << point.x() << " " << point.y();
+    }
+
+    float x()const { return m_x; }
+
+    float& rx() { return m_x; }
+
+    void setX(float x) { m_x = x; }
+
+    float y()const { return m_y; }
+
+    float& ry() { return m_y; }
+
+    void setY(float y) { m_y = y; }
+
+    //PointFt toPointFt()const { return PointFt(m_x, m_y); }
+};
+
+
+
+class Rect {
+
+    int m_x0 = 0;
+    int m_y0 = 0;
+    int m_x1 = 0;
+    int m_y1 = 0;
+
+public:
+    Rect() = default;
+
+    Rect(int x, int y, int w, int h) : m_x0(x), m_y0(y), m_x1(x + w), m_y1(y + h) {}
+
+    Rect(Point top_left, Point bottom_right) : m_x0(top_left.x()), m_y0(top_left.y()), m_x1(bottom_right.x()), m_y1(bottom_right.y()) {}
+
+    bool isNull()const { return (left() == 0 && right() == 0 && top() == 0 && bottom() == 0); }
+
+    int left()const { return m_x0; }
+
+    int right()const { return m_y0; }
+
+    int top()const { return m_x1; }
+
+    int bottom()const { return m_y1; }
+
+    int width()const { return m_x1 - m_x0; }
+
+    int height()const { return m_y1 - m_y0; }
+
+    Point topLeft()const { return { m_x0,m_y0 }; }
+
+    Point bottomLeft()const { return { m_x0,m_y1 }; }
+
+    Point topRight()const { return { m_x1,m_y0 }; }
+
+    Point bottomRight()const { return { m_x1,m_y1 }; }
+};
+
+
+
+
+
+class ImagePoint {
+
+    int m_x = 0;
+    int m_y = 0;
     uint32_t m_channel = 0;
 
 public:
-    ImagePointBase() = default;
+    ImagePoint() = default;
 
-    ImagePointBase(T x, T y) : m_x(x), m_y(y) {}
+    ImagePoint(int x, int y) : m_x(x), m_y(y) {}
 
-    ImagePointBase(T x, T y, uint32_t ch) : m_x(x), m_y(y), m_channel(ch) {}
+    ImagePoint(int x, int y, uint32_t ch) : m_x(x), m_y(y), m_channel(ch) {}
 
-    T x()const { return m_x; }
+    int x()const { return m_x; }
 
-    T& rx() { return m_x; }
+    int& rx() { return m_x; }
 
-    void setX(T x) { m_x = x; }
+    void setX(int x) { m_x = x; }
 
-    T y()const { return m_y; }
+    int y()const { return m_y; }
 
-    T& ry() { return m_y; }
+    int& ry() { return m_y; }
 
-    void setY(T y) { m_y = y; }
+    void setY(int y) { m_y = y; }
 
     uint32_t channel()const { return m_channel; }
 
-    bool operator()(ImagePointBase& a, ImagePointBase& b) { return (a.x() < b.x()); }
+    bool operator()(ImagePoint& a, ImagePoint& b) { return (a.x() < b.x()); }
 };
 
-typedef ImagePointBase<int> ImagePoint;
-typedef ImagePointBase<double> DoubleImagePoint;
+
+
+
+
+class ImagePointD {
+
+    double m_x = 0;
+    double m_y = 0;
+    uint32_t m_channel = 0;
+
+public:
+    ImagePointD() = default;
+
+    ImagePointD(double x, double y) : m_x(x), m_y(y) {}
+
+    ImagePointD(double x, double y, uint32_t ch) : m_x(x), m_y(y), m_channel(ch) {}
+
+    double x()const { return m_x; }
+
+    double& rx() { return m_x; }
+
+    void setX(double x) { m_x = x; }
+
+    double y()const { return m_y; }
+
+    double& ry() { return m_y; }
+
+    void setY(double y) { m_y = y; }
+
+    uint32_t channel()const { return m_channel; }
+
+    bool operator()(ImagePointD& a, ImagePointD& b) { return (a.x() < b.x()); }
+};
 
 
 template<typename T>
-//allow int8_t???
-requires std::is_same_v<T, uint8_t> || std::is_same_v<T, uint16_t> || std::is_same_v<T, float> || std::is_same_v<T, double>
+//requires std::is_same_v<T, uint8_t> || std::is_same_v<T, uint16_t> || std::is_same_v<T, float> || std::is_same_v<T, double>
 struct Color {
     T red = 0;
     T green = 0;
@@ -445,10 +436,7 @@ public:
 
     template<class Func, class... Args>
     static void runThread(Func&& func, Args&&... args) {
-
         std::thread(func, args...).detach();
-        //auto thread = std::thread(func, args...);
-        //thread.detach();
     }
 
     void run(std::function<void(uint32_t start, uint32_t end)> func, uint32_t size)const {
@@ -491,84 +479,10 @@ public:
 };
 
 
-//get rid of event loop
-class QThreads : QObject{
-
-    uint32_t m_thread_count = std::thread::hardware_concurrency();
-public:
-    QMutex qmutex;
-
-    QThreads(uint32_t thread_count = std::thread::hardware_concurrency()) : m_thread_count(thread_count) {}
-
-    template<class Func, class... Args>
-    static void runThread(Func&& func, Args&&... args) {
-
-        auto thread = QThread::create(func, args...);
-        thread->start();
-    }
-
-    void run(std::function<void(uint32_t start, uint32_t end)> func, uint32_t size) {
-
-        if (size == 0)
-            return;
-
-        uint32_t thread_count = math::min<uint32_t>(size, m_thread_count);
-        uint32_t chunk_size = (size > m_thread_count) ? (size / m_thread_count) + 1 : 1;
-
-        std::vector<QThread*> threads;
-
-        //std::atomic_uint32_t finished_counter;
-        //QEventLoop loop;
-
-        /*auto onFinished = [&, thread_count]() {
-            if (++finished_counter >= thread_count)
-                loop.quit();
-        };*/
-
-        for (uint32_t i = 0; i < thread_count; ++i) {
-            uint32_t start = i * chunk_size;
-            auto t = threads.emplace_back(QThread::create(func, start, math::min(start + chunk_size, size)));
-            //connect(t, &QThread::finished, onFinished);
-            t->start();
-        }
-
-        //loop.exec();
-    }
-
-    void run(std::function<void(uint32_t start, uint32_t end, uint32_t thread_num)> func, uint32_t size) {
-
-        if (size == 0)
-            return;
-
-        //std::lock_guard<std::mutex> lg(m);
-
-        uint32_t thread_count = math::min<uint32_t>(size, m_thread_count);
-        uint32_t chunk_size = (size > m_thread_count) ? (size / m_thread_count) + 1 : 1;
-
-        std::vector<QThread*> threads;
-
-        //std::atomic_uint32_t finished_counter;
-        //QEventLoop loop;
-
-        /*auto onFinished = [&, thread_count]() {
-            if (++finished_counter >= thread_count)
-                loop.quit();
-        };*/
-
-        for (uint32_t i = 0; i < thread_count; ++i) {
-            uint32_t start = i * chunk_size;
-            auto t = threads.emplace_back(QThread::create(func, start, math::min(start + chunk_size, size), i));
-            //connect(t, &QThread::finished, onFinished);
-            t->start();
-        }
-
-        //loop.exec();
-    }
-};
 
 
 
-class QEventThreads : QObject {
+/*class QEventThreads : QObject {
 
     uint32_t m_thread_count = std::thread::hardware_concurrency();
     //std::mutex m;
@@ -644,4 +558,4 @@ public:
 
         loop.exec();
     }
-};
+};*/

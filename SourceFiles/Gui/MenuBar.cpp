@@ -5,7 +5,7 @@
 #include "TIFF.h"
 #include "Bitmap.h"
 
-#include"FastStack.h"
+#include "MainWindow.h"
 #include "SaveFileOptionsWindows.h"
 #include "ImageFileReader.h"
 
@@ -183,6 +183,7 @@ ImageTransformationsMenu::ImageTransformationsMenu(Workspace* workspace, QWidget
 	this->addAction(tr("&Historgram Transformation"), this, &ImageTransformationsMenu::histogramTransformationSelection);
 	this->addAction(tr("&Exponential Transformation"), this, &ImageTransformationsMenu::exponentialTransformationSelection);
 	this->addAction(tr("&Local Histogram Equalization"), this, &ImageTransformationsMenu::localHistogramEqualizationSelection);
+	this->addAction(tr("&Masked Stretch"), this, &ImageTransformationsMenu::maskedStretchSelection);
 }
 
 void ImageTransformationsMenu::adaptiveStretchSelection() {
@@ -256,6 +257,13 @@ void ImageTransformationsMenu::localHistogramEqualizationSelection() {
 	}
 }
 
+void ImageTransformationsMenu::maskedStretchSelection() {
+
+	if (m_msd == nullptr) {
+		m_msd = std::make_unique<MaskedStretchDialog>(m_workspace);
+		connect(m_msd.get(), &MaskedStretchDialog::windowClosed, this, [this]() { m_msd.reset(); });
+	}
+}
 
 
 
@@ -389,7 +397,7 @@ NoiseReductionMenu::NoiseReductionMenu(Workspace* workspace, QWidget* parent) : 
 void NoiseReductionMenu::scnrSelection() {
 
 	if (m_scnrd == nullptr) {
-		m_scnrd = std::make_unique<SCNRDialog>(parentWidget());
+		m_scnrd = std::make_unique<SCNRDialog>(m_workspace);
 		connect(m_scnrd.get(), &ProcessDialog::windowClosed, this, [this]() { m_scnrd.reset(); });
 	}
 }
@@ -418,7 +426,7 @@ ProcessMenu::ProcessMenu(Workspace* wokrspace, QWidget* parent) : Menu(wokrspace
 
 
 void MenuBar::onWindowClose() {
-	if (FastStack::recast(parentWidget())->workspace()->subWindowList().size() == 1)
+	if (MainWindow::recast(parentWidget())->workspace()->subWindowList().size() == 1)
 		save_as->setEnabled(false);
 }
 
@@ -426,7 +434,7 @@ void MenuBar::onWindowOpen() {
 	save_as->setEnabled(true);
 }
 
-MenuBar::MenuBar(FastStack* parent): QMenuBar(parent) {
+MenuBar::MenuBar(MainWindow* parent): QMenuBar(parent) {
 
 	m_workspace = parent->workspace();
 	//m_parent = reinterpret_cast<FastStack*>(parent);

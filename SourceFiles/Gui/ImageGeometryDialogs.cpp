@@ -551,6 +551,10 @@ void CropDialog::apply() {
 		return;
 
 	auto iwptr = m_image_sel->currentImageWindow();
+	connect(iwptr, &ImageWindowBase::windowUpdated, this, [this]() {
+		disconnect(m_connection);
+		m_image_sel->setCurrentIndex(0);
+		}, Qt::SingleShotConnection);
 
 	if (iwptr == nullptr)
 		return;
@@ -575,8 +579,8 @@ void CropDialog::apply() {
 	}
 	}
 
-	disconnect(m_connection);
-	preview()->close();
+	//disconnect(m_connection);
+	//preview()->close();
 }
 
 void CropDialog::applyPreview() {
@@ -600,41 +604,6 @@ void CropDialog::applyPreview() {
 
 
 
-LinkButton::LinkButton(QWidget* parent) : PushButton("",parent) {
-
-	this->resize(30, 30);
-	this->setCheckable(true);
-	this->setAutoDefault(false);
-	this->setFlat(true);
-	this->setChecked(true);
-}
-
-void LinkButton::paintEvent(QPaintEvent* e) {
-
-	QPainter p(this);
-	QPen pen;
-	pen.setWidth(3);
-	pen.setColor(QColor(169, 169, 169));
-	p.setPen(pen);
-	pen.setJoinStyle(Qt::RoundJoin);
-	p.setRenderHint(QPainter::Antialiasing);
-
-	//p.drawRoundedRect(width() / 3, height() / 3 - 2, width() / 3, height() / 3 + 4, 2, 2);
-	p.drawRoundedRect(10, 8, 10, 14, 2, 2);
-	p.drawLine(15, 6, 15, 10);
-	p.drawLine(15, 20, 15, 24);
-
-	if (isDown())
-		p.drawRect(this->rect());
-
-	if (!isChecked())
-		p.fillRect(8, 13, 14, 4, QColor(39, 39, 39));//palette().brush(QPalette::Button));
-}
-
-
-
-
-
 ResizeDialog::ResizeDialog(Workspace* parent) : ProcessDialog("Resize Image", QSize(320, 225), parent, false, false) {
 
 	m_image_sel = new ImageComboBox(drawArea());
@@ -644,7 +613,7 @@ ResizeDialog::ResizeDialog(Workspace* parent) : ProcessDialog("Resize Image", QS
 	for (auto sw : workspace()->subWindowList())
 		m_image_sel->addImage(imageRecast(sw->widget()));
 
-	connect(m_image_sel, &QComboBox::currentIndexChanged, this, &ResizeDialog::imageSelection); // show preview on activation
+	connect(m_image_sel, &QComboBox::currentIndexChanged, this, &ResizeDialog::imageSelection);
 
 	m_new_size_label = new QLabel("New Size: ", drawArea());
 	m_new_size_label->move(90, 145);
@@ -855,7 +824,7 @@ void ResizeDialog::onImageWindowClosed() {
 	m_image_sel->removeItem(index);
 }
 
-void ResizeDialog::imageSelection(int index) {
+void ResizeDialog::imageSelection(int) {
 
 	auto iwptr = m_image_sel->currentImageWindow();
 
@@ -919,6 +888,10 @@ void ResizeDialog::apply() {
 	if (iwptr == nullptr)
 		return;
 
+	connect(iwptr, &ImageWindowBase::windowUpdated, this, [this]() {
+		n_size = getNewSize();
+		updateLabel(); }, Qt::SingleShotConnection);
+
 	m_rs.setNewSize(n_size.height(), n_size.width());
 
 	switch (iwptr->type()) {
@@ -937,9 +910,6 @@ void ResizeDialog::apply() {
 		break;
 	}
 	}
-
-	n_size = getNewSize();
-	updateLabel();
 }
 
 void ResizeDialog::paintEvent(QPaintEvent* e) {
@@ -966,7 +936,7 @@ void ResizeDialog::paintEvent(QPaintEvent* e) {
 
 
 
-HomographyTransformationDialog::HomographyTransformationDialog(QWidget* parent) :ProcessDialog("ImageTransformation", QSize(300, 250), FastStack::recast(parent)->workspace(), parent, false) {
+HomographyTransformationDialog::HomographyTransformationDialog(Workspace* parent) : ProcessDialog("ImageTransformation", QSize(300, 250), parent, false) {
 
 	QLabel* label = new QLabel("Homography:", this);
 	label->move(15, 5);

@@ -52,9 +52,7 @@ public:
 
 	const uint32_t& operator[](int val)const { return m_data[val]; }
 
-	void clear();
-
-	void fill(uint32_t val);
+	void fillZero();
 
 	template<typename T>
 	void constructHistogram(const Image<T>& img) {
@@ -73,19 +71,6 @@ public:
 			m_data[pixel * k]++;
 	}
 
-	void addPixel(uint8_t pixel) {
-		m_data[Pixel<float>::toType(pixel) * resolution()]++;
-	}
-
-	void addPixel(uint16_t pixel) {
-		m_data[Pixel<float>::toType(pixel) * resolution()]++;
-	}
-
-	void addPixel(float pixel) {
-		math::clipf(pixel);
-		m_data[pixel * resolution()]++;
-	}
-
 	template<typename T>
 	void constructHistogram(const Image<T>& img, int ch) {
 
@@ -99,8 +84,54 @@ public:
 
 		m_data = std::make_unique<uint32_t[]>(resolution());
 
-		for (auto pixel : image_channel(img, ch))
+		for (auto pixel : img.channel(ch))
 			m_data[pixel * k]++;
+	}
+
+
+	/*template<typename T>
+	void constructHistogram(Image<T>::ConstIterator begin, Image<T>::ConstIterator end) {
+
+		uint16_t k = 1;
+		m_resolution = Resolution(Pixel<T>::max() + 1);
+
+		if (std::is_same<T, float>::value) {
+			m_resolution = Resolution::_16bit;
+			k = 65535;
+		}
+
+		m_data = std::make_unique<uint32_t[]>(resolution());
+
+		for (auto it = begin; it != end; ++it)
+			m_data[*it * k]++;
+	}*/
+
+	void constructHistogram(Image<uint8_t>::ConstIterator begin, Image<uint8_t>::ConstIterator end) {
+
+		m_resolution = Resolution::_8bit;
+		m_data = std::make_unique<uint32_t[]>(resolution());
+
+		for (auto it = begin; it != end; ++it)
+			m_data[*it]++;
+	}
+
+	void constructHistogram(Image<uint16_t>::ConstIterator begin, Image<uint16_t>::ConstIterator end) {
+
+		m_resolution = Resolution::_16bit;
+		m_data = std::make_unique<uint32_t[]>(resolution());
+
+		for (auto it = begin; it != end; ++it)
+			m_data[*it]++;
+	}
+
+	void constructHistogram(Image<float>::ConstIterator begin, Image<float>::ConstIterator end) {
+
+		uint16_t k = 65535;
+		m_resolution = Resolution::_16bit;
+		m_data = std::make_unique<uint32_t[]>(resolution());
+
+		for (auto it = begin; it != end; ++it)
+			m_data[*it * k]++;
 	}
 
 	template<typename T>
@@ -116,7 +147,7 @@ public:
 
 		m_data = std::make_unique<uint32_t[]>(resolution());
 
-		for (auto pixel : image_channel(img, ch))
+		for (auto pixel : img.channel(ch))
 			m_data[abs(pixel - median) * k]++;
 
 		if (clip)
@@ -135,7 +166,7 @@ public:
 
 	uint16_t max(bool clip = false);
 
-	float standardDeviation(float mean, bool clip = false);
+	float standardDeviation(bool clip = false);
 
 	uint16_t mode(bool clip = false);
 

@@ -5,7 +5,7 @@
 
 class StarDetector {
 
-    float m_fwhm = 2;
+    float m_fwhm = 2.0;
     float m_sigma = 0.42466 * m_fwhm; // constant * fwhm
 
     float m_K = 1.0;
@@ -47,12 +47,12 @@ private:
     bool psfFit(const Image<T>& orig, const Image<T>& convolved, Star& star, PSF& psf);
 
     template<typename T>
-    void daofind(const Image<T>& gray, StarVector& star_vector, PSFVector& psf_vector);
+    void detectStars(const Image<T>& gray, StarVector& star_vector, PSFVector& psf_vector);
 
 public:
     template<typename T>
-    StarVector DAOFIND(const Image<T>& img);
+    StarVector daofind(const Image<T>& img);
 
     template<typename T>
-    PSFVector DAOFIND_PSF(const Image<T>& img);
+    PSFVector daofind_psf(const Image<T>& img);
 };

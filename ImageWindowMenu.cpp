@@ -84,10 +84,10 @@ RenameDialog::RenameDialog(const QString& current_name, QWidget* parent) : Dialo
 
 ImageWindowMenu::ImageWindowMenu(QWidget& image_window, QWidget* parent) : m_image_window(&image_window), QMenu(parent) {
 
-    this->addAction("Rename", [this]() { 
-        RenameDialog* rd = new RenameDialog(imageRecast(m_image_window)->name());
-        connect(rd, &RenameDialog::renamed, dynamic_cast<ImageWindowBase*>(m_image_window), &ImageWindowBase::rename);
-        });
+    //this->addAction("Rename", [this]() { 
+        //RenameDialog* rd = new RenameDialog(imageRecast(m_image_window)->name());
+        //connect(rd, &RenameDialog::renamed, dynamic_cast<ImageWindowBase*>(m_image_window), &ImageWindowBase::rename);
+        //});
     addMaskMenu();
     addZoomWindowColorMenu();
 }

@@ -7,7 +7,7 @@ using ETD = ExponentialTransformationDialog;
 
 ETD::ExponentialTransformationDialog(Workspace* parent) : ProcessDialog("ExponentialTransformation", {395,175}, parent) {
 	
-	setDefaultTimerInterval(250);
+	setTimerInterval(250);
 
 	addMethodInput();
 	addOrderInputs();
@@ -115,7 +115,7 @@ void ETD::applyPreview() {
 		return;
 
 	ET et = m_et;
-	et.setSigma(et.sigma() * preview()->scaleFactor());
+	et.setSigma(et.sigma() * preview()->computeScaleFactor());
 
 	switch (preview()->type()) {
 	case ImageType::UBYTE: 

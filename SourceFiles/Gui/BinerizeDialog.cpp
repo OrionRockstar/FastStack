@@ -6,7 +6,7 @@
 
 BinerizeDialog::BinerizeDialog(Workspace* parent) : ProcessDialog("Binerize", QSize(500, 175), parent) {
 
-	setDefaultTimerInterval(150);
+	//setTimerInterval(150);
 
 	addRGBRadioInputs();
 	addInputs();

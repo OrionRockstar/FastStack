@@ -57,7 +57,7 @@ void ChartDialog::setCDFCurve(const AdaptiveStretch::CDFCurve& curve) {
 
 ASD::AdaptiveStretchDialog(Workspace* parent) : ProcessDialog("AdaptiveStretch", QSize(650, 135), parent) {
 
-	setDefaultTimerInterval(500);
+	setTimerInterval(500);
 
 	addNoiseThresholdInputs();
 	addContrastProtectionInputs();
@@ -331,6 +331,10 @@ void ASD::applyPreview() {
 	if (!isPreviewValid())
 		return;
 
+	connect(preview(), &PreviewWindowBase::windowUpdated, this, [this]() {
+		if (m_chart_dialog)
+			m_chart_dialog->setCDFCurve(m_cdf_curve); }, Qt::SingleShotConnection);
+
 	switch (preview()->type()) {
 	case ImageType::UBYTE: {
 		auto p = preview();
@@ -351,6 +355,6 @@ void ASD::applyPreview() {
 	}
 	}
 
-	if (m_chart_dialog)
-		m_chart_dialog->setCDFCurve(m_cdf_curve);
+	//if (m_chart_dialog)
+		//m_chart_dialog->setCDFCurve(m_cdf_curve);
 }

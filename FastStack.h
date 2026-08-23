@@ -1,35 +1,42 @@
 #pragma once
-//#include <QtWidgets/QMainWindow>
-#include "pch.h"
-#include "ui_FastStack.h"
-#include "MenuBar.h"
-#include <QMdiArea>
-#include "Workspace.h"
-#include "FastStackToolBar.h"
+#include "MainWindow.h"
+
+struct DarkPalette : public QPalette {
+    DarkPalette() {
+        this->setColor(QPalette::Window, QColor(39, 39, 39));
+        //this->setColor(QPalette::Inactive, QPalette::Window, QColor(69, 69, 69));
+        //this->setColor(QPalette::Disabled, QPalette::Window, QColor(69, 69, 69));
+
+        this->setColor(QPalette::Text, Qt::black);
+
+        this->setColor(QPalette::WindowText, Qt::white);
+        this->setColor(QPalette::Button, QColor(128, 128, 128));
+        this->setColor(QPalette::Disabled, QPalette::Button, QColor(89, 89, 89));
+        this->setColor(QPalette::ButtonText, Qt::black);
 
 
-//#define FASTSTACK(ptr) *reinterpret_cast<FastStack*>(ptr)
-//have 2 workspaces, one for image & one for 
-class FastStack : public QMainWindow {
-    Q_OBJECT
+        this->setColor(QPalette::Disabled, QPalette::Base, QColor(96, 96, 96));
+        this->setColor(QPalette::Active, QPalette::Base, QColor(169, 169, 169));
+        this->setColor(QPalette::Inactive, QPalette::Base, QColor(169, 169, 169));
+        this->setColor(QPalette::Disabled, QPalette::Text, QColor(128, 128, 128));
 
-    Workspace* m_workspace;
-    MenuBar* m_menubar;
+        this->setColor(QPalette::Highlight, QColor(69, 69, 69));
 
-    FastStackToolBar* m_toolbar;
+        this->setColor(QPalette::ToolTipBase, QColor(126, 126, 126));
+        this->setColor(QPalette::Light, QColor(169, 169, 169));
+        //this->setColor(QPalette::ToolTipText, Qt::white);
 
-public:
-    FastStack(QWidget* parent = nullptr);
-
-    Workspace* workspace()const { return m_workspace; }
-
-    FastStackToolBar* toolbar()const { return m_toolbar; }
-
-    inline static FastStack* recast(QWidget* ptr) {
-        return dynamic_cast<FastStack*>(ptr);
+        //this->setColor(QPalette::Disabled, QPalette::Text, Qt::black);
+        //this->setColor(QPalette::Active, QPalette::Text, Qt::white);
+        //this->setColor(QPalette::Inactive, QPalette::Text, Qt::white);
     }
 
-private:
-    Ui::FastStackClass ui;
+};
 
+class FastStack : public QApplication {
+
+    std::unique_ptr<MainWindow> m_main_window;
+
+public:
+    FastStack(int& argc, char** argv);
 };

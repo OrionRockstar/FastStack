@@ -7,7 +7,7 @@ using LHE = LocalHistogramEqualization;
 using LHED = LocalHistogramEqualizationDialog;
 LHED::LocalHistogramEqualizationDialog(Workspace* parent) : ProcessDialog("LocalHistogramEqualization", QSize(475, 180), parent) {
 
-	setDefaultTimerInterval(500);
+	setTimerInterval(500);
 
 	addKernelRadiusInputs();
 	addContrastLimitInputs();
@@ -50,7 +50,6 @@ void LHED::addKernelRadiusInputs() {
 	m_kr_input->move(125, 15);
 	m_kr_input->setLineEditWidth(65);
 	m_kr_input->setMaxLength(3);
-
 	m_kr_input->setSliderWidth(250);
 	m_kr_input->setSliderAttributes(16, 256, 2);
 
@@ -168,12 +167,12 @@ void LHED::applyPreview() {
 	auto lhe = m_lhe;
 	double sf = preview()->computeScaleFactor();
 
-	//needs to run in own event loop
 	if (sf < 1.0)
 		lhe.setKernelRadius(m_kr_input->value() / int(1.0 / sf));
 	else 
 		lhe.setKernelRadius(m_kr_input->value() * sf);
 
+	//lhe does not live past update if update has thread and takes in lha as ref/ptr
 	switch (preview()->type()) {
 	case ImageType::UBYTE:
 		return preview()->updatePreview(lhe, &LHE::apply);

@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Workspace.h"
 #include "ImageFileReader.h"
-#include "FastStackToolBar.h"
+#include "ToolBar.h"
 #include "ImageWindow.h"
 
 Workspace::Workspace(QWidget* parent) : QMdiArea(parent) {
@@ -13,14 +13,17 @@ Workspace::Workspace(QWidget* parent) : QMdiArea(parent) {
     this->installEventFilter(this);
 
     this->setActivationOrder(QMdiArea::StackingOrder);
-    this->setBackground(QColor(96,96,96));
+    //this->setBackground(QColor(96,96,96));
+
+    this->setBackground(QColor(80, 80, 80));
 }
 
 SubWindow* Workspace::addSubWindow(SubWindow* isw, Qt::WindowFlags windowFlags) {
 
     auto sw = QMdiArea::addSubWindow(isw, windowFlags);
 
-    emit imageWindowCreated();
+    //needs to be emited after creation of image_window
+    //emit imageWindowCreated();
     sw->move(m_offsetx, m_offsety);
     m_offsetx += 10;
     m_offsety += 10;
@@ -57,6 +60,7 @@ void Workspace::dragEnterEvent(QDragEnterEvent* event) {
 }
 
 void Workspace::dropEvent(QDropEvent* event) {
+
     for (auto url : event->mimeData()->urls()) {
         std::filesystem::path path = url.toLocalFile().toStdString();
         Status status = ImageFileReader(this).read(path);

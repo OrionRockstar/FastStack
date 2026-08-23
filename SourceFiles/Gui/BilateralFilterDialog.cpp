@@ -6,7 +6,7 @@
 
 BilateralFilterDialog::BilateralFilterDialog(Workspace* parent) : ProcessDialog("BilateralFilter", QSize(470, 145), parent) {
 
-	setDefaultTimerInterval(750);
+	setTimerInterval(750);
 
 	addSigmaInputs();
 	addSigmaIntensityInputs();

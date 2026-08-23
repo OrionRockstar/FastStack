@@ -2,16 +2,10 @@
 #include "Histogram.h"
 
 
-void Histogram::clear() {
+void Histogram::fillZero() {
 
 	for (int i = 0; i < resolution(); ++i)
 		m_data[i] = 0;
-}
-
-void Histogram::fill(uint32_t val) {
-
-	for (int i = 0; i < resolution(); ++i)
-		m_data[i] = val;
 }
 
 void Histogram::resample(Resolution new_resolution) {
@@ -105,15 +99,14 @@ uint16_t Histogram::median(bool clip) {
 
 float Histogram::mean(bool clip) {
 
-	double sum = 0;
+	uint64_t sum = 0;
 	uint32_t count = 0;
 
-	for (int i = clip; i < resolution() - clip; ++i) {
+	for (uint64_t i = clip; i < resolution() - clip; ++i) {
 		sum += (i * m_data[i]);
 		count += m_data[i];
 	}
-
-	return sum / count;
+	return double(sum) / count;
 }
 
 uint16_t Histogram::min(bool clip) {
@@ -134,7 +127,9 @@ uint16_t Histogram::max(bool clip) {
 	return resolution() - 1;
 }
 
-float Histogram::standardDeviation(float mean, bool clip) {
+float Histogram::standardDeviation(bool clip) {
+
+	float mean = this->mean();
 
 	double d = 0, var = 0;
 	uint32_t count = 0;

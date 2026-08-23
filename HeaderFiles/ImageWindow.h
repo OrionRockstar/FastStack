@@ -1,86 +1,22 @@
 #pragma once
-//#include "ui_ImageWindow.h"
+#include "Maths.h"
+#include "SubWindow.h"
+#include "Workspace.h"
 #include "CustomWidgets.h"
 
 #include "Image.h"
 #include "HistogramTransformation.h"
+
 #include "AutomaticBackgroundExtraction.h"
 #include "BilateralFilter.h"
 #include "AdaptiveStretch.h"
 #include "Sharpen.h"
-//#include "Wavelet.h"
-#include "Maths.h"
-//#include "CustomWidgets.h"
+#include "Wavelet.h"
 
 #include "Statistics.h"
 
-#include "SubWindow.h"
-#include "Workspace.h"
-
-
-class CrossCursor : public QCursor {
-
-	static QPixmap crossCursor(const QSize& size = { 32,32 }) {
-
-		QPixmap pm(size);
-		pm.fill(Qt::transparent);
-
-		QPainter p(&pm);
-		QPen pen({ 150,69,255 });
-		pen.setWidth(2);
-		p.setPen(pen);
-
-		int ym = size.height() / 2;
-		int xm = size.width() / 2;
-
-		p.drawLine(0, ym, size.width(), ym);
-		p.drawLine(xm, 0, xm, size.height());
-
-		pen.setWidth(1);
-		p.setPen(pen);
-		p.drawRect(3 * xm / 4, 3 * ym / 4, (xm - 1) / 2, (ym - 1) / 2);
-
-		return pm;
-	}
-
-public:
-	CrossCursor() : QCursor(crossCursor()) {}
-};
-
-
-
-
-
-class PanCursor : public QCursor {
-
-	static QPixmap panCursor(const QSize& size = { 24,24 }) {
-
-		QPixmap pix("./Icons//sizeall-cursor.png");
-		return pix.scaled(size,Qt::KeepAspectRatio,Qt::TransformationMode::SmoothTransformation);
-	}
-
-public:
-	PanCursor() : QCursor(panCursor()) {}
-};
-
-
-
-
-
-class PencilCursor : public QCursor {
-
-	static QPixmap pencilCursor(const QSize& size = { 24,24 }) {
-
-		QPixmap pix("./Icons//pencil-cursor.png");
-		return pix.scaled(size, Qt::KeepAspectRatio, Qt::TransformationMode::SmoothTransformation);
-	}
-
-public:
-	PencilCursor() : QCursor(pencilCursor(),0, 24) {}
-};
-
-
-
+#include "UndoCommand.h"
+#include "Cursors.h"
 
 
 class ImageLabel : public QLabel {
@@ -143,6 +79,9 @@ private:
 	const int m_width = 25;
 
 	QButtonGroup* m_bg = nullptr;
+	FlatPushButton* m_undo_pb = nullptr;
+	FlatPushButton* m_redo_pb = nullptr;
+
 
 	FlatPushButton* m_reset_pb = nullptr;
 	FlatPushButton* m_hist_pb = nullptr;
@@ -163,12 +102,11 @@ public:
 
 	ImageWindowToolbar(QWidget* parent = nullptr);
 
-	void setOpacity(qreal opacity) { 
+	FlatPushButton* undoButton()const { return m_undo_pb; }
 
-		for (auto b : m_bg->buttons())
-			dynamic_cast<PushButton*>(b)->setOpacity(opacity);
-		update();
-	}
+	FlatPushButton* redoButton()const { return m_redo_pb; }
+
+	void setOpacity(qreal opacity);
 
 	void connectToolbar(const QObject* receiver, void (IWB::*reset)(), void (IWB::*histogram)(), 
 		void (IWB::* stats)(), void (IWB::* _3dimg)(), void (IWB::* stf)(bool), 
@@ -183,65 +121,6 @@ private:
 
 
 
-
-class IWScrollArea : public QScrollArea {
-
-	const int m_scrollbar_thickness = style()->pixelMetric(QStyle::PixelMetric::PM_ScrollBarExtent);
-public:
-	IWScrollArea(QWidget* parent = nullptr) : QScrollArea(parent) {
-
-		QPalette pal;
-		pal.setBrush(QPalette::Window, QColor(128, 128, 128));
-		this->setPalette(pal);
-	}
-
-	void setOpacity(qreal opacity) { 
-		QPalette pal = palette();
-
-		QColor c = pal.color(QPalette::Window);
-		c.setAlpha(opacity * 255);
-		pal.setBrush(QPalette::Window, c);
-
-		c = pal.color(QPalette::Button);
-		c.setAlpha(opacity * 255);
-		pal.setBrush(QPalette::Button, c);
-
-		this->setPalette(pal);
-	}
-
-	int scrollbarThickness()const { return m_scrollbar_thickness; }
-
-	QSize viewportSize()const {
-
-		int dr = (isHorizontalScrollBarOn()) ? horizontalScrollBar()->height() : 0;
-		int dc = (isVerticalScrollBarOn()) ? verticalScrollBar()->width() : 0;
-
-		return QSize(width() - dc, height() - dr);
-	}
-
-	bool isHorizontalScrollBarOn()const { return (horizontalScrollBarPolicy() == Qt::ScrollBarAlwaysOn); }
-
-	bool isVerticalScrollBarOn()const { return (verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOn); }
-
-	bool isHorizontalScrollBarOff()const { return (horizontalScrollBarPolicy() == Qt::ScrollBarAlwaysOff); }
-
-	bool isVerticalScrollBarOff()const { return (verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff); }
-
-	void showVerticalScrollBar() { setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn); }
-
-	void hideVerticalScrollBar() { setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff); }
-
-	void showHorizontalScrollBar() { setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn); }
-
-	void hideHorizontalScrollBar() { setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); }
-
-private:
-	void wheelEvent(QWheelEvent* e) { e->ignore(); }
-};
-
-
-
-
 class ZoomWindow;
 
 class ImageWindowBase : public QWidget {
@@ -251,7 +130,7 @@ protected:
 	SubWindow* m_sw_parent = nullptr;
 
 	ImageWindowToolbar* m_toolbar = nullptr;
-	IWScrollArea* m_sa = nullptr;
+	ScrollArea* m_sa = nullptr;
 	ScrollBar* m_sbX = nullptr;
 	ScrollBar* m_sbY = nullptr;
 	ImageWindowLabel* m_image_label = nullptr;
@@ -270,8 +149,12 @@ protected:
 	double m_factor = 1.0 / abs(m_factor_poll);//0.25;
 	double m_old_factor = m_factor;
 
-	PointD m_offset;
-	Point m_mousePos;
+
+	//double m_offset_x = 0.0;
+	//double m_offset_y = 0.0;
+	
+	QPointF m_offset;
+	QPoint m_mousePos;
 
 	ScreenTransferFunction m_stf;
 	bool m_compute_stf = true;
@@ -325,7 +208,7 @@ public:
 
 	int channels()const { return m_dchannels; }
 
-	PointD sourceOffset()const { return m_offset; }
+	QPointF sourceOffset()const { return m_offset; }
 
 	bool stfEnabled()const { return m_enable_stf; }
 
@@ -350,7 +233,7 @@ signals:
 
 	void zoomWindowClosed();
 
-	void imageInfo(const Image8* img);
+	//void imageInfo(const Image8* img);
 
 	void pixelValue(const Image8* img, const QPointF& p);
 
@@ -358,9 +241,9 @@ signals:
 
 	void psfSelected(const PSF* psf);
 
-public:
+//public:
 		//need to update all combos and previews
-	void rename(const QString& name) { m_sw_parent->setWindowTitle(m_name = name); emit renamed(name); }
+	//void rename(const QString& name) { m_sw_parent->setWindowTitle(m_name = name); emit renamed(name); }
 protected:
 	int computeBinFactor(const QSize& img_size, bool to_workspace = false)const;
 
@@ -372,9 +255,9 @@ private:
 	void dropEvent(QDropEvent* e);
 
 protected:
-	virtual void resiseEvent(QResizeEvent* e);
+	virtual void resizeEvent(QResizeEvent* e)override;
 
-	virtual void wheelEvent(QWheelEvent* e);
+	virtual void wheelEvent(QWheelEvent* e)override;
 
 	virtual void resetWindowSize() = 0;
 
@@ -396,6 +279,7 @@ protected:
 
 
 
+class ProcessDialog;
 
 template<typename T>
 class PreviewWindow;
@@ -415,6 +299,8 @@ class ImageWindow : public ImageWindowBase {
 	std::unique_ptr<PreviewWindow<T>> m_preview;
 	QMetaObject::Connection m_zoomwindow_connection;
 
+	std::unique_ptr<UndoCommand<T>> m_command;
+
 public:
 	ImageWindow() = default;
 
@@ -423,12 +309,12 @@ public:
 	ImageType type()const { return m_source.type(); }
 
 private:
-	double clipOffsetX() {
-		return m_offset.x = math::clip(m_offset.x, 0.0, math::max(0.0, m_source.cols() - cols() / factor()));
+	float clipOffsetX() {
+		return m_offset.rx() = math::clipf(m_offset.x(), 0.0, math::max(0.0, m_source.cols() - cols() / factor()));
 	}
 
-	double clipOffsetY() {
-		return m_offset.y = math::clip(m_offset.y, 0.0, math::max(0.0, m_source.rows() - rows() / factor()));
+	float clipOffsetY() {
+		return m_offset.ry() = math::clipf(m_offset.y(), 0.0, math::max(0.0, m_source.rows() - rows() / factor()));
 	}
 
 public:
@@ -471,17 +357,21 @@ public:
 private:
 	bool eventFilter(QObject* object, QEvent* event);
 
-	void mousePressEvent(QMouseEvent* event);
+	void mousePressEvent(QMouseEvent* event)override;
 
-	void mouseMoveEvent(QMouseEvent* event);
+	void mouseMoveEvent(QMouseEvent* event)override;
 
-	void mouseReleaseEvent(QMouseEvent* event);
+	void mouseReleaseEvent(QMouseEvent* event)override;
 
 	void resizeEvent(QResizeEvent* event)override;
 
 	void wheelEvent(QWheelEvent* event)override;
 
 	void showScrollBars();
+
+	void beforeApply(const QString& process);
+
+	void onFinished(const QSize& old_size);
 
 	template<typename P>
 	void applyMask(const Image<T>& modified) {
@@ -502,106 +392,85 @@ private:
 
 public:
 	template<class P>
-	void applyToSource(P& obj, void (P::* apply)(Image<T>&)) {
+	void applyToSource(const P& obj, void (P::* apply)(Image<T>&)const) {
 
-		QApplication::setOverrideCursor(Qt::WaitCursor);
-		m_workspace->enableChildren(false);
-
-		auto mask_apply = [&, this]() {
+		beforeApply(QString(typeid(obj).name()).mid(6));
+		//QApplication::setOverrideCursor(Qt::WaitCursor);
+		//m_workspace->enableChildren(false);
+		//m_command->saveState(QString(typeid(obj).name()).mid(6));
+		//m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
+		//m_toolbar->undoButton()->setEnabled(true);
+		//m_toolbar->redoButton()->setDisabled(true);
+		auto mask_apply = [this,&obj,apply]() {
 			Image<T> mod = Image<T>(m_source);
 			(obj.*apply)(mod);
-
 			switch (m_mask->type()) {
 			case ImageType::UBYTE:
-				applyMask<uint8_t>(mod);
-				break;
+				return applyMask<uint8_t>(mod);
 			case ImageType::USHORT:
-				applyMask<uint16_t>(mod);
-				break;
+				return applyMask<uint16_t>(mod);
 			case ImageType::FLOAT:
-				applyMask<float>(mod);
-				break;
-			}
-		};
-
-		QEventThreads::runThread([&, this]() { (maskEnabled() && this->maskExists()) ? mask_apply() : (obj.*apply)(m_source); });
-
-		//(maskEnabled() && this->maskExists()) ? mask_apply() : (obj.*apply)(m_source);
-
-		QApplication::restoreOverrideCursor();
-		m_workspace->enableChildren(true);
-		m_compute_stf = true;
-
-		resizeImageLabel();
-		displayImage();
-		updateStatisticsDialog();
-		updateHistogramDialog();
-
-		emit windowUpdated();
-	}
-
-	template<class P>
-	void applyToSource(P& obj, void (P::* apply)(Image<T>&)const) {
-
-		QApplication::setOverrideCursor(Qt::WaitCursor);
-		m_workspace->enableChildren(false);
-
-		auto mask_apply = [&, this]() {
-			Image<T> mod = Image<T>(m_source);
-			(obj.*apply)(mod);
-
-			switch (m_mask->type()) {
-			case ImageType::UBYTE:
-				applyMask<uint8_t>(mod);
-				break;
-			case ImageType::USHORT:
-				applyMask<uint16_t>(mod);
-				break;
-			case ImageType::FLOAT:
-				applyMask<float>(mod);
-				break;
+				return applyMask<float>(mod);
 			}
 			};
 
-		QEventThreads::runThread([&, this]() { (maskEnabled() && this->maskExists()) ? mask_apply() : (obj.*apply)(m_source); });
+		auto t = (maskEnabled() && this->maskExists()) ? QThread::create(mask_apply) : QThread::create([this, &obj, apply]() { (obj.*apply)(m_source); });
+		QSize old_size(m_source.cols(), m_source.rows());
+		connect(t, &QThread::finished, this, [this, old_size]() { onFinished(old_size); });
+		/*connect(t, &QThread::finished, this, [this]() {
+			QApplication::restoreOverrideCursor();
+			m_workspace->enableChildren(true);
+			m_compute_stf = true;
 
-		//(maskEnabled() && this->maskExists()) ? mask_apply() : (obj.*apply)(m_source);
+			m_workspace->activateWindow();
+			m_sw_parent->setFocus();
 
-		QApplication::restoreOverrideCursor();
-		m_workspace->enableChildren(true);
-		m_compute_stf = true;
+			//resizeImageLabel();
+			displayImage();
 
-		resizeImageLabel();
-		displayImage();
-		updateStatisticsDialog();
-		updateHistogramDialog();
+			updateStatisticsDialog();
+			updateHistogramDialog();
 
-		emit windowUpdated();
+			emit windowUpdated();
+			});*/
+		t->start();
 	}
 
 	template<class P>
-	void applyToSource_Geometry(P& obj, void (P::* apply)(Image<T>&)) {
+	void applyToSource_Geometry(const P& obj, void (P::* apply)(Image<T>&)const) {
 
-		QApplication::setOverrideCursor(Qt::WaitCursor);
-		m_workspace->enableChildren(false);
+		beforeApply(QString(typeid(obj).name()).mid(6));
+		//QApplication::setOverrideCursor(Qt::WaitCursor);
+		//m_workspace->enableChildren(false);
+		//m_command->saveState(QString(typeid(obj).name()).mid(6));
+		//m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
+		//m_toolbar->undoButton()->setEnabled(true);
+		//m_toolbar->redoButton()->setDisabled(true);
+		auto t = QThread::create(apply, &obj, std::ref(m_source));
+		//connect(t, &QThread::finished, this, std::bind(&ImageWindow<T>::onFinished, this, QSize(m_source.cols(), m_source.rows())));
+		QSize old_size(m_source.cols(), m_source.rows());
+		connect(t, &QThread::finished, this, [this, old_size]() { onFinished(old_size); });
+		/*connect(t, &QThread::finished, this, [this]() {
+			QApplication::restoreOverrideCursor();
+			m_workspace->enableChildren(true);
+			m_compute_stf = true;
 
-		removeMask();
+			m_workspace->activateWindow();
+			m_sw_parent->setFocus();
 
-		QEventThreads::runThread([&, this]() { (obj.*apply)(m_source); });
+			removeMask();
+			m_zoom_window.reset();
+			enableZoomWindowMode(m_enable_zoom_win);
+			zoom(0, 0);
 
-		QApplication::restoreOverrideCursor();
-		m_workspace->enableChildren(true);
-		m_compute_stf = true;
+			updateStatisticsDialog();
+			updateHistogramDialog();
 
-		m_zoom_window.reset();
-		enableZoomWindowMode(m_enable_zoom_win);
-
-		zoom(0, 0);
-		updateStatisticsDialog();
-		updateHistogramDialog();
-
-		emit m_workspace->imageActivated(reinterpret_cast<Image8*>(&m_source));
-		emit windowUpdated();
+			//for faststack toolbar(displays rows/cols/etc.)
+			emit m_workspace->subWindowActivated(m_sw_parent);
+			emit windowUpdated();
+			});*/
+		t->start();
 	}
 
 private:
@@ -631,8 +500,8 @@ private:
 		const uint8_t g = m_mask_color.green();
 		const uint8_t r = m_mask_color.red();
 
-		for (int y = 0, y_s = m_offset.y; y < rows(); ++y, y_s += factor) {
-			for (int x = 0, x_s = m_offset.x; x < cols(); ++x, x_s += factor) {
+		for (int y = 0, y_s = m_offset.y(); y < rows(); ++y, y_s += factor) {
+			for (int x = 0, x_s = m_offset.x(); x < cols(); ++x, x_s += factor) {
 
 				uint8_t max_pixel = 0;
 
@@ -671,9 +540,9 @@ private:
 		const uint8_t g = m_mask_color.green();
 		const uint8_t r = m_mask_color.red();
 
-		double y_s = m_offset.y;
+		double y_s = m_offset.y();
 		for (int y = 0; y < rows(); ++y, y_s += dd) {
-			double x_s = m_offset.x;
+			double x_s = m_offset.x();
 			for (int x = 0; x < cols(); ++x, x_s += dd) {
 
 				uint8_t max_pixel = 0;
@@ -789,14 +658,7 @@ signals:
 	void windowClosed();
 
 public:
-	//moving to image window would allow erasure of template
-	template<typename Func>
-	void connectZoomWindow(const QObject* receiver, Func&& func) {
-		disconnect(m_connection);
-		m_connection = connect(this, &ZoomWindow::windowMoved, receiver, func);
-	}
-
-	void connectZoomWindow2(const ProcessDialog* receiver, void(ProcessDialog::* func)());
+	void connectZoomWindow(const ProcessDialog* receiver, void(ProcessDialog::* func)());
 
 	void disconnectZoomWindow() {
 		disconnect(m_connection);
@@ -841,6 +703,7 @@ private:
 	bool m_moving = false;
 	QPoint m_start_pos;
 
+	const double action_opacity = 0.55;
 	float m_opacity = 1.0;
 
 protected:
@@ -857,6 +720,7 @@ protected:
 	QString m_process_type = "";
 
 	bool m_ingore_zoom_window = false;
+	QThread* m_thread = nullptr;
 
 public:
 	PreviewWindowBase(Workspace* workspace = nullptr, bool ignore_zoom_window = false);
@@ -877,30 +741,23 @@ public:
 
 	bool isZoomWidnowIgnored()const { return m_ingore_zoom_window; }
 
-	double scaleFactor()const { return m_scale_factor; }
-
 signals:
 	void windowCreated();
 
 	void windowClosed();
 
+	void windowUpdated();
+
 	void pixelValue(const Image8* img, const QPoint& preview_pos, const QPointF& img_pos);
 
 protected:
+	double scaleFactor()const { return m_scale_factor; }
+
 	QWidget* drawArea()const { return m_draw_area; }
 
 	DialogTitleBar* titlebar()const { return m_titlebar; }
 
-	void resizeWindow(int w, int h);
-
-	//double computeScaleFactor(const QSize& n_size)const;
-
-	void setOpacity(float opacity) {
-		m_opacity = opacity;
-		m_titlebar->setOpacity(opacity);
-		this->m_image_label->setOpacity(opacity);
-		update();
-	}
+	void setOpacity(float opacity);
 
 private:
 	void closeEvent(QCloseEvent* close);
@@ -991,187 +848,49 @@ private:
 		return std::move(mask);
 	}
 
-	void updatePreview_Mask();
-
 public:
-	QSize previewImageSize()const;
-
 	double computeScaleFactor()const;
 
 	void updatePreview(bool from_parent = true);
 
 	template<class P>
-	void updatePreview(P& obj, void (P::* apply)(Image<T>&)) {
+	void updatePreview(P obj, void (P::* apply)(Image<T>&)const) {
 
 		updateSource();
-
-		//std::thread(apply, obj, std::ref(m_source)).join();
-		QEventThreads::runThread(apply, obj, std::ref(m_source));
-
-		if (m_image_window->maskEnabled() && m_image_window->maskExists())
-			return updatePreview_Mask();
-
-		displayImage();
+		startThread(apply, obj, std::ref(m_source));
+		//lifetime issues when passing object as ref/ptr
+		//m_thread = QThread::create(apply, obj, std::ref(m_source));
+		//connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
+		//m_thread->start();
 	}
 
-	template<class P>
-	void updatePreview(P& obj, void (P::* apply)(Image<T>&)const) {
+	void updatePreview(AdaptiveStretch as, AdaptiveStretch::CDFCurve& cdf);
 
-		updateSource();
+	void updatePreview(AutomaticBackgroundExtraction abe);
 
-		QEventThreads::runThread(apply, obj, std::ref(m_source));
+	void updatePreview(BilateralFilter bf);
 
-		if (m_image_window->maskEnabled() && m_image_window->maskExists())
-			return updatePreview_Mask();
-
-		displayImage();
-	}
-
-	void updatePreview(const AdaptiveStretch& as, AdaptiveStretch::CDFCurve& cdf) {
-
-		updateSource();
-		QEventThreads::runThread(&AdaptiveStretch::applyWith<T>, as, std::ref(m_source), std::ref(cdf));
-
-		if (m_image_window->maskEnabled() && m_image_window->maskExists())
-			return updatePreview_Mask();
-
-		displayImage();
-	}
-
-	void updatePreview(AutomaticBackgroundExtraction& abe) {
-
-		resizeSource();
-		QEventThreads::runThread(&AutomaticBackgroundExtraction::applyTo<T>, abe, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor());
-		displayImage();
-	}
-
-	void updatePreview(const BilateralFilter& bf) {
-
-		resizeSource();
-		auto& s = m_image_window->source();
-		auto r = (!m_ingore_zoom_window && m_image_window->zoomWindow()) ? m_image_window->zoomWindow()->imageRectF() : QRectF(0, 0, s.cols(), s.rows());
-
-		QEventThreads::runThread(&BilateralFilter::applyTo<T>, bf, std::ref(s), std::ref(m_source), scaleFactor(), r);
-
-		if (m_image_window->maskEnabled() && m_image_window->maskExists())
-			return updatePreview_Mask();
-
-		displayImage();
-	}
-
-	/*void updatePreview(NoiseReduction& nr) {
-
-		resizeSource();
-
-		const Image<T>& src = m_image_window->source();
-		QRect r = (m_image_window->zoomWindow()) ? m_image_window->zoomWindow()->imageRect() : QRect(0, 0, src.cols(), src.rows());
-		Image<T> reg(r.height(), r.width(), src.channels());
-
-		if (m_image_window->zoomWindow()) {
-			for (int ch = 0; ch < channels(); ++ch)
-				for (int y = 0, y_s = r.y(); y < reg.rows(); ++y, ++y_s)
-					memcpy(&reg(0, y, ch), &src(r.x(), y_s, ch), r.width() * sizeof(T));
-		}
-		else
-			src.copyTo(reg);
-
-		QEventThreads::runThread(&NoiseReduction::apply<T>, nr, std::ref(reg));
-
-		///only needed for zoom window
-		float _s = 1 / scaleFactor();
-		if (_s > 1.0f) {
-			int f = _s;
-			int f2 = f * f;
-
-			for (int ch = 0; ch < channels(); ++ch) {
-				for (int y = 0; y < rows(); ++y) {
-					float y_s = y * _s;
-
-					for (int x = 0; x < cols(); ++x) {
-						float x_s = x * _s;
-
-						double pix = 0;
-
-						for (int j = 0; j < f; ++j)
-							for (int i = 0; i < f; ++i)
-								pix += reg(x_s + i, y_s + j, ch);
-
-						m_source(x, y, ch) = pix / f2;
-					}
-				}
-			}
-		}
-
-		else {
-			for (int ch = 0; ch < channels(); ++ch) {
-				for (int y = 0; y < rows(); ++y) {
-					int y_s = y * _s;
-					for (int x = 0; x < cols(); ++x) {
-						int x_s = x * _s;
-						m_source(x, y, ch) = reg(x_s, y_s, ch);
-					}
-				}
-			}
-		}
-		
-
-		///
-
-		displayImage();
-	}
-
-	void updatePreview(const NoiseReductionPreview& nr) {
-
-		resizeSource();
-
-		auto tp = getTimePoint();
-		Image32 reg;
-		nr.generateImage(reg);
-		displayTimeDuration(tp);
-
-		float _s = 1 / scaleFactor();
-		if (_s > 1.0f) {
-			int f = _s;
-			int f2 = f * f;
-
-			for (int ch = 0; ch < channels(); ++ch) {
-				for (int y = 0; y < rows(); ++y) {
-					float y_s = y * _s + m_zwtl.y();
-
-					for (int x = 0; x < cols(); ++x) {
-						float x_s = x * _s + m_zwtl.x();
-
-						double pix = 0;
-
-						for (int j = 0; j < f; ++j)
-							for (int i = 0; i < f; ++i)
-								pix += reg(x_s + i, y_s + j, ch);
-
-						m_source(x, y, ch) = Pixel<T>::toType(pix / f2);
-					}
-				}
-			}
-		}
-
-		else {
-			for (int ch = 0; ch < channels(); ++ch) {
-				for (int y = 0; y < rows(); ++y) {
-					int y_s = y * _s + m_zwtl.y();
-					for (int x = 0; x < cols(); ++x) {
-						int x_s = x * _s + m_zwtl.x();
-						m_source(x, y, ch) = Pixel<T>::toType(reg(x_s, y_s, ch));
-					}
-				}
-			}
-		}
-
-		displayImage();
-	}*/
+	void updatePreview(NoiseReductionPreview& nrp, bool generate_result);
 
 protected:
 	void displayImage();
 
 private:
+	void displayMaskedImage();
+
+	template<typename Function, typename... Args>
+	void startThread(Function&& function, Args&&...args) {
+
+		//if (m_thread)
+			//return QTimer::singleShot(100, [this, function = std::forward<Function>(function), ...args = std::forward<Args>(args)]() { startThread(function, args...); });
+
+		m_thread = QThread::create(function, args...);
+		connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
+		m_thread->start();
+	}
+
+	void onThreadFinished();
+
 	bool eventFilter(QObject* obj, QEvent* e);
 };
 

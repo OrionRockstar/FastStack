@@ -34,7 +34,7 @@ void PSFTable::selectPSF(const PSF* psf) {
 
 	for (int row = 0; row < rowCount(); ++row)
 		if (item(row, 0)->data(Qt::UserRole).value<const PSF*>() == psf)
-			return selectRow(row);
+			return (row == currentRow()) ? scrollTo(model()->index(row, 0)) : selectRow(row);
 }
 
 void PSFTable::addRow(const PSF& psf) {
@@ -94,7 +94,6 @@ PSFUtilityDialog::PSFUtilityDialog(QWidget* parent) : Dialog(parent) {
 	this->setTitle("PSF Utilities");
 	this->resizeDialog(630, 570);
 	this->setFocus();
-
 
 	m_psf_table = new PSFTable(drawArea());
 	m_psf_table->setGeometry(15, 15, 600, 400);
@@ -237,13 +236,13 @@ void PSFUtilityDialog::runPSFDetection() {
 
 	switch (m_img->type()) {
 	case ImageType::UBYTE:
-		m_psf_vector = m_sd.DAOFIND_PSF(*m_img);
+		m_psf_vector = m_sd.daofind_psf(*m_img);
 		break;
 	case ImageType::USHORT:
-		m_psf_vector = m_sd.DAOFIND_PSF(*reinterpret_cast<const Image<uint16_t>*>(m_img));
+		m_psf_vector = m_sd.daofind_psf(*reinterpret_cast<const Image<uint16_t>*>(m_img));
 		break;
 	case ImageType::FLOAT:
-		m_psf_vector = m_sd.DAOFIND_PSF(*reinterpret_cast<const Image<float>*>(m_img));
+		m_psf_vector = m_sd.daofind_psf(*reinterpret_cast<const Image<float>*>(m_img));
 		break;
 	}
 
@@ -749,19 +748,19 @@ Image<T> Image3DDialog::binImage(const Image<T>& img) {
 }
 
 template<typename T>
-float Image3DDialog::lumValue(const Image<T>& img, const Point& p) {
+float Image3DDialog::lumValue(const Image<T>& img, int x, int y) {
 
 	switch (img.channels()) {
 	case 1:
-		return Pixel<float>::toType(img(p));
+		return Pixel<float>::toType(img(x, y));
 
 	case 3: 
-		return ColorSpace::CIEL(img.color<double>(p));
+		return ColorSpace::CIEL(img.color<double>(x, y));
 	
 	default: {
 		float max = 0;
 		for (int ch = 0; ch < img.channels(); ++ch)
-			max = math::max(max, Pixel<float>::toType(img(p.x, p.y, ch)));
+			max = math::max(max, Pixel<float>::toType(img(x, y, ch)));
 		return max;
 	}
 	}
@@ -779,7 +778,7 @@ void Image3DDialog::fillImageProxy(const Image<T>& img) {
 	for (int y = 0; y < temp.rows(); ++y) {
 		QSurfaceDataRow* row = new QSurfaceDataRow(temp.cols());
 		for (int x = 0; x < temp.cols(); ++x) {
-			(*row)[x].setPosition(QVector3D(x, lumValue(temp, { x,y }), y));
+			(*row)[x].setPosition(QVector3D(x, lumValue(temp, x, y), y));
 		}
 		*data << row;
 	}

@@ -26,11 +26,11 @@ void ImageFile::resizeBuffer(std::streamsize size) {
 }
 
 void ImageFile::open(std::filesystem::path path) {
-	m_stream.open(path, std::ios::in | std::ios::binary);
+	m_stream.open(path, std::ios::in | std::ios::out |std::ios::binary);
 }
 
 void ImageFile::create(std::filesystem::path path) {
-	m_stream.open(path, std::ios::out | std::ios::binary | std::ios::trunc);
+	m_stream.open(path, std::ios::in | std::ios::out | std::ios::binary | std::ios::trunc);
 }
 
 void ImageFile::close() {
@@ -65,6 +65,24 @@ void WeightMapImage::writeHeader(const Image8& src, bool compression) {
 	m_stream.write((char*)&h, sizeof(h));
 }
 
+void WeightMapImage::writeHeader(int rows, int cols, int channels) {
+
+	Header h;
+
+	h.rows = rows;
+	h.cols = cols;
+	h.channels = channels;
+	h.pixels_per_channel = rows * cols;
+	h.total_pixels = rows * cols * 1;
+	h.compression = true;
+
+	m_stream.write((char*)&h, sizeof(h));
+
+	m_rows = rows;
+	m_cols = cols;
+	m_channels = channels;
+	m_px_count = rows * cols;
+}
 
 bool WeightMapImage::isWeightMapImage(const std::filesystem::path& path) {
 
@@ -92,6 +110,13 @@ void WeightMapImage::create(std::filesystem::path path) {
 	path += ".wmi";
 
 	ImageFile::create(path);
+}
+
+void WeightMapImage::create(int rows, int cols, int channels, std::filesystem::path path) {
+
+	path += ".wmi";
+	ImageFile::create(path);
+	writeHeader(rows, cols, channels);
 }
 
 void WeightMapImage::read(Image8& dst) {
@@ -140,9 +165,9 @@ void WeightMapImage::write(const Image8& src, bool compression) {
 	uint32_t file_size = 0;
 
 	std::vector<RLE> compress;
-	compress.reserve(src.cols());
-	RLE eol = RLE(0, 0); // end of line
-	RLE eof = RLE(0, 1); // end of file
+	compress.reserve(src.cols() + 1);
+	//RLE eol = RLE(0, 0); // end of line
+	//RLE eof = RLE(0, 1); // end of file
 
 	for (int ch = 0; ch < src.channels(); ++ch) {
 		for (int y = 0; y < src.rows(); ++y) {
@@ -168,8 +193,9 @@ void WeightMapImage::write(const Image8& src, bool compression) {
 
 			}
 
+			compress.emplace_back(eol);
 			m_stream.write((char*)compress.data(), compress.size() * sizeof(RLE));
-			m_stream.write((char*)&eol, sizeof(RLE));
+			//m_stream.write((char*)&eol, sizeof(RLE));
 			file_size += (compress.size() * sizeof(RLE));
 			compress.clear();
 		}
@@ -181,4 +207,71 @@ void WeightMapImage::write(const Image8& src, bool compression) {
 	m_stream.write((char*)&file_size, 4);
 
 	close();
+}
+
+
+
+void WeightMapImage::writeNextRow(uint8_t* src) {
+
+	std::vector<RLE> compress;
+	compress.reserve(cols() + 1);
+	compress.emplace_back(RLE(1, src[0]));
+
+	for (int x = 1, xb = 0; x < cols(); ++x) {
+
+		if (src[x] == compress[xb].value) {
+			if (compress[xb].count == 255)
+				goto newcount;
+			else
+				compress[xb].count++;
+		}
+
+		else {
+		newcount:
+			compress.emplace_back(RLE(1, src[x]));
+			xb++;
+		}
+
+	}
+
+	compress.emplace_back(eol);
+	m_stream.write((char*)compress.data(), compress.size() * sizeof(RLE));
+	auto pos = m_stream.tellp();
+
+	m_stream.seekg(3);
+	uint32_t cf = 0;
+	m_stream.read((char*)&cf, 4);
+	cf += (compress.size() * sizeof(RLE));
+	m_stream.seekp(3);
+	m_stream.write((char*)&cf, 4);
+
+	m_stream.seekp(pos);
+}
+
+void WeightMapImage::writeRow(int row, int ch, uint8_t* src) {
+
+	m_stream.seekp(30 + row * cols() + ch * pxCount());
+	m_stream.write((char*)src, cols());
+}
+
+void WeightMapImage::compressFile(std::filesystem::path weight_map) {
+
+	this->open(weight_map);
+
+	if (m_compression)
+		return;
+
+	m_stream.seekp(29);
+	m_stream.write((char*)&m_compression, 1);
+	
+	Image8 wm(rows(), cols(), channels());
+	m_stream.seekg(30);
+	m_stream.read((char*)wm.data(), wm.totalPxCount());
+	this->write(wm);
+}
+
+
+void WeightMapImage::closeFile() {
+	m_stream.write((char*)&eof, 2);
+	ImageFile::close();
 }

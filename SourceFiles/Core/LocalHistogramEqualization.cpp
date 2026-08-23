@@ -71,7 +71,7 @@ LHE::KernelHistogram::KernelHistogram(const KernelHistogram& kh) {
 template<typename T>
 void LHE::KernelHistogram::populate(Image<T>& img, int y) {
 
-	m_histogram.fill(0);
+	m_histogram.fillZero();
 
 	for (int j = -radius(), j_mask = 0; j <= radius(); ++j, j_mask += dimension()) {
 

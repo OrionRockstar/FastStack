@@ -52,7 +52,7 @@ void Curve::computeCoeffecients() {
 
 void Curve::cubicSplineCurve() {
 
-	std::sort(m_points.begin(), m_points.end(), comaparePoints);
+	std::sort(m_points.begin(), m_points.end(), comapare);
 
 	if (!validPoints())
 		return;
@@ -120,7 +120,7 @@ void Curve::cubicSplineCurve() {
 
 void Curve::akimaSplineCurve() {
 
-	std::sort(m_points.begin(), m_points.end(), comaparePoints);
+	std::sort(m_points.begin(), m_points.end(), comapare);
 
 	if (!validPoints())
 		return;
@@ -161,7 +161,7 @@ void Curve::akimaSplineCurve() {
 
 void Curve::linearCurve() {
 
-	std::sort(m_points.begin(), m_points.end(), comaparePoints);
+	std::sort(m_points.begin(), m_points.end(), comapare);
 
 	if (!validPoints())
 		return;
@@ -177,16 +177,15 @@ double Curve::interpolate(double pixel)const {
 	if (isIdentity())
 		return pixel;
 
-	using enum Type;
 	switch (m_type) {
-	case akima_spline:
+	case Type::akima_spline:
 		if (m_points.size() > 4)
 			return akimaInterpolator(pixel);
 
-	case cubic_spline:
+	case Type::cubic_spline:
 		return cubicInterpolator(pixel);
 
-	case linear:
+	case Type::linear:
 		return linearInterpolator(pixel);
 
 	default:
@@ -481,10 +480,7 @@ QPointF CurveItem::itemCenterNormalized(const QGraphicsItem* item)const {
 
 
 
-CurveScene::CurveScene(QRect rect, QWidget* parent) : GraphicsScene(rect, parent) {
 
-	drawGrid();
-}
 
 QPointF CurveScene::currentValue()const {
 
@@ -540,19 +536,21 @@ void CurveScene::previousItem() {
 	emit endItem(curve()->isEnd(currentItem()));
 }
 
-void CurveScene::drawGrid() {
+void CurveScene::drawBackground(QPainter* painter, const QRectF& rect) {
+
+	GraphicsScene::drawBackground(painter, rect);
+
 	int step_x = width() / 4;
 	int step_y = height() / 4;
 
-	QPen pen = QColor(123, 123, 123);
-	pen.setWidthF(.75);
+	painter->setPen(QPen(QColor(123, 123, 123), 0.75));
 
 	for (int i = 1; i < 4; ++i) {
 		QLineF line(step_x * i, 0, step_x * i, height());
 
-		addLine(line, pen);
+		painter->drawLine(line);
 		line = QLine(0, step_y * i, width(), step_y * i);
-		addLine(line, pen);
+		painter->drawLine(line);
 	}
 }
 

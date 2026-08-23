@@ -4,7 +4,8 @@
 #include "ImageFile.h"
 #include "FITS.h"
 #include "ImageIntegrationProcess.h"
-
+#include "Bitmap.h"
+#include "BitImage.h"
 
 float Drizzle::addPixel(float inp, float pix_weight, float out, float area) {
 
@@ -16,7 +17,7 @@ float Drizzle::addPixel(float inp, float pix_weight, float out, float area) {
 	return (dw != 0.0f) ? ((inp * area * pix_weight * s2) + (out * 1)) / dw : out;
 }
 
-void Drizzle::drizzlePixel(float source_pix, const DoubleImagePoint& dst_pt, Image32& output, float pix_weight) {
+void Drizzle::drizzlePixel(float source_pix, const ImagePointD& dst_pt, Image32& output, float pix_weight) {
 
 	double sx = dst_pt.x() * m_scale_factor;
 	double sy = dst_pt.y() * m_scale_factor;
@@ -72,12 +73,15 @@ void Drizzle::drizzleFrame(const Image32& input, const Matrix& homography, Image
 
 			double yx = y * drizzle_homography(0, 1);
 			double yy = y * drizzle_homography(1, 1);
+			double yz = y * drizzle_homography(2, 1);
 
 			for (int x = 0; x < input.cols(); ++x) {
-				double x_s = x * drizzle_homography(0, 0) + yx + drizzle_homography(0, 2) + m_offset;
-				double y_s = x * drizzle_homography(1, 0) + yy + drizzle_homography(1, 2) + m_offset;
 
-				drizzlePixel(input(x,y,ch), { x_s,y_s,ch }, output);
+				double x_s = x * drizzle_homography(0, 0) + yx + drizzle_homography(0, 2);
+				double y_s = x * drizzle_homography(1, 0) + yy + drizzle_homography(1, 2);
+				double z = x * drizzle_homography(2, 0) + yz + drizzle_homography(2, 2);
+
+				drizzlePixel(input(x,y,ch), { (x_s / z) + m_offset, (y_s / z) + m_offset,ch }, output);
 			}
 		}
 	}
@@ -91,20 +95,22 @@ void Drizzle::drizzleFrame(const Image32& src, const Image8& weight_map, const M
 #pragma omp parallel for
 		for (int y = 0; y < src.rows(); ++y) {
 
-			double dyx = y * drizzle_homography(0, 1);
-			double dyy = y * drizzle_homography(1, 1);
-
-			double yx = y * homography(0, 1);
-			double yy = y * homography(1, 1);
+			double dyx = y * drizzle_homography(0, 1) + drizzle_homography(0, 2);
+			double dyy = y * drizzle_homography(1, 1) + drizzle_homography(1, 2);
+			double dyz = y * drizzle_homography(2, 1) + drizzle_homography(2, 2);
 
 			for (int x = 0; x < src.cols(); ++x) {
-				double x_o = x * drizzle_homography(0, 0) + dyx + drizzle_homography(0, 2) + m_offset;
-				double y_o = x * drizzle_homography(1, 0) + dyy + drizzle_homography(1, 2) + m_offset;
+				double x_o = x * drizzle_homography(0, 0) + dyx;
+				double y_o = x * drizzle_homography(1, 0) + dyy;
+				double z_o = x * drizzle_homography(2, 0) + dyz;
+				x_o = (x_o / z_o) + m_offset;
+				y_o = (y_o / z_o) + m_offset;
+				int rx_o = round(x_o);
+				int ry_o = round(y_o);
 
-				//double x_wm = x * homography(0, 0) + yx + homography(0, 2);
-				//double y_wm = x * homography(1, 0) + yy + homography(1, 2);
+				float weight = (weight_map.isInBounds(rx_o, ry_o)) ? 1 - weight_map(rx_o, ry_o) : 0;
 
-				drizzlePixel(src(x, y, ch), { x_o,y_o,ch }, output, Pixel<float>::toType(weight_map.at(x_o, y_o, ch)));
+				drizzlePixel(src(x, y, ch), { x_o,y_o,ch }, output, weight);
 			}
 		}
 	}
@@ -122,8 +128,11 @@ void DrizzleIntegrationProcesss::setPaths(const PathVector& alignment_paths, con
 		if (file.extension() == AlignmentFile::extension) {
 			auto light = AlignmentFile::lightPathReader(file);
 			auto align = file;
-			//auto weight = AlignmentFile::weightPathReader(file);
-			m_paths.push_back({light, align,"" });
+			auto rm = light.parent_path();
+			rm /= "RejectionMaps";
+			rm /= align.stem();
+			rm += ".bmp";
+			m_paths.push_back({light, align,rm });
 		}
 	}
 }
@@ -142,6 +151,7 @@ Status DrizzleIntegrationProcesss::drizzleImages(Image32& output) {
 	m_ps->text("Scale Factor: " + QString::number(sf));
 
 	int i = 0;
+	Image8 wmi;
 	for (auto file : m_paths) {
 
 		Image32 src;
@@ -150,11 +160,17 @@ Status DrizzleIntegrationProcesss::drizzleImages(Image32& output) {
 		fits.readAny(src);
 
 		calibrator.calibrateImage(src);
-
 		if (!output.exists())
 			output = Image32(src.rows() * sf, src.cols() * sf, src.channels());
 
-		m_drizzle.drizzleFrame(src, AlignmentFile::homographyReader(file.alignment), output);
+		if (m_include_rejection && std::filesystem::exists(file.rejection_map)) {
+			Bitmap bmp(file.rejection_map);
+			bmp.read(wmi);
+			//BitImage::readBitImage(file.rejection_map, wmi);
+			m_drizzle.drizzleFrame(src, wmi, AlignmentFile::homographyReader(file.alignment), output);
+		}
+		else
+			m_drizzle.drizzleFrame(src, AlignmentFile::homographyReader(file.alignment), output);
 		m_ps->progress((++i * 100) / m_paths.size());
 	}
 	//output.normalize();

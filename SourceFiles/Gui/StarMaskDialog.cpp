@@ -20,6 +20,15 @@ StarMaskDialog::StarMaskDialog(Workspace* parent) : ProcessDialog("StarMask", QS
     m_real_value_cb->setToolTip("Real pixel value");
     connect(m_real_value_cb, &QCheckBox::clicked, this, [this](bool v) { m_sm.setRealValue(v); });
 
+    auto onGenerate = [this]<typename T>(Image<T> img, QString name) {
+        ImageWindow<T>* iw = new ImageWindow<T>(std::move(img), name, workspace());
+        enableSiblings_Subwindows(true);
+    };
+
+    connect(this, &StarMaskDialog::image8, this, onGenerate);
+    connect(this, &StarMaskDialog::image16, this, onGenerate);
+    connect(this, &StarMaskDialog::imagef, this, onGenerate);
+
     this->show();
 }
 
@@ -98,23 +107,35 @@ void StarMaskDialog::apply() {
 
     switch (iwptr->type()) {
     case ImageType::UBYTE: {
-        Image8 sm = m_sm.generateStarMask(iwptr->source());
-        ImageWindow8* iw = new ImageWindow8(std::move(sm), name, workspace());
+        QThread::create([this, iwptr, name]() {
+            Image8 im = m_sm.generateStarMask(iwptr->source());
+            emit image8(std::move(im), name);
+            })->start();
+        //Image8 sm = m_sm.generateStarMask(iwptr->source());
+        //ImageWindow8* iw = new ImageWindow8(std::move(sm), name, workspace());
         break;
     }
     case ImageType::USHORT: {
         auto iw16 = imageRecast<uint16_t>(iwptr);
-        Image16 sm = m_sm.generateStarMask(iw16->source());
-        ImageWindow16* iw = new ImageWindow16(std::move(sm), name, workspace());
+        QThread::create([this, iw16, name]() {
+            Image16 im = m_sm.generateStarMask(iw16->source());
+            emit image16(std::move(im), name);
+            })->start();
+        //Image16 sm = m_sm.generateStarMask(iw16->source());
+        //ImageWindow16* iw = new ImageWindow16(std::move(sm), name, workspace());
         break;
     }
     case ImageType::FLOAT: {
         auto iw32 = imageRecast<float>(iwptr);
-        Image32 sm = m_sm.generateStarMask(iw32->source());
-        ImageWindow32* iw = new ImageWindow32(std::move(sm), name, workspace());
+        QThread::create([this, iw32, name]() {
+            Image32 im = m_sm.generateStarMask(iw32->source());
+            emit imagef(std::move(im), name);
+            })->start();
+        //Image32 sm = m_sm.generateStarMask(iw32->source());
+        //ImageWindow32* iw = new ImageWindow32(std::move(sm), name, workspace());
         break;
     }
     }
 
-    enableSiblings_Subwindows(true);
+    //enableSiblings_Subwindows(true);
 }

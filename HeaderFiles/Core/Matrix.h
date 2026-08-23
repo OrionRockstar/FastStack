@@ -5,23 +5,24 @@
 
 class Matrix {
 
+protected:
     int m_rows = 0;
     int m_cols = 0;
     //int m_count = 0;
 
-    std::vector<double> data;
+    std::vector<double> m_data;
 
 public:
     Matrix(int rows, int cols = 1) :m_rows(rows), m_cols(cols) {
 
-        data.resize(rows * cols, 0);
+        m_data.resize(rows * cols, 0);
     }
 
     Matrix(int rows, int cols, std::initializer_list<double> list) :m_rows(rows), m_cols(cols) {
-        data.resize(rows * cols);
-        int size = (list.size() < data.size()) ? list.size() : data.size();
+        m_data.resize(rows * cols);
+        int size = (list.size() < m_data.size()) ? list.size() : m_data.size();
         for (int i = 0; i < size; ++i)
-            data[i] = *(list.begin() + i);
+            m_data[i] = *(list.begin() + i);
     }
 
 
@@ -39,16 +40,16 @@ public:
         data = std::move(other.data);
     }*/
 
-    double& operator[](int el) { return data[el]; }
+    double& operator[](int el) { return m_data[el]; }
 
-    const double& operator[](int el)const { return data[el]; }
+    const double& operator[](int el)const { return m_data[el]; }
 
     double& operator()(int row, int col) {
-        return data[row * m_cols + col];
+        return m_data[row * m_cols + col];
     }
 
     const double& operator()(int row, int col)const {
-        return data[row * m_cols + col];
+        return m_data[row * m_cols + col];
     }
 
     /*Matrix& operator=(const Matrix& other) {
@@ -93,20 +94,20 @@ public:
 
     friend Matrix operator*(const Matrix& lhs, double val) {
         Matrix out(lhs.m_rows, lhs.m_cols);
-        for (int el = 0; el < out.data.size(); ++el)
+        for (int el = 0; el < out.m_data.size(); ++el)
             out[el] = val * lhs[el];
         return out;
     }
 
     friend Matrix operator*(double val, const Matrix& rhs) {
         Matrix out(rhs.m_rows, rhs.m_cols);
-        for (int el = 0; el < out.data.size(); ++el)
+        for (int el = 0; el < out.m_data.size(); ++el)
             out[el] = val * rhs[el];
         return out;
     }
 
     Matrix& operator*=(double val) {
-        for (auto& v : data)
+        for (auto& v : m_data)
             v *= val;
         return *this;
     }
@@ -154,11 +155,13 @@ public:
         data = list;
     }*/
 
+    const double* data()const { return m_data.data(); }
+
     int rows()const { return m_rows; }
 
     int cols()const { return m_cols; }
 
-    int count()const { return data.size(); }
+    int count()const { return m_data.size(); }
 
     std::array<int, 2> size()const { return { m_rows, m_cols }; }
 
@@ -169,14 +172,14 @@ public:
     void print()const {
         for (int r = 0; r < m_rows; ++r) {
             for (int c = 0; c < m_cols; ++c)
-                std::cout << data[r * m_cols + c] << " ";
+                std::cout << m_data[r * m_cols + c] << " ";
             std::cout << "\n";
         }
     }
 
     template<typename T>
     void fill(T value) {
-        for (auto& el : data)
+        for (auto& el : m_data)
             el = value;
     }
 
@@ -222,6 +225,21 @@ class HomographyMatrix : public Matrix {
 
 public:
     HomographyMatrix() : Matrix(3, 3) {}
+
+    HomographyMatrix(const Matrix& h) {
+        *this = HomographyMatrix();
+
+        if (h.rows() == 3 && h.cols() == 3)
+            memcpy(m_data.data(), h.data(), 9 * sizeof(double));
+        else {
+            int mr = (h.rows() < 3) ? h.rows() : 3;
+            int mc = (h.cols() < 3) ? h.cols() : 3;
+            int s = mc * sizeof(double);
+            memcpy(&m_data.data()[0], &h.data()[0],s);
+            memcpy(&m_data.data()[mc], &h.data()[mc], s);
+            memcpy(&m_data.data()[2 * mc], &h.data()[2 * mc], s);
+        }
+    }
 
     static HomographyMatrix identity() {
 

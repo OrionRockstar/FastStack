@@ -33,7 +33,6 @@ private:
     float beta = 10.0f;
     int count = 0;
 
-
 public:
     template<typename T>
     PSF(const std::array<double, 6>& c, const Image<T>& img, T bg, Type psf_type = Type::gaussian, float beta = 10.0f) : B(Pixel<float>::toType(bg)), type(psf_type), beta(beta) {
@@ -59,8 +58,8 @@ public:
             sy = sqrt(1 / (2 * (_a * st * st - _2b * ct * st + _c * ct * ct)));
             fwhmx = 2.35482 * sx;
             fwhmy = 2.35482 * sy;
-            rx = fwtmx() / 2;
-            ry = fwtmy() / 2;
+            rx = fwtmx() / 2 + 0.5;
+            ry = fwtmy() / 2 + 0.5;
             A = exp((_a * (xc * xc) + _2b * (xc * yc) + _c * (yc * yc)) - c[0]);
             break;
         }
@@ -83,24 +82,9 @@ public:
             return;
         }
 
-        saturated = isSaturated(img);
         flux = 0.0;
         count = 0;
-
-        //inline rmse
-        /*for (int y = yc - ry; y <= int(yc + ry); ++y) {
-            for (int x = xc - rx; x <= int(xc + rx); ++x) {
-                if (img.isInBounds(x, y)) {
-                    if (img(x, y) > bg) {
-                        flux += Pixel<float>::toType(T(img(x, y) - bg));
-                        count++;
-                    }
-                }
-            }
-        }*/
-
         double sum = 0;
-        //int count = 0;
         auto v = [=, this](double dx, double dy) {
             switch (type) {
             case Type::gaussian:
@@ -111,6 +95,9 @@ public:
                 return 0.0f;
             }
         };
+
+        T min_peak = 0.9 * Pixel<T>::max();
+        int sat_count = 0;
 
         for (int y = yc - ry; y <= int(yc + ry); ++y) {
             double dy = y - yc;
@@ -124,83 +111,25 @@ public:
                         sum += d * d;
                         count++;
                     }
+
+                    if (img(x, y) > min_peak)
+                        sat_count++;
                 }
             }
         }
 
+        saturated = (sat_count > 5);
+
         magnitude = - 2.5 * log10(flux);
+        //should background be subtracted?
         peak = Pixel<float>::toType(img.at(xc, yc));
         roundness = math::min(fwhmx, fwhmy) / math::max(fwhmx, fwhmy);
         rmse = sqrt(sum / count);
-        //rmse = RMSE(img);
     }
 
     PSF() = default;
 
     bool operator()(const PSF& a, const PSF& b) { return (a.A > b.A); }
-private:
-    //template<typename T>
-    /*float RMSE(const Image<T>& img)const {
-
-        double ct = cos(theta);
-        double st = sin(theta);
-        double _sx = 2 * sx * sx;
-        double _sy = 2 * sy * sy;
-
-        double _a = ((ct * ct) / _sx) + ((st * st) / _sy);
-        double _2b = 2 * ((-st * ct) / _sx) + ((st * ct) / _sy);
-        double _c = ((st * st) / _sx) + ((ct * ct) / _sy);
-
-        int ry = fwhmy;
-        int rx = fwhmx;
-
-        double sum = 0;
-        int count = 0;
-        auto v = [=, this](double dx, double dy) {
-            switch (type) {
-            case Type::gaussian:
-                return A * expf(-((_a * dx * dx) + (_2b * dx * dy) + (_c * dy * dy))) + B;
-            case Type::moffat:
-                return  A * powf(1 + (_a * (dx * dx) + _2b * (dx * dy) + _c * (dy * dy)), -beta) + B;
-            default:
-                return 0.0f;
-            }
-        };
-
-        T b = Pixel<T>::toType(B);
-        for (int y = yc - ry; y <= int(yc + ry); ++y) {
-            double dy = y - yc;
-            //double dy2 = dy * dy;
-            for (int x = xc - rx; x <= int(xc + rx); ++x) {
-                double dx = x - xc;
-                if (img.isInBounds(x, y)) {
-                    if (img(x, y) > b) {
-                        float pix = Pixel<float>::toType(img(x, y)) - v(dx,dy);
-                        sum += pix * pix;
-                        count++;
-                    }
-                }
-            }
-        }
-
-        return sqrt(sum / count);
-    }*/
-
-    template<typename T>
-    bool isSaturated(const Image<T>& img)const {
-
-        //int rx = fwhmx / 2;
-        //int ry = fwhmy / 2;
-        T min_peak = 0.9 * Pixel<T>::max();
-        int pix_count = 0;
-
-        for (int y = yc - ry; y < int(yc + ry); ++y)
-            for (int x = xc - rx; x < int(xc + rx); ++x)
-                if (img.at(x, y) > min_peak)
-                    pix_count++;
-        
-        return (pix_count > 5);
-    }
 
 public:
     bool isValid()const {
@@ -229,12 +158,7 @@ public:
     }
 
     float mean()const {
-        return (flux + B * count) / (count - 1);
-    }
-
-    float peakMean()const {
-        float mean = ((flux + B * count) - peak) / (count - 1);
-        return peak / mean;
+        return (flux + B * count) / count;
     }
 
     float meanFlux()const {
@@ -281,11 +205,7 @@ struct Star {
 
     float magnitude = 0; //appoximated absolute magnitude
 
-    Star(const PSF& psf) : xc(psf.xc), yc(psf.yc), radius_x(psf.rx), radius_y(psf.ry), theta(psf.theta), magnitude(psf.magnitude) {
-        //moffat needs fwhm
-        //radius_x = psf.fwhmx;
-        //radius_y = psf.fwhmy;
-    }
+    Star(const PSF& psf) : xc(psf.xc), yc(psf.yc), radius_x(psf.rx), radius_y(psf.ry), theta(psf.theta), magnitude(psf.magnitude) {}
 
     Star(float x, float y, int r) :xc(x), yc(y), radius_x(r), radius_y(r) {};
 

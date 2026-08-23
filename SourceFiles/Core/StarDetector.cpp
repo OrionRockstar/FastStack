@@ -86,11 +86,14 @@ std::vector<T> localBackground(const Image<T>& img, const Star& star, bool circu
     else {
 
         int rad = star.avgRadius(); //math::max(star.radius_x, star.radius_y);//star.avgRadius();
+        //rad = math::min(star.radius_x, star.radius_y);
 
-        int rix = im * rad;
-        int riy = im * rad;
-        int rox = om * rad;
-        int roy = om * rad;
+        int rx = star.radius_x;
+        int ry = star.radius_y;
+        int rix = im * rx;
+        int riy = im * ry;
+        int rox = om * rx;
+        int roy = om * ry;
 
         int ilx = 2 * rix + 1;
         int ily = 2 * riy + 1;
@@ -171,10 +174,12 @@ T starStdDev(const Image<T>& img, const Star& star) {
 
 
 
+
+
 template<typename T>
 bool StarDetector::gaussianFit(const Image<T>& orig, const Image<T>& conv, const Star& star, PSF& psf, T b, T t) {
 
-    float logA = logf(Pixel<float>::toType(conv(star.xc, star.yc)));
+    float logA = logf(Pixel<float>::toType(orig(star.xc, star.yc)));
     int rx = star.radius_x;
     int ry = star.radius_y;
     int lx = (2 * rx + 1);
@@ -312,7 +317,8 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
 
     for (int i = 0; i < 5; ++i) {
 
-        std::vector<T> bg = localBackground(orig, star, false, 1, 3);
+        //make background range 1 to 4?
+        std::vector<T> bg = localBackground(orig, star, false, 1, 4);
         if (bg.size() < 13)
             return false;
 
@@ -339,7 +345,7 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
 
         //lower threshold can lead to by inital centroid guess
         //unstable fitting filtering
-        float d = (i > 2) ? 1.0 : 4.0;
+        float d = (i > 2) ? 2.0 : 4.0;
         if (i > 1 && (abs(star.xc - _psf.xc) > d || abs(star.yc - _psf.yc) > d))
             return false;
 
@@ -362,21 +368,22 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
 
     if (math::max(star.radius_x, star.radius_y) > 40)
         return false;
-    
+
     if (psf.rmse > 0.35)
         return false;
     
-
-    //filters large, dim regions, such as nebula, that give a false "good fit"
-    int v = (m_psf_type == PSF::Type::gaussian) ? 3 : 4;
-    if (psf.mean() < psf.B + 3 * sigma && star.avgRadius() > v && psf.peak < 0.7)
+    int v = (m_psf_type == PSF::Type::gaussian) ? 4 : 4;
+    if (star.avgRadius() > v && psf.sharpness() < 0.2)
         return false;
 
-    float fwhm = math::max(psf.fwhmx, psf.fwhmy);
-    if (psf.peak < 0.7 && fwhm > 4 && psf.peak / fwhm < 0.015)
+    //float fwhm = math::max(psf.fwhmx, psf.fwhmy);
+    //if (psf.peak < 0.7 && fwhm > 4 && psf.peak / fwhm < 0.015)
+        //return false;
+
+    if (psf.mean() < psf.B + sigma)
         return false;
 
-    if (psf.peak < psf.B + 1 * sigma || psf.A < psf.B + 0 * sigma)
+    if (psf.peak < psf.B + 3 * sigma || psf.A < psf.B - sigma)
         return false;
 
     float s = psf.sharpness();
@@ -419,7 +426,7 @@ PSF computeMeanPSF(const PSFVector& stars) {
 }
 
 template<typename T>
-void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVector& psf_vector) {
+void StarDetector::detectStars(const Image<T>& gray, StarVector& star_vector, PSFVector& psf_vector) {
 
     star_vector.reserve(2'000);
     psf_vector.reserve(2'000);
@@ -429,11 +436,9 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
     T median = gray.computeMedian(0);
     T sigma = gray.computeStdDev(0);
     T t = median + m_K * sigma;
-    GaussianFilter gf;
-    gf.setSigma(m_sigma);
-    gf.apply(conv);
 
-    //auto tp = getTimePoint();
+    GaussianFilter(m_sigma).apply(conv);
+
     Threads threads;
     threads.run([&, t, sigma](int start, int end) {
 
@@ -448,7 +453,6 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
             for (int x = 0; x < conv.cols(); ++x) {
 
                 if (gray(x, y) > t) {
-
                     T max = t;
                     Point max_pos(x, y);
                     Star star(x, y, star_rad);
@@ -480,12 +484,12 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
 
                     //ensures max is suffeciently above local background(incase local background is above threshold)
                     //may not need //orig smult was 3 & 5
-                    if (Pixel<float>::toType(max) < math::clipf(Pixel<float>::toType(localMean(gray, star,false,2,4)) + ks))
+                    //change to 1 & 3?
+                    if (Pixel<float>::toType(max) < math::clipf(Pixel<float>::toType(localMean(gray, star,false, 2, 4)) + ks))
                         goto newstar;
 
                     //filters out "large", flat regions above t 
-                    //could use to filter out nebula?
-                    if (Pixel<float>::toType(starStdDev(gray, star)) < 0.005)
+                    if (Pixel<float>::toType(starStdDev(gray, star)) < 0.005f)
                         goto newstar;
 
                     PSF psf;
@@ -509,7 +513,7 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
         }
 
         }, conv.rows());
-    //displayTimeDuration(tp);
+
     auto erase_element = []<typename P>(std::vector<P>&v, size_t pos) {
         std::swap(v[pos], v[v.size() - 1]);
         v.pop_back();
@@ -536,37 +540,37 @@ void StarDetector::daofind(const Image<T>& gray, StarVector& star_vector, PSFVec
 }
 
 template<typename T>
-StarVector StarDetector::DAOFIND(const Image<T>& img) {
+StarVector StarDetector::daofind(const Image<T>& img) {
 
     StarVector star_vector;
     PSFVector psf_vector;
 
     if (img.channels() == 3)
-        daofind(img.createGrayscaleImage(), star_vector, psf_vector);
+        detectStars(img.createGrayscaleImage(), star_vector, psf_vector);
     else
-        daofind(img, star_vector, psf_vector);
+        detectStars(img, star_vector, psf_vector);
 
     std::sort(star_vector.begin(), star_vector.end(), Star());
     return star_vector;
 }
-template StarVector StarDetector::DAOFIND(const Image8&);
-template StarVector StarDetector::DAOFIND(const Image16&);
-template StarVector StarDetector::DAOFIND(const Image32&);
+template StarVector StarDetector::daofind(const Image8&);
+template StarVector StarDetector::daofind(const Image16&);
+template StarVector StarDetector::daofind(const Image32&);
 
 template<typename T>
-PSFVector StarDetector::DAOFIND_PSF(const Image<T>& img) {
+PSFVector StarDetector::daofind_psf(const Image<T>& img) {
 
     StarVector star_vector;
     PSFVector psf_vector;
 
     if (img.channels() == 3) 
-        daofind(img.createGrayscaleImage(), star_vector, psf_vector);
+        detectStars(img.createGrayscaleImage(), star_vector, psf_vector);
     else
-        daofind(img, star_vector, psf_vector);
+        detectStars(img, star_vector, psf_vector);
 
     std::sort(psf_vector.begin(), psf_vector.end(), PSF());
     return psf_vector;
 }
-template PSFVector StarDetector::DAOFIND_PSF(const Image8&);
-template PSFVector StarDetector::DAOFIND_PSF(const Image16&);
-template PSFVector StarDetector::DAOFIND_PSF(const Image32&);
+template PSFVector StarDetector::daofind_psf(const Image8&);
+template PSFVector StarDetector::daofind_psf(const Image16&);
+template PSFVector StarDetector::daofind_psf(const Image32&);

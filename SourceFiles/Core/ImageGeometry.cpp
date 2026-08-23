@@ -6,7 +6,7 @@
 
 
 template <typename T>
-void Rotation::apply(Image<T>& src) {
+void Rotation::apply(Image<T>& src)const {
 
 	float theta = m_theta * (M_PI / 180.0);
 	float s = sin(theta);
@@ -39,9 +39,9 @@ void Rotation::apply(Image<T>& src) {
 	}
 	temp.moveTo(src);
 }
-template void Rotation::apply(Image8&);
-template void Rotation::apply(Image16&);
-template void Rotation::apply(Image32&);
+template void Rotation::apply(Image8&)const;
+template void Rotation::apply(Image16&)const;
+template void Rotation::apply(Image32&)const;
 
 
 
@@ -51,7 +51,7 @@ template void Rotation::apply(Image32&);
 
 
 template<typename T>
-void FastRotation::rotate90CW(Image<T>& src) {
+void FastRotation::rotate90CW(Image<T>& src)const {
 
 	Image<T> temp(src.cols(), src.rows(), src.channels());
 
@@ -70,7 +70,7 @@ void FastRotation::rotate90CW(Image<T>& src) {
 }
 
 template<typename T>
-void FastRotation::rotate90CCW(Image<T>& src) {
+void FastRotation::rotate90CCW(Image<T>& src)const {
 
 	Image<T> temp(src.cols(), src.rows(), src.channels());
 
@@ -89,7 +89,7 @@ void FastRotation::rotate90CCW(Image<T>& src) {
 }
 
 template<typename T>
-void FastRotation::rotate180(Image<T>& src) {
+void FastRotation::rotate180(Image<T>& src)const {
 
 	int r = src.rows() - 1;
 	int c = src.cols() - 1;
@@ -105,7 +105,7 @@ void FastRotation::rotate180(Image<T>& src) {
 }
 
 template<typename T>
-void FastRotation::horizontalMirror(Image<T>& src) {
+void FastRotation::horizontalMirror(Image<T>& src)const {
 
 	int c = src.cols() - 1;
 	int hc = src.cols() / 2;
@@ -120,7 +120,7 @@ void FastRotation::horizontalMirror(Image<T>& src) {
 }
 
 template<typename T>
-void FastRotation::verticalMirror(Image<T>& src) {
+void FastRotation::verticalMirror(Image<T>& src)const {
 
 	int r = src.rows() - 1;
 
@@ -135,7 +135,7 @@ void FastRotation::verticalMirror(Image<T>& src) {
 }
 
 template<typename T>
-void FastRotation::apply(Image<T>& src) {
+void FastRotation::apply(Image<T>& src)const {
 
 	switch (m_frt) {
 	case Type::rotate90CW:
@@ -157,14 +157,14 @@ void FastRotation::apply(Image<T>& src) {
 		return;
 	}
 }
-template void FastRotation::apply(Image8& src);
-template void FastRotation::apply(Image16& src);
-template void FastRotation::apply(Image32& src);
+template void FastRotation::apply(Image8& src)const;
+template void FastRotation::apply(Image16& src)const;
+template void FastRotation::apply(Image32& src)const;
 
 
 
 template<typename T>
-void IntegerResample::downsample_average(Image<T>& src) {
+void IntegerResample::downsample_average(Image<T>& src)const {
 
 	Image<T> temp(src.rows() / m_factor, src.cols() / m_factor, src.channels());
 	int factor2 = m_factor * m_factor;
@@ -192,7 +192,7 @@ void IntegerResample::downsample_average(Image<T>& src) {
 }
 
 template<typename T>
-void IntegerResample::downsample_median(Image<T>& src) {
+void IntegerResample::downsample_median(Image<T>& src)const {
 
 	Image<T> temp(src.rows() / m_factor, src.cols() / m_factor, src.channels());
 	std::vector<float> kernel(m_factor * m_factor);
@@ -222,7 +222,7 @@ void IntegerResample::downsample_median(Image<T>& src) {
 }
 
 template<typename T>
-void IntegerResample::downsample_max(Image<T>& src) {
+void IntegerResample::downsample_max(Image<T>& src)const {
 
 	Image<T> temp(src.rows() / m_factor, src.cols() / m_factor, src.channels());
 
@@ -251,7 +251,7 @@ void IntegerResample::downsample_max(Image<T>& src) {
 }
 
 template<typename T>
-void IntegerResample::downsample_min(Image<T>& src) {
+void IntegerResample::downsample_min(Image<T>& src)const {
 
 	Image<T> temp(src.rows() / m_factor, src.cols() / m_factor, src.channels());
 
@@ -279,7 +279,7 @@ void IntegerResample::downsample_min(Image<T>& src) {
 }
 
 template<typename T>
-void IntegerResample::downsample(Image<T>& src) {
+void IntegerResample::downsample(Image<T>& src)const {
 	using enum IntegerResample::Method;
 
 	if (m_factor >= src.rows() || m_factor >= src.cols())
@@ -304,7 +304,7 @@ void IntegerResample::downsample(Image<T>& src) {
 }
 
 template<typename T>
-void IntegerResample::upsample(Image<T>& src) {
+void IntegerResample::upsample(Image<T>& src)const {
 
 	Image<T> temp(src.rows() * m_factor, src.cols() * m_factor, src.channels());
 
@@ -328,7 +328,7 @@ void IntegerResample::upsample(Image<T>& src) {
 }
 
 template<typename T>
-void IntegerResample::apply(Image<T>& src) {
+void IntegerResample::apply(Image<T>& src)const {
 
 	if (m_factor > 100) return;
 
@@ -343,14 +343,14 @@ void IntegerResample::apply(Image<T>& src) {
 		return;
 	}
 }
-template void IntegerResample::apply(Image8&);
-template void IntegerResample::apply(Image16&);
-template void IntegerResample::apply(Image32&);
+template void IntegerResample::apply(Image8&)const;
+template void IntegerResample::apply(Image16&)const;
+template void IntegerResample::apply(Image32&)const;
 
 
 
 template<typename T>
-void Resize::apply(Image<T>& src) {
+void Resize::apply(Image<T>& src)const {
 
 	Image<T> temp(m_new_rows, m_new_cols, src.channels());
 
@@ -372,14 +372,14 @@ void Resize::apply(Image<T>& src) {
 	
 	temp.moveTo(src);
 }
-template void Resize::apply(Image8&);
-template void Resize::apply(Image16&);
-template void Resize::apply(Image32&);
+template void Resize::apply(Image8&)const;
+template void Resize::apply(Image16&)const;
+template void Resize::apply(Image32&)const;
 
 
 
 template<typename T>
-void Crop::apply(Image<T>& src) {
+void Crop::apply(Image<T>& src)const {
 
 	Image<T> temp(m_y2 - m_y1, m_x2 - m_x1, src.channels());
 
@@ -390,14 +390,27 @@ void Crop::apply(Image<T>& src) {
 
 	src = std::move(temp);
 }
-template void Crop::apply(Image8&);
-template void Crop::apply(Image16&);
-template void Crop::apply(Image32&);
+template void Crop::apply(Image8&)const;
+template void Crop::apply(Image16&)const;
+template void Crop::apply(Image32&)const;
 
 
+void HomographyTransformation::transformCoord(double& x, double& y, const HomographyMatrix& h, Interpolator interp) {
+
+	double yx = y * h(0, 1);
+	double yy = y * h(1, 1);
+	double yz = y * h(2, 1);
+
+	double x_s = x * h(0, 0) + yx + h(0, 2);
+	double y_s = x * h(1, 0) + yy + h(1, 2);
+	double zed = x * h(2, 0) + yz + h(2, 2);
+
+	x = x_s / zed;
+	y = y_s / zed;
+}
 
 template<typename T>
-void HomographyTransformation::apply(Image<T>& src) {
+void HomographyTransformation::apply(Image<T>& src)const {
 
 	Image<T> temp(src.rows(), src.cols(), src.channels());
 
@@ -407,23 +420,23 @@ void HomographyTransformation::apply(Image<T>& src) {
 #pragma omp parallel for
 		for (int y = 0; y < src.rows(); ++y) {
 
-			double yx = y * m_homography(0, 1);
-			double yy = y * m_homography(1, 1);
-			double yz = y * m_homography(2, 1);
+			double yx = y * m_homography(0, 1) + m_homography(0, 2);
+			double yy = y * m_homography(1, 1) + m_homography(1, 2);
+			double yz = y * m_homography(2, 1) + m_homography(2, 2);
 
 			for (int x = 0; x < src.cols(); ++x) {
-				double x_s = x * m_homography(0, 0) + yx + m_homography(0, 2);
-				double y_s = x * m_homography(1, 0) + yy + m_homography(1, 2);
-				double zed = x * m_homography(2, 0) + yz + m_homography(2, 2);
+				double x_s = x * m_homography(0, 0) + yx;
+				double y_s = x * m_homography(1, 0) + yy;
+				double z = x * m_homography(2, 0) + yz;
 
-				temp(x, y, ch) = m_interpolator.interpolatePixel(src, { x_s / zed, y_s / zed, ch });
+				temp(x, y, ch) = m_interpolator.interpolatePixel(src, { x_s / z, y_s / z, ch });
 			}
 		}
 	}
 
 	temp.moveTo(src);
 }
-template void HomographyTransformation::apply(Image8&);
-template void HomographyTransformation::apply(Image16&);
-template void HomographyTransformation::apply(Image32&);
+template void HomographyTransformation::apply(Image8&)const;
+template void HomographyTransformation::apply(Image16&)const;
+template void HomographyTransformation::apply(Image32&)const;
 

@@ -24,7 +24,8 @@ DialogToolbar::DialogToolbar(QWidget* parent, bool preview, bool apply_dd, bool 
 	
 	this->setAutoFillBackground(true);
 	QPalette pal = QPalette();
-	pal.setColor(QPalette::Window, Qt::lightGray);
+	//pal.setColor(QPalette::Window, Qt::gray);
+	pal.setColor(QPalette::Window, palette().color(QPalette::Button));
 	this->setPalette(pal);
 
 	this->move(0, parentWidget()->height() - m_toolbarHeight);
@@ -110,6 +111,7 @@ ProgressDialog::ProgressDialog(ProgressSignals* signal_object, QWidget* parent) 
 
 	QPalette pal;
 	pal.setBrush(QPalette::Highlight, QColor(69,0,128));
+	pal.setBrush(QPalette::Text, Qt::black);
 	this->setPalette(pal);
 
 
@@ -181,7 +183,7 @@ void TextDisplay::displayProgress(int progress) {
 	m_pte->insertPlainText("Progress: " + QString::number(progress) + "%");
 
 	if (progress == 100)
-		m_pte->insertPlainText("\n\n");
+		m_pte->insertPlainText("\n");
 
 	m_pte->ensureCursorVisible();
 }
@@ -204,18 +206,19 @@ void TextDisplay::displayPSFData(uint16_t star_nums, const PSF& psf) {
 
 ProcessDialog::ProcessDialog(const QString& name, const QSize& size, Workspace* parent_workspace, bool preview, bool apply_dd, bool apply) : m_name(name), m_workspace(parent_workspace), Dialog(parent_workspace) {
 
-	this->resize(size.width() + 2 * m_border_width, size.height() + DialogTitleBar::titleBarHeight() + DialogToolbar::toolbarHeight() + m_border_width);
 	this->setTitle(name);
-
-	drawArea()->setGeometry(QRect({ m_border_width, DialogTitleBar::titleBarHeight() }, size));
-
 	m_toolbar = new DialogToolbar(this, preview, apply_dd, apply);
-	m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom() + 1, size.width());
-	
-	
+	resizeDialog(size);
+	drawArea()->setGeometry(m_border_width, DialogTitleBar::titleBarHeight(), width() - 2 * m_border_width, height() - DialogTitleBar::titleBarHeight() - DialogToolbar::toolbarHeight() - m_border_width);
+	m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom() + 1, drawArea()->width());
+
 	connect(this, &ProcessDialog::processDropped, this, &ProcessDialog::apply, Qt::UniqueConnection);
+
 	m_toolbar->connectFunctions(this, &ProcessDialog::createDragInstance, &ProcessDialog::apply, &ProcessDialog::showPreview, &ProcessDialog::resetDialog);
-	connect(m_timer.get(), &QTimer::timeout, this, &ProcessDialog::applytoPreview, Qt::UniqueConnection);
+	
+	m_timer.setInterval(100);
+	m_timer.setSingleShot(true);
+	connect(&m_timer, &QTimer::timeout, this, &ProcessDialog::applytoPreview, Qt::UniqueConnection);
 
 	connect(m_workspace, &Workspace::imageWindowCreated, this, &ProcessDialog::onImageWindowCreated);
 	connect(m_workspace, &Workspace::imageWindowClosed, this, &ProcessDialog::onImageWindowClosed);
@@ -236,14 +239,6 @@ void ProcessDialog::enableSiblings_Subwindows(bool enable) {
 	QApplication::processEvents();
 }
 
-void ProcessDialog::resizeDialog(const QSize& size) {
-
-	auto s = size + QSize(2 * m_border_width, DialogTitleBar::titleBarHeight() + DialogToolbar::toolbarHeight() + m_border_width);
-	QDialog::resize(s);
-	//drawArea()->setGeometry(QRect({ m_border_width, DialogTitleBar::titleBarHeight() }, size));
-	//m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom() + 1, size.width());
-}
-
 bool ProcessDialog::isPreviewValid()const {
 
 	if (m_workspace->subWindowList().size() == 0)
@@ -256,19 +251,27 @@ bool ProcessDialog::isPreviewValid()const {
 }
 
 void ProcessDialog::changeHeightBy(int delta) {
-	resizeDialog({ drawArea()->width(), drawArea()->height() + delta });
+	resizeDialog(drawArea()->width(), drawArea()->height() + delta);
 }
 
 void ProcessDialog::connectCollapsableWidget(CollapsableWidget* cw) {
 
 	connect(cw, &CollapsableWidget::heightChanged, this, [this, cw](int delta) {
-		resizeDialog({ drawArea()->width(), drawArea()->height() + delta });
+		resizeDialog(drawArea()->width(), drawArea()->height() + delta);
 		for (auto child : drawArea()->children()) {
 			QWidget* w = dynamic_cast<QWidget*>(child);
 			if (w)
 				if (w->y() > cw->y())
 					w->move(w->x(), w->y() + delta);
 		} });
+}
+
+void ProcessDialog::resizeMethod(int w, int h) {
+
+	this->resize(w + 2 * m_border_width, h + DialogTitleBar::titleBarHeight() + DialogToolbar::toolbarHeight() + m_border_width);
+	titlebar()->resize(width());
+	drawArea()->setGeometry(m_border_width, DialogTitleBar::titleBarHeight(), width() - 2 * m_border_width, height() - DialogTitleBar::titleBarHeight() - DialogToolbar::toolbarHeight() - m_border_width);
+	m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom() + 1, drawArea()->width());
 }
 
 void ProcessDialog::removePreview() {
@@ -287,21 +290,6 @@ void ProcessDialog::createDragInstance() {
 	drag->exec(Qt::CopyAction | Qt::MoveAction);
 }
 
-void ProcessDialog::connectZoomWindow() {
-
-	auto ptr = imageRecast<>(m_workspace->currentSubWindow()->widget());
-	if (ptr->preview())
-		if (ptr->preview()->processType() == m_name)
-			if (ptr->zoomWindow())
-				ptr->zoomWindow()->connectZoomWindow2(this, &ProcessDialog::applytoPreview);
-}
-
-void ProcessDialog::onZoomWindowCreated() {
-
-	connectZoomWindow();
-	applytoPreview();
-}
-
 void ProcessDialog::resizeEvent(QResizeEvent* e) {
 
 	QDialog::resizeEvent(e);
@@ -310,17 +298,39 @@ void ProcessDialog::resizeEvent(QResizeEvent* e) {
 	m_toolbar->setGeometry(m_border_width, drawArea()->geometry().bottom() + 1, drawArea()->width());
 }
 
+void ProcessDialog::connectZoomWindow() {
+
+	auto ptr = imageRecast<>(m_workspace->currentSubWindow()->widget());
+	if (ptr->preview())
+		if (ptr->preview()->processType() == m_name)
+			if (ptr->zoomWindow())
+				ptr->zoomWindow()->connectZoomWindow(this, &ProcessDialog::applytoPreview);
+}
+
+void ProcessDialog::onZoomWindowCreated() {
+	connectZoomWindow();
+	applytoPreview();
+}
+
+void ProcessDialog::onZoomWindowClosed() {
+	applytoPreview();
+}
+
 void ProcessDialog::applytoPreview() {
 
 	if (m_preview == nullptr)
 		return;
 
 	if (!m_finished)
-		return m_timer->start(100);
+		return QTimer::singleShot(100, [this]() { this->applytoPreview(); });
+
+	//if (!m_finished)
+		//return m_timer->start(100);
 
 	m_finished = false;
 	applyPreview();
-	m_finished = true;
+	//running thread will cause this to run early
+	//m_finished = true;
 }
 
 void ProcessDialog::showPreviewWindow(bool ignore_zoomwindow, PreviewWindowBase* preview) {
@@ -383,6 +393,7 @@ void ProcessDialog::showPreviewWindow(bool ignore_zoomwindow, PreviewWindowBase*
 	//updates preview after apply
 	connect(iwptr, &ImageWindowBase::windowUpdated, this, &ProcessDialog::applytoPreview, Qt::UniqueConnection);
 	connect(iwptr->preview(), &PreviewWindowBase::windowClosed, this, &ProcessDialog::removePreview, Qt::UniqueConnection);
+	connect(m_preview, &PreviewWindowBase::windowUpdated, this, [this]() { m_finished = true; });
 
 	iwptr->preview()->setTitle(iwptr->name() + " Preview: " + name());
 	iwptr->preview()->setProcessType(name());
@@ -390,13 +401,16 @@ void ProcessDialog::showPreviewWindow(bool ignore_zoomwindow, PreviewWindowBase*
 	if (!ignore_zoomwindow) {
 		connectZoomWindow();
 		connect(iwptr, &ImageWindowBase::zoomWindowCreated, this, &ProcessDialog::onZoomWindowCreated, Qt::UniqueConnection);
-		connect(iwptr, &ImageWindowBase::zoomWindowClosed, this, &ProcessDialog::applytoPreview, Qt::UniqueConnection);
+		connect(iwptr, &ImageWindowBase::zoomWindowClosed, this, &ProcessDialog::onZoomWindowClosed, Qt::UniqueConnection);
 	}
-
+	//else
 	applytoPreview();
 }
 
-void ProcessDialog::closeEvent(QCloseEvent* close) {
+void ProcessDialog::closeEvent(QCloseEvent* e) {
+
+	if (!m_finished)
+		return e->ignore();
 
 	for (auto sw : m_workspace->subWindowList()) {
 
@@ -428,5 +442,5 @@ void ProcessDialog::closeEvent(QCloseEvent* close) {
 	}
 
 	emit windowClosed();
-	close->accept();
+	e->accept();
 }

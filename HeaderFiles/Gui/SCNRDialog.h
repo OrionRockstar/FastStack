@@ -15,7 +15,7 @@ class SCNRDialog : public ProcessDialog {
 	CheckBox* m_preserve_lightness_cb = nullptr;
 
 public:
-	SCNRDialog(QWidget* parent);
+	SCNRDialog(Workspace* parent);
 
 private:
 	void addAmountInputs();

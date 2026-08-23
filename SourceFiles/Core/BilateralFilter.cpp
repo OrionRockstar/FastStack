@@ -36,7 +36,7 @@ static std::vector<uint8_t> generateMask(size_t dim, bool circular) {
 }
 
 template<typename T>
-void BilateralFilter::apply(Image<T>& img) {
+void BilateralFilter::apply(Image<T>& img)const {
 
 	Image<T> temp(img.rows(), img.cols(), img.channels());
 
@@ -86,9 +86,9 @@ void BilateralFilter::apply(Image<T>& img) {
 
 	temp.moveTo(img);
 }
-template void BilateralFilter::apply(Image8&);
-template void BilateralFilter::apply(Image16&);
-template void BilateralFilter::apply(Image32&);
+template void BilateralFilter::apply(Image8&)const;
+template void BilateralFilter::apply(Image16&)const;
+template void BilateralFilter::apply(Image32&)const;
 
 
 template<typename T>

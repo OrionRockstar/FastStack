@@ -1,40 +1,11 @@
 #include "pch.h"
 #include "FastStack.h"
+#include "windows.h"
 
-class DarkPalette : public QPalette {
-public:
-    DarkPalette() {
-        this->setColor(QPalette::Window, QColor(39, 39, 39));
-        //this->setColor(QPalette::Inactive, QPalette::Window, QColor(69, 69, 69));
-        //this->setColor(QPalette::Disabled, QPalette::Window, QColor(69, 69, 69));
-
-        this->setColor(QPalette::Text, Qt::black);
-
-        this->setColor(QPalette::WindowText, Qt::white);
-        this->setColor(QPalette::Button, QColor(128, 128, 128));
-        this->setColor(QPalette::ButtonText, Qt::black);
-
-
-        this->setColor(QPalette::Disabled, QPalette::Base, QColor(96, 96, 96));
-        this->setColor(QPalette::Active, QPalette::Base, QColor(169, 169, 169));
-        this->setColor(QPalette::Inactive, QPalette::Base, QColor(169, 169, 169));
-        this->setColor(QPalette::Disabled, QPalette::Text, QColor(128, 128, 128));
-
-        this->setColor(QPalette::Highlight, QColor(69, 69, 69));
-
-        this->setColor(QPalette::ToolTipBase, QColor(126, 126, 126));
-        this->setColor(QPalette::Light, QColor(169,169,169));
-        //this->setColor(QPalette::ToolTipText, Qt::white);
-
-        //this->setColor(QPalette::Disabled, QPalette::Text, Qt::black);
-        //this->setColor(QPalette::Active, QPalette::Text, Qt::white);
-        //this->setColor(QPalette::Inactive, QPalette::Text, Qt::white);
-    }
-
-};
 
 int main(int argc, char *argv[])
 {
+    SetConsoleOutputCP(CP_UTF8);
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::Round);
     //QGuiApplication::setAttribute(Qt::AA_DisableHighDpiScaling);
 
@@ -53,20 +24,26 @@ int main(int argc, char *argv[])
     //for (auto it = std::sregex_iterator(test.begin(), test.end(), reg); it != std::sregex_iterator(); ++it)
         //std::cout << std::smatch(*it).str() << "\n";
 
+    //std::cout << argc << "\n";
+
     qputenv("QT_SCALE_FACTOR", "1");
     //qputenv("QT_AUTO_SCREEN_SCALE_FACTOR", "1");
     //argv[1] = 'darkmode';
-    QApplication a(argc, argv);
-    QFont font = a.font();
-    font.setPixelSize(15);
-    a.setFont(font);
+    FastStack a(argc, argv);
+    //QFont font = a.font();
+    //font.setPixelSize(15);
+    //a.setFont(font);
+
+    //std::cout << argv[1]<<"\n";
+
+    //if (argc > 1)
+        //QString initialFile = QString::fromLocal8Bit(argv[1]);
     //a.setStyle("darkmode");
-    //QPalette dp;
 
-    //DarkPalette dp;
-
-    a.setPalette(DarkPalette());
-    FastStack w;
-    w.show();
+    //MainWindow w;
+    //w.show();
+    //if (argc > 1)
+        //w.openFile(argv[1]);
+    //w.workspace()->drop
     return a.exec();
 }

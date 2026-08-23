@@ -24,3 +24,9 @@ public:
 	template<typename T>
 	void apply(Image<T>& img)const;
 };
+
+
+class Invert {
+	template<typename T>
+	static void apply(Image<T>& img);
+};

@@ -102,6 +102,7 @@ private:
 class PushButton : public QPushButton {
 
 protected:
+	bool m_pressed = false;
 	float m_opacity = 1.0f;
 	QColor m_hover_color = Qt::blue;
 
@@ -114,20 +115,19 @@ public:
 
 	void setMouseHoverColor(const QColor& color = Qt::blue) { m_hover_color = color; }
 
-private:
-	void mousePressEvent(QMouseEvent* e);
-
-	void mouseMoveEvent(QMouseEvent* e);
-
-	void mouseReleaseEvent(QMouseEvent* e);
-
 protected:
-	virtual void paintEvent(QPaintEvent* e) override;
+	virtual void mousePressEvent(QMouseEvent* e)override;
+
+	virtual void mouseReleaseEvent(QMouseEvent* e)override;
+
+	virtual void paintEvent(QPaintEvent* e)override;
 };
 
 
 
 class FlatPushButton : public PushButton {
+
+	bool m_mouse_over = false;
 
 public:
 	FlatPushButton(const QString& text, QWidget* parent = nullptr);
@@ -138,6 +138,48 @@ private:
 	void enterEvent(QEnterEvent* e);
 
 	void leaveEvent(QEvent* e);
+
+protected:
+	virtual void paintEvent(QPaintEvent* e) override;
+};
+
+
+
+class LinkButton : public PushButton {
+
+public:
+	enum class Orientation {
+		horizontal,
+		vertical,
+		diagonol
+	};
+
+	enum class State {
+		linked,
+		unlinked
+	};
+
+private:
+	Orientation m_orientation = Orientation::vertical;
+	bool m_mouse_over = false;
+	bool m_enable_hover_highlight = false;
+	QColor m_hover_color = { 169,69,255,169 };
+
+public:
+	LinkButton(QWidget* parent = nullptr);
+
+	Orientation orientation()const { return m_orientation; }
+
+	void setOrientation(Orientation orientation) { m_orientation = orientation; update(); }
+
+	void enableHoverHighlight(bool enable) { m_enable_hover_highlight = enable; update(); }
+
+private:
+	void enterEvent(QEnterEvent* e)override;
+
+	void leaveEvent(QEvent* e)override;
+
+	void paintEvent(QPaintEvent* e) override;
 };
 
 
@@ -150,6 +192,8 @@ private:
 
 	static const int m_titlebar_height = 28;
 	const int m_button_dim = 20;
+
+	QLinearGradient m_gradient;
 
 	const QPixmap pm = QApplication::windowIcon().pixmap(22, 22);
 
@@ -205,9 +249,10 @@ private:
 	QSize m_min_size;
 	QSizeGrip* m_sg = nullptr;
 
-protected:
-	QTimer* m_timer = nullptr;
+//protected:
+	QTimer* m_action_timer = nullptr;
 
+protected:
 	QSize m_default_size = QSize(100, 100);
 
 	const double m_default_opacity = 0.975;
@@ -236,33 +281,41 @@ public:
 
 	void setOpacity(double opacity) { m_titlebar->setOpacity(m_opacity = opacity); setWindowOpacity(opacity); update(); }
 
+	QWidget* drawArea()const { return m_draw_area; }
+
+	void resizeDialog(int w, int h) { resizeMethod(w, h); }
+
+	void resizeDialog(const QSize& size) { resizeMethod(size.width(), size.height()); }
+
 signals:
 	void windowClosed();
 
 	void windowCreated();
 
 protected:
+	using QDialog::resize;
+
 	void setDefaultSize(const QSize& size);
 
-	virtual void resizeDialog(int w, int h);
+	virtual void resizeMethod(int w, int h);
 
 	DialogTitleBar* titlebar()const { return m_titlebar; }
 
-	QWidget* drawArea()const { return m_draw_area; }
+	virtual bool eventFilter(QObject* obj, QEvent* e)override;
 
-	virtual void resizeEvent(QResizeEvent* e);
+	virtual void closeEvent(QCloseEvent* e)override;
 
-	virtual void closeEvent(QCloseEvent* e);
+	virtual void resizeEvent(QResizeEvent* e)override;
 
-	void mousePressEvent(QMouseEvent* e);
+private:
+	void mousePressEvent(QMouseEvent* e)override;
 
-	void mouseMoveEvent(QMouseEvent* e);
+	void mouseMoveEvent(QMouseEvent* e)override;
 
-	void mouseReleaseEvent(QMouseEvent* e);
+	void mouseReleaseEvent(QMouseEvent* e)override;
 
-	void paintEvent(QPaintEvent* e);
-
-	virtual bool eventFilter(QObject* obj, QEvent* e);
+protected:
+	virtual void paintEvent(QPaintEvent* e)override;
 };
 
 
@@ -281,6 +334,17 @@ signals:
 
 	void windowCreated();
 };*/
+class CenteredText : public QProxyStyle {
+public:
+	CenteredText(QStyle* style = nullptr) : QProxyStyle(style) {}
+
+private:
+	void drawItemText(QPainter* painter, const QRect& rect, int flags, const QPalette& pal, bool enabled, const QString& text, QPalette::ColorRole textRole = QPalette::NoRole) const override {
+
+		QProxyStyle::drawItemText(painter, rect, Qt::AlignCenter, pal, enabled, text);
+	}
+};
+
 
 
 inline void addLabel(const QWidget* widget, QLabel* label, int spaces = 3) {
@@ -299,7 +363,7 @@ inline void addLabel(const QWidget* widget, QLabel* label, int spaces = 3) {
 class CheckablePushButton : public PushButton {
 
 protected:
-	QColor m_hover_color = QColor(89,89,89);//Qt::blue;
+	QColor m_hover_color = Qt::blue;
 
 public:
 	CheckablePushButton(const QString& text, QWidget* parent = nullptr);
@@ -366,6 +430,7 @@ class IntLineEdit : public LineEdit {
 private:
 	int m_default = 0;
 
+
 public:
 	IntLineEdit(int default_value, IntValidator* validator, QWidget* parent = nullptr);
 
@@ -376,6 +441,9 @@ public:
 	void setValue(int value);
 
 	void reset();
+
+protected:
+	virtual void paintEvent(QPaintEvent* e)override;
 };
 
 
@@ -408,6 +476,9 @@ public:
 	void addTrailingZeros();
 
 	void reset();
+
+protected:
+	virtual void paintEvent(QPaintEvent* e)override;
 };
 
 
@@ -451,9 +522,13 @@ private:
 
 class Slider : public QSlider {
 
+	bool handle_active = false;
+	bool mouse_over = false;
+	QRect m_handle_rect;
+
 	QPen m_pen = QPen(QColor(123, 0, 216), 1.5);
+	QPen m_pressed_pen = QPen(QColor(0, 169, 216), 1.5);
 	QBrush m_brush = QBrush({ 39,39,39 });
-	bool m_sunken = false;
 
 public:
 	Slider(QWidget* parent = nullptr, Qt::Orientation orientation = Qt::Horizontal);
@@ -464,12 +539,14 @@ public:
 
 	QRect handleRect()const;
 
-protected:
+private:
 	void drawHandle(QPainter& p, QStyleOptionSlider& opt);
 
 	bool event(QEvent* e);
 
-	void paintEvent(QPaintEvent* event);
+	void mousePressEvent(QMouseEvent* e)override;
+
+	void paintEvent(QPaintEvent* e)override;
 };
 
 
@@ -509,7 +586,7 @@ public:
 
 	void setSliderValue(int value) { m_slider->setValue(value); }
 
-	void setSliderAttributes(int min, int max, int single_step = 1, int page_step = 0);
+	void setSliderAttributes(int min, int max, int single_step = 1, int page_step = 10);
 
 	void setSliderWidth(int w) { m_slider->resize(w, m_slider->style()->pixelMetric(QStyle::PM_SliderThickness)); }
 
@@ -680,17 +757,22 @@ private:
 
 
 
-struct ComboBox : public QComboBox {
+struct ComboBox : QComboBox {
+
 	ComboBox(QWidget* parent = nullptr);
 
 	void setWidth(int w);
+
+	void showPopup()override;
+
+protected:
+	void paintEvent(QPaintEvent* e)override;
 };
 
 
 
-class SpinBox : public QSpinBox {
+struct SpinBox : QSpinBox {
 
-public:
 	SpinBox(QWidget* parent = nullptr);
 
 	SpinBox(int value, int min, int max, QWidget* parent = nullptr);
@@ -787,6 +869,8 @@ public:
 	}
 
 signals:
+	void toggled(bool);
+
 	void clicked(bool check);
 
 	void heightChanged(int delta);
@@ -805,6 +889,96 @@ private:
 	void resizeEvent(QResizeEvent* e);
 
 	void paintEvent(QPaintEvent* e);
+};
+
+
+
+class SwitchWidget : public QWidget {
+	Q_OBJECT
+
+public:
+	enum class State : uint8_t {
+		OFF,
+		ON
+	};
+
+private:
+	class Handle : public QWidget {
+
+	public:
+		Handle(int radius, QWidget* parent = nullptr);
+
+	private:
+		void paintEvent(QPaintEvent* e);
+	};
+
+	State m_state = State::OFF;
+	Handle* m_handle = nullptr;
+	QPropertyAnimation* m_animation = nullptr;
+
+	void setState(State state);
+
+public:
+	SwitchWidget(QWidget* parent = nullptr);
+
+	State state()const { return m_state; }
+
+	void turnOn() { setState(State::ON); }
+
+	void turnOff() { setState(State::OFF); }
+
+	bool isOn()const { return (state() == State::ON); }
+
+	bool isOff()const { return (state() == State::OFF); }
+
+signals:
+	void stateChanged(State state);
+
+private:
+	void mouseReleaseEvent(QMouseEvent* e)override;
+
+	void paintEvent(QPaintEvent* e)override;
+};
+
+
+
+class ScrollArea : public QScrollArea {
+
+	const int m_scrollbar_thickness = style()->pixelMetric(QStyle::PixelMetric::PM_ScrollBarExtent);
+
+public:
+	ScrollArea(QWidget* parent = nullptr);
+
+	void setOpacity(qreal opacity);
+
+	int scrollbarThickness()const { return m_scrollbar_thickness; }
+
+	QSize viewportSize()const {
+
+		int dr = (isHorizontalScrollBarOn()) ? horizontalScrollBar()->height() : 0;
+		int dc = (isVerticalScrollBarOn()) ? verticalScrollBar()->width() : 0;
+
+		return QSize(width() - dc, height() - dr);
+	}
+
+	bool isHorizontalScrollBarOn()const { return (horizontalScrollBarPolicy() == Qt::ScrollBarAlwaysOn); }
+
+	bool isVerticalScrollBarOn()const { return (verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOn); }
+
+	bool isHorizontalScrollBarOff()const { return (horizontalScrollBarPolicy() == Qt::ScrollBarAlwaysOff); }
+
+	bool isVerticalScrollBarOff()const { return (verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff); }
+
+	void showVerticalScrollBar() { setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn); }
+
+	void hideVerticalScrollBar() { setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff); }
+
+	void showHorizontalScrollBar() { setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn); }
+
+	void hideHorizontalScrollBar() { setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); }
+
+protected:
+	virtual void wheelEvent(QWheelEvent* e)override { e->ignore(); }
 };
 
 
@@ -831,54 +1005,15 @@ public:
 
 
 
-/*class FileSelection : public QWidget {
-
-	std::vector<std::filesystem::path> m_paths;
-
-	QPushButton* m_add_files_pb;
-	QPushButton* m_remove_file_pb;
-	QPushButton* m_clear_list_pb;
-
-	QListWidget* m_file_list_view;
-
-	QString m_typelist =
-		"FITS file(*.fits *.fts *.fit);;"
-		"XISF file(*.xisf);;"
-		"TIFF file(*.tiff *.tif);;";
-
-public:
-	FileSelection(QWidget* parent = nullptr);
-
-private:
-	void dragEnterEvent(QDragEnterEvent* event);
-
-	void dropEvent(QDropEvent* event);
-
-	bool isValidFileType(const QString& path);
-
-	void onAddFiles();
-
-	void onRemoveFile();
-
-public:
-	void onClearList();
-
-	const std::vector<std::filesystem::path>& FilePaths()const { return m_paths; }
-};*/
-
 
 
 class GraphicsScene : public QGraphicsScene {
 	Q_OBJECT
 
 private:
-	std::array<QGraphicsLineItem*, 2> m_cursor_lines = { nullptr,nullptr };
 	QPen m_cursor_pen;
 	QColor m_cursor_color = { 150,69,255 };
-
-public:
-signals:
-	void cursorLeave();
+	QPoint m_cursor_pos = {-1,-1};
 
 public:
 	GraphicsScene(const QRectF& scene_rect, QObject* parent = nullptr);
@@ -887,17 +1022,12 @@ public:
 
 	void setCursorThickness(int t) { m_cursor_pen.setWidth(t); }
 
-	virtual void clearScene(bool draw_grid = true);
-
+	QPoint cursorPos()const { return m_cursor_pos; }
+	
+signals:
+	void cursorLeave();
 protected:
-	void drawCursor(const QPoint& p);
-
-	void removeCursor();
-
-	void moveCursor(const QPoint& dst);
-
-	//protected:
-	virtual void drawGrid() {}
+	virtual void drawForeground(QPainter* painter, const QRectF& rect) override;
 
 	virtual void mouseMoveEvent(QGraphicsSceneMouseEvent* e) override;
 

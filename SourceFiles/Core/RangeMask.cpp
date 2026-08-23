@@ -3,7 +3,7 @@
 #include "GaussianFilter.h"
 
 template <typename T>
-Image<T> RangeMask::generateMask(const Image<T>& img) {
+Image<T> RangeMask::generateMask(const Image<T>& img)const {
 
     int channels = (m_lightness && img.channels() == 3) ? 1 : img.channels();
     Image<T> mask(img.rows(), img.cols(), channels);
@@ -57,12 +57,12 @@ Image<T> RangeMask::generateMask(const Image<T>& img) {
 
     return mask;
 }
-template Image8 RangeMask::generateMask(const Image8&);
-template Image16 RangeMask::generateMask(const Image16&);
-template Image32 RangeMask::generateMask(const Image32&);
+template Image8 RangeMask::generateMask(const Image8&)const;
+template Image16 RangeMask::generateMask(const Image16&)const;
+template Image32 RangeMask::generateMask(const Image32&)const;
 
 template <typename T>
-void RangeMask::generateMask_overwrite(Image<T>& img) {
+void RangeMask::generateMask_overwrite(Image<T>& img)const {
 
 	int channels = (m_lightness && img.channels() == 3) ? 1 : img.channels();
 
@@ -117,6 +117,6 @@ void RangeMask::generateMask_overwrite(Image<T>& img) {
 
 	mask.moveTo(img);
 }
-template void RangeMask::generateMask_overwrite(Image8&);
-template void RangeMask::generateMask_overwrite(Image16&);
-template void RangeMask::generateMask_overwrite(Image32&);
+template void RangeMask::generateMask_overwrite(Image8&)const;
+template void RangeMask::generateMask_overwrite(Image16&)const;
+template void RangeMask::generateMask_overwrite(Image32&)const;

@@ -115,7 +115,7 @@ void GaussianFilter::apply(Image<T>& img)const {
 
 	Image32 temp(img.rows(), img.cols());
 
-	std::vector<float> gaussian_kernel = buildGaussianKernel_1D(m_kernel_dim, m_sigma);
+	const std::vector<float> gaussian_kernel = buildGaussianKernel_1D(m_kernel_dim, m_sigma);
 
 	PixelWindow window(m_kernel_dim);
 

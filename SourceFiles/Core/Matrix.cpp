@@ -79,7 +79,7 @@ double Matrix::determinant()const {
         return 0.0;
 
     Matrix d(rows(), cols());
-    memcpy(&d.data[0], &data[0], data.size() * 8);
+    memcpy(&d.m_data[0], &m_data[0], m_data.size() * 8);
 
     for (int row = 0; row < rows(); ++row) {
 

@@ -20,6 +20,8 @@ signals:
 
 	void actionFinished();
 
+	void clearUndoHistory();
+
 private:
 	void action();
 

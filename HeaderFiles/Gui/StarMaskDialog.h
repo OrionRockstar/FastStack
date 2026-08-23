@@ -5,7 +5,8 @@
 #include "SpecializedWidgets.h"
 
 class StarMaskDialog : public ProcessDialog {
-
+	Q_OBJECT
+private:
 	StarMask m_sm;
 
 	StarInputs::Threshold* m_threshold_inp = nullptr;
@@ -19,6 +20,12 @@ class StarMaskDialog : public ProcessDialog {
 
 public:
 	StarMaskDialog(Workspace* parent);
+
+private: 
+signals:
+	void image8(Image8 img, QString name);
+	void image16(Image16 img, QString name);
+	void imagef(Image32 img, QString name);
 
 private:
 	void addGaussianBlurInputs();

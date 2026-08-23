@@ -13,12 +13,15 @@ Image<T>::Image(int rows, int cols, int ch) :m_rows(rows), m_cols(cols), m_chann
 
 	m_data = std::make_unique<T[]>(rows * cols * ch);
 
+	T min, max;
+
 	if (m_channels == 3) {
 		m_red = m_data.get();
 		m_green = m_data.get() + m_pixel_count;
 		m_blue = m_data.get() + 2 * m_pixel_count;
 	}
-
+	else
+		m_red = m_green = m_blue = m_data.get();
 }
 
 template<typename T>
@@ -32,8 +35,6 @@ Image<T>::Image(const Image<T>& other) {
 	m_pixel_count = other.m_pixel_count;
 	m_total_pixel_count = other.m_total_pixel_count;
 
-	//homography = other.homography;
-	//
 	m_data = std::make_unique<T[]>(m_total_pixel_count);
 	memcpy(m_data.get(), other.m_data.get(), m_total_pixel_count * sizeof(T));
 
@@ -42,6 +43,8 @@ Image<T>::Image(const Image<T>& other) {
 		m_green = m_data.get() + m_pixel_count;
 		m_blue = m_data.get() + 2 * m_pixel_count;
 	}
+	else
+		m_red = m_green = m_blue = m_data.get();
 }
 
 template<typename T>
@@ -157,7 +160,7 @@ template<typename T>
 uint32_t Image<T>::computeClippedPxCount(int ch)const {
 
 	uint32_t count = 0;
-	for (auto pixel : image_channel(*this, ch))
+	for (auto pixel : this->channel(ch))
 		if (!isClipped(pixel))
 			count++;
 
@@ -169,7 +172,7 @@ T Image<T>::computeMax_clipped(int ch)const {
 
 	T max = std::numeric_limits<T>::min();
 
-	for (T pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 
 		if (isClipped(pixel))
 			continue;
@@ -186,7 +189,7 @@ T Image<T>::computeMin_clipped(int ch)const {
 
 	T min = std::numeric_limits<T>::max();
 
-	for (const T& pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 		if (isClipped(pixel))
 			continue;
 		if (pixel < min)
@@ -202,7 +205,7 @@ float Image<T>::computeMean_Clipped(int ch)const {
 	double sum = 0;
 	int count = 0;
 
-	for (T pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 		if (isClipped(pixel))
 			continue;
 		sum += pixel;
@@ -218,7 +221,7 @@ float Image<T>::computeStdDev_Clipped(int ch, float mean)const {
 	double d, var = 0;
 	int count = 0;
 
-	for (const T& pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 		if (isClipped(pixel))
 			continue;
 		d = pixel - mean;
@@ -235,7 +238,7 @@ float Image<T>::computeAvgDev_Clipped(int ch, T median)const {
 	double sum = 0;
 	int count = 0;
 
-	for (const T& pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 		if (isClipped(pixel))
 			continue;
 		sum += fabs(pixel - median);
@@ -251,7 +254,7 @@ void Image<T>::computeMinMax(T& min, T& max, int ch)const {
 	max = std::numeric_limits<T>::min();
 	min = std::numeric_limits<T>::max();
 
-	for (T pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 		if (pixel > max)
 			max = pixel;
 		else if (pixel < min)
@@ -267,7 +270,7 @@ T Image<T>::computeMax(int ch, bool clip)const {
 
 	T max = std::numeric_limits<T>::min();
 
-	for (T pixel : image_channel(*this, ch))
+	for (T pixel : this->channel(ch))
 		if (pixel > max)
 			max = pixel;
 
@@ -282,7 +285,7 @@ T Image<T>::computeMin(int ch, bool clip)const {
 
 	T min = std::numeric_limits<T>::max();
 
-	for (T pixel : image_channel(*this, ch))
+	for (T pixel : this->channel(ch))
 		if (pixel < min)
 			min = pixel;
 
@@ -297,7 +300,7 @@ float Image<T>::computeMean(int ch, bool clip)const {
 
 	double sum = 0;
 
-	for (T pixel : image_channel(*this, ch))
+	for (T pixel : this->channel(ch))
 		sum += pixel;
 
 	return (pxCount() != 0) ? sum / pxCount() : 0;
@@ -329,7 +332,7 @@ float Image<T>::computeStdDev(int ch, float mean, bool clip)const {
 
 	double d, var = 0;
 
-	for (T pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 		d = double(pixel) - mean;
 		var += d * d;
 	}
@@ -353,7 +356,7 @@ float Image<T>::computeAvgDev(int ch, T median, bool clip)const {
 
 	double sum = 0;
 
-	for (T pixel : image_channel(*this, ch))
+	for (T pixel : this->channel(ch))
 		sum += fabs(pixel - median);
 
 	return (pxCount() != 0) ? sum / pxCount() : 0;
@@ -409,7 +412,7 @@ float Image<T>::computeBWMV(int ch, T median, bool clip)const {
 	double Y, a;
 	int count = 0;
 
-	for (T pixel : image_channel(*this, ch)) {
+	for (T pixel : this->channel(ch)) {
 
 		if (clip && isClipped(pixel)) continue;
 

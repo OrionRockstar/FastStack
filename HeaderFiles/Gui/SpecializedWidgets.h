@@ -129,7 +129,9 @@ public:
 
 
 class StackingCollapsable : public CollapsableWidget {
+	Q_OBJECT
 
+private:
 	ImageStacking* m_is;
 
 	int combow_width = 225;
@@ -156,6 +158,9 @@ public:
 	void setWidth(int w) override;
 
 	void reset();
+
+signals:
+	void rejectionSelected(bool);
 
 private:
 	void addIntegrationCombo();

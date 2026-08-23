@@ -97,7 +97,7 @@ void FileSelectionDialog::addMasterFrameSelection() {
 	add_dark_pb->setFixedWidth(bw);
 
 	auto dark = [this]() {
-		QString file = QFileDialog::getOpenFileName(this, tr("Master Dark"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_masterfile_typelist);
+		QString file = QFileDialog::getOpenFileName(this, tr("Master Dark"), QString(), m_masterfile_typelist);
 		if (!file.isEmpty())
 			m_dark_le->setText(file);
 		};
@@ -111,7 +111,7 @@ void FileSelectionDialog::addMasterFrameSelection() {
 	add_flat_pb->setFixedWidth(bw);
 
 	auto flat = [this]() {
-		QString file = QFileDialog::getOpenFileName(this, tr("Master Flat"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_masterfile_typelist);
+		QString file = QFileDialog::getOpenFileName(this, tr("Master Flat"), QString(), m_masterfile_typelist);
 		if (!file.isEmpty())
 			m_flat_le->setText(file);
 		};
@@ -143,6 +143,13 @@ ImageStackingDialog::ImageStackingDialog(Workspace* parent): FileSelectionDialog
 	m_stacking_cw->collapse();
 	connectCollapsableWidget(m_stacking_cw);
 
+	m_rejection_cb = new CheckBox("Generate\nRejection\nMaps", drawArea());
+	m_rejection_cb->move(425, 140);
+	m_rejection_cb->setStyle(new CenteredText(m_rejection_cb->style()));
+	m_rejection_cb->setDisabled(true);
+	connect(m_stacking_cw, &StackingCollapsable::rejectionSelected, this, [this](bool v) { m_rejection_cb->setEnabled(v); });
+	connect(m_rejection_cb, &QCheckBox::toggled, this, [this](bool v) { m_iip.setGenerateRejectionMaps(v); });
+
 	this->show();
 }
 
@@ -166,6 +173,7 @@ void ImageStackingDialog::resetDialog() {
 	m_iip.reset();
 	m_stardetection_cw->reset();
 	m_stacking_cw->reset();
+	m_rejection_cb->setChecked(false);
 }
 
 void ImageStackingDialog::apply() {
@@ -228,6 +236,12 @@ DrizzleIntegrationDialog::DrizzleIntegrationDialog(Workspace* parent) : FileSele
 	m_scale_factor_sb->addLabel(new QLabel("Scale Factor:   ", drawArea()));
 	connect(m_scale_factor_sb, &QSpinBox::valueChanged, this, [this](int v) { m_dip.drizzle().setScaleFactor(v); });
 
+	m_rejection_cb = new CheckBox("Include\nRejection\nMaps", drawArea());
+	m_rejection_cb->move(425, 140);
+	m_rejection_cb->setStyle(new CenteredText(m_rejection_cb->style()));
+	m_rejection_cb->setChecked(true);
+	connect(m_rejection_cb, &CheckBox::clicked, this, [this](bool v) { m_dip.includeRejectionMaps(v); });
+
 	this->show();
 }
 
@@ -239,6 +253,14 @@ void DrizzleIntegrationDialog::showTextDisplay() {
 		connect(m_dip.processSignals(), &ProcessSignals::text, m_text, &TextDisplay::displayText);
 		connect(m_dip.processSignals(), &ProcessSignals::progress, m_text, &TextDisplay::displayProgress);
 	}
+}
+
+void DrizzleIntegrationDialog::resetDialog() {
+
+	m_dip = DrizzleIntegrationProcesss();
+	m_rejection_cb->setChecked(true);
+	m_dropsize_inp->reset();
+	m_scale_factor_sb->setValue(m_dip.drizzle().scaleFactor());
 }
 
 void DrizzleIntegrationDialog::apply() {

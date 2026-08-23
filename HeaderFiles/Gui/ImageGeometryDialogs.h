@@ -199,17 +199,6 @@ private:
 
 
 
-class LinkButton : public PushButton {
-
-public:
-	LinkButton(QWidget* parent = nullptr);
-
-private:
-	void paintEvent(QPaintEvent* e) override;
-};
-
-
-
 class ResizeDialog : public ProcessDialog {
 
 	Resize m_rs;
@@ -262,7 +251,7 @@ private:
 
 	void onImageWindowClosed()override;
 
-	void imageSelection(int index);
+	void imageSelection(int);
 
 	void unitSelection(int index);
 
@@ -284,7 +273,7 @@ class HomographyTransformationDialog :public ProcessDialog {
 	std::array<DoubleLineEdit*, 9> m_le_array;
 
 public:
-	HomographyTransformationDialog(QWidget* parent = nullptr);
+	HomographyTransformationDialog(Workspace* parent = nullptr);
 
 private:
 	void onEditingFinished();

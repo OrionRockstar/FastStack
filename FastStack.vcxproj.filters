@@ -29,9 +29,6 @@
     <QtUic Include="FastStack.ui">
       <Filter>Form Files</Filter>
     </QtUic>
-    <QtMoc Include="FastStack.h">
-      <Filter>Header Files</Filter>
-    </QtMoc>
     <ClCompile Include="FastStack.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -73,7 +70,7 @@
     <ClCompile Include="SourceFiles\ImageWindow.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\MenuBar.cpp">
+    <ClCompile Include="SourceFiles\Gui\MenuBar.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
@@ -103,7 +100,7 @@
     <ClCompile Include="SourceFiles\Core\MorphologicalTransformation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\ImageCalibration.cpp">
+    <ClCompile Include="SourceFiles\Core\ImageCalibration.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\ImageStacking.cpp">
@@ -145,7 +142,7 @@
     <ClCompile Include="SourceFiles\Core\ChannelCombination.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\FastStackToolBar.cpp">
+    <ClCompile Include="SourceFiles\Gui\ToolBar.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\StarMask.cpp">
@@ -154,7 +151,7 @@
     <ClCompile Include="SourceFiles\Core\Binerize.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\Core\StarAlignment.cpp">
+    <ClCompile Include="SourceFiles\StarAlignment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\ImageIntegrationProcess.cpp">
@@ -256,13 +253,46 @@
     <ClCompile Include="SourceFiles\Gui\NoiseReductionDialog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SpecializedWidgets.cpp">
+    <ClCompile Include="SourceFiles\Gui\SpecializedWidgets.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\Sharpen.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Gui\SharpenDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Gui\CalibrationCombinationDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\ImageStackingFiles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Core\BitImage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\UndoCommand.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Core\Maths.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Core\MaskedStretch.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Gui\MaskedStretchDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Gui\MainWindow.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Core\RawImage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ImageCaptureDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Camera.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -315,7 +345,7 @@
     <ClInclude Include="HeaderFiles\Core\MorphologicalTransformation.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HeaderFiles\ImageCalibration.h">
+    <ClInclude Include="HeaderFiles\Core\ImageCalibration.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="HeaderFiles\ImageFileReader.h">
@@ -333,7 +363,7 @@
     <ClInclude Include="HeaderFiles\Core\LRGBCombination.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HeaderFiles\FastStackToolBar.h">
+    <ClInclude Include="HeaderFiles\Gui\ToolBar.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="HeaderFiles\Core\StarMask.h">
@@ -423,9 +453,6 @@
     <ClInclude Include="HeaderFiles\Core\ColorSaturation.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HeaderFiles\Gui\StarMaskDialog.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="HeaderFiles\Gui\GaussianFilterDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -468,9 +495,39 @@
     <ClInclude Include="HeaderFiles\Gui\SharpenDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="HeaderFiles\Gui\CalibrationCombinationDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\ImageStackingFiles.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\BitImage.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\MaskedStretch.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Gui\MaskedStretchDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\Pixel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="FastStack.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\RawImage.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Cursors.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Camera.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <QtMoc Include="HeaderFiles\MenuBar.h">
+    <QtMoc Include="HeaderFiles\Gui\MenuBar.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\ImageWindow.h">
@@ -485,7 +542,7 @@
     <QtMoc Include="HeaderFiles\Gui\Workspace.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="HeaderFiles\Core\StarAlignment.h">
+    <QtMoc Include="HeaderFiles\StarAlignment.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\Gui\ImageStackingDialog.h">
@@ -539,10 +596,22 @@
     <QtMoc Include="HeaderFiles\Gui\NoiseReductionDialog.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="SpecializedWidgets.h">
+    <QtMoc Include="HeaderFiles\Gui\SpecializedWidgets.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="ProcessSignals.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="HeaderFiles\UndoCommand.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="HeaderFiles\Gui\MainWindow.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="ImageCaptureDialog.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="HeaderFiles\Gui\StarMaskDialog.h">
       <Filter>Header Files</Filter>
     </QtMoc>
   </ItemGroup>
@@ -554,5 +623,16 @@
     <ResourceCompile Include="FastStack.rc">
       <Filter>Resource Files</Filter>
     </ResourceCompile>
+    <ResourceCompile Include="icon.rc">
+      <Filter>Resource Files</Filter>
+    </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="Icons\akima.bmp">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="x64\Release\Icons\fast_stack_icon.png">
+      <Filter>Resource Files</Filter>
+    </Image>
   </ItemGroup>
 </Project>

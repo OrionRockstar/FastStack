@@ -30,9 +30,6 @@ private:
 	const std::vector<float> g_5 = { 0.01f,0.316228f,1.0f,0.316228f,0.01f };
 
 	ScalingFunction m_scaling_func = ScalingFunction::b3spline_5;
-	//not needed
-	//int m_layers = 5;
-
 	const std::vector<float>& scalingFunctionKernel(ScalingFunction sf) const;
 	ScalingMethod m_scaling_method = ScalingMethod::dyadic;
 
@@ -47,9 +44,8 @@ protected:
 	};
 
 	Wavelet() = default;
-public:
-	//Wavelet() = default;
 
+public:
 	Wavelet(const Wavelet& other) {
 		m_scaling_func = other.m_scaling_func;
 	}
@@ -69,17 +65,13 @@ public:
 	ScalingMethod scalingMethod()const { return m_scaling_method; }
 
 	void setScalingMethod(ScalingMethod method) { m_scaling_method = method; }
-	//int layers()const { return m_layers; }
-
-	//virtual void setLayers(int layers) { m_layers = layers; }
 
 protected:
-	void atrous(uint8_t layer, Images& images);
+	void atrous(uint8_t layer, Images& images)const;
 
-	void gaussian(uint8_t layer, Images& images);
-
-	void MedianNoiseReduction(float threshold = 3, float amount = 1);
+	void gaussian(uint8_t layer, Images& images)const;
 };
+
 
 
 
@@ -98,31 +90,30 @@ public:
 	void setLayers(int layers) { m_layers = layers; }
 
 	template<typename T>
-	ImageVector<float> generateWaveletLayers(const Image<T>& src);
+	std::vector<Image32> generateWaveletLayers(const Image<T>& src);
 };
 
 
-/*class StructureMaps : public Wavelet {
 
-	float m_K = 3.0;
-	
-public:
-	StructureMaps() { setLayers(3); };
-
-	float sigmaK()const { return m_K; }
-
-	void setSigmaK(float K) { m_K = K; }
-
-private:
-	double kSigma(const Image32& img, float K = 3.0f, float eps = 0.01f, int n = 10);
-
-public:
-	template<typename T>
-	Image8Vector generateMaps(const Image<T>& img);
-};*/
 
 
 class NoiseReduction : public Wavelet {
+
+	class WaveletHist {
+		std::vector<uint32_t> m_data;
+		uint32_t m_count = 0;
+		uint32_t max16 = Pixel<uint16_t>::max();
+
+	public:
+		WaveletHist(const Image32& img, int channel);
+
+		WaveletHist(const Image32& img, int channel, float median);
+
+		WaveletHist() = delete;
+
+		float median()const;
+	};
+
 public:
 	struct LayerParams {
 		bool include = true;
@@ -133,92 +124,21 @@ public:
 		float amount = 1.0;
 		int iterations = 1;
 	};
-private:
-	class WaveletHist {
-		std::vector<uint32_t> m_data;
-		uint32_t m_count = 0;
-		uint32_t max16 = Pixel<uint16_t>::max();
-
-	public:
-		WaveletHist(const Image32& img, int channel) {
-			m_data.resize(max16 * 2 + 1, 0);
-
-			for (float pix : image_channel(img,channel))
-				m_data[pix * max16 + max16]++;
-
-			m_count = img.totalPxCount();
-		}
-
-		WaveletHist(const Image32& img, int channel, float median) {
-			m_data.resize(max16 + 1, 0);
-
-			for (float pix : image_channel(img, channel))
-				m_data[abs(pix - median) * max16]++;
-
-			m_count = img.totalPxCount();
-		}
-
-		WaveletHist() = delete;
-
-		float median()const {
-
-			int occurrences = 0;
-			int median1 = 0, median2 = 0;
-			int medianlength = m_count / 2;
-
-			for (int i = 0; i < m_data.size(); ++i) {
-				occurrences += m_data[i];
-				if (occurrences > medianlength) {
-					median1 = i;
-					median2 = i;
-
-					break;
-				}
-				else if (occurrences == medianlength) {
-					median1 = i;
-					for (int j = i + 1; j < m_data.size(); j++) {
-						if (m_data[j] > 0) {
-							median2 = j;
-							break;
-						}
-					}
-					break;
-				}
-			}
-
-			float med = (median1 + median2) / 2.0;
-
-			med += float(medianlength - (occurrences - m_data[median1])) / m_data[med];
-
-			//only for wavelet histogram median
-			if (m_data.size() == 2 * max16 + 1)
-				med -= Pixel<uint16_t>::max();
-
-			med /= (Pixel<uint16_t>::max() - 1);
-
-			return med;
-
-		}
-	};
-
-	ScaleTransform m_transform = ScaleTransform::starlet;
-	//bool m_linear_transform = false;
-	int m_layers = 4;
-	std::vector<LayerParams> m_params = std::vector<LayerParams>(m_layers + 1);
-
-	//static float computeSigma(const Image32& img, int channel);
-
-	//static void applyBias(Image32& img, float bias);
-public:
-	static float computeSigma(const Image32& img, int channel);
-
 	typedef std::vector<LayerParams> ParametersVector;
 
+private:
+	ScaleTransform m_transform = ScaleTransform::starlet;
+	int m_layers = 4;
+	ParametersVector m_params = ParametersVector(m_layers + 1);
+
+public:
 	NoiseReduction() : Wavelet() {
 		setScalingFuntion(Wavelet::ScalingFunction::linear_3);
 	}
 
-	std::vector<LayerParams>& params() { return m_params; }
+	static float computeSigma(const Image32& img, int channel);
+
+	ParametersVector& params() { return m_params; }
 
 	const LayerParams& parameter(int layer)const { return m_params[layer - 1]; }
 
@@ -234,20 +154,22 @@ public:
 
 	void setThreshold(int layer, float t) { m_params[layer - 1].threshold = t; }
 
+
 	void setAmount(int layer, float a) { m_params[layer - 1].amount = a; }
+
+	int iterations(int layer)const { return m_params[layer - 1].iterations; }
 
 	void setIterations(int layer, int i) { m_params[layer - 1].iterations = i; }
 
 	ScaleTransform scaleTransform()const { return m_transform; }
 
 	void setScaleTransform(ScaleTransform transform) { m_transform = transform; }
-	//bool linearTransformEnabled()const { return m_linear_transform; }
-
-	//void enableLinearTransform(bool enable) { m_linear_transform = enable; }
 
 	template<typename T>
-	void apply(Image<T>& img);
+	void apply(Image<T>& img)const;
 };
+
+
 
 
 
@@ -259,11 +181,14 @@ public:
 	Image32 m_residual;
 	const NoiseReduction* m_nr;
 
+	Image32 m_result;
 public:
 	class NoiseReductionPreview(const NoiseReduction& nr) : m_nr(&nr) {}
 
-	template<typename T>
-	void generateWaveletLayers(const Image<T>& img);
+	const Image32& resultImage()const { return m_result; }
 
-	void generateImage(Image32& result)const;
+	template<typename T>
+	void generateWaveletLayers(const Image<T>& src);
+
+	void generateImage();
 };

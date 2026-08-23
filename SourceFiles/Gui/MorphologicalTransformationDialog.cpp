@@ -213,7 +213,7 @@ void MTD::addFilterSelectionCombo() {
 	m_filter_combo->resize(175, 25);
 	m_filter_combo->move(120, 345);
 
-	auto activate = [this](int index) {
+	auto activate = [this](int) {
 		auto value = m_filter_combo->currentData().value<MTT>();
 		m_selection_inp->setEnabled(value == MTT::selection);
 		m_mt.setMorphologicalFilter(value);

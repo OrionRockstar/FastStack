@@ -23,7 +23,7 @@ class ColorSaturationScene : public CurveScene {
 	CurveItem* m_curve_item = nullptr;
 
 public:
-	ColorSaturationScene(ColorSaturation* cs, QRect rect, QWidget* parent);
+	ColorSaturationScene(ColorSaturation* cs, const QRect& rect, QObject* parent);
 
 	void resetScene();
 

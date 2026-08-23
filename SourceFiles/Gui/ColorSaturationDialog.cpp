@@ -26,7 +26,7 @@ void ColorSaturationCurveItem::render() {
 
 
 
-ColorSaturationScene::ColorSaturationScene(ColorSaturation* cs, QRect rect, QWidget* parent) : CurveScene(rect, parent) {
+ColorSaturationScene::ColorSaturationScene(ColorSaturation* cs, const QRect& rect, QObject* parent) : CurveScene(rect, parent) {
 
 	m_cs = cs;
 	m_curve_item = new ColorSaturationCurveItem(m_cs->saturationCurve(), *this);
@@ -35,7 +35,7 @@ ColorSaturationScene::ColorSaturationScene(ColorSaturation* cs, QRect rect, QWid
 
 void ColorSaturationScene::resetScene() {
 
-	GraphicsScene::clearScene();
+	clear();
 	m_curve_item = new ColorSaturationCurveItem(m_cs->saturationCurve(), *this);
 	m_current = curve()->currentItem();
 	emit itemSelected(currentValue());
@@ -210,7 +210,8 @@ ColorGraphicsView::ColorGraphicsView(QGraphicsScene* scene, QWidget* parent) : Q
 
 void ColorGraphicsView::drawBackground(QPainter* painter, const QRectF& rect) {
 
-	painter->fillRect(rect, QColor(19, 19, 19));
+	//painter->fillRect(rect, QColor(19, 19, 19));
+	QGraphicsView::drawBackground(painter, rect);
 	painter->drawImage(0, 0, m_sat);
 }
 
@@ -224,7 +225,7 @@ ColorSaturationDialog::ColorSaturationDialog(Workspace* parent) : ProcessDialog(
 
 	this->setStyleSheet("QDialog::title {background-color:blue;}");
 
-	setDefaultTimerInterval(250);
+	setTimerInterval(250);
 
 	m_curve_scene = new ColorSaturationScene(&m_cs, QRect(0, 0, 480, 200), drawArea());
 

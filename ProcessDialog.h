@@ -126,7 +126,7 @@ public:
 	//alignment
 	void displayMatrix(const Matrix& m);
 
-	//fidplay filenames and other intergration data
+	//display filenames and other intergration data
 	void displayText(const QString& txt);
 
 	//stacking
@@ -168,12 +168,14 @@ class ProcessDialog : public Dialog {
 
 private:
 	DialogToolbar* m_toolbar = nullptr;
-	std::unique_ptr<Timer> m_timer = std::make_unique<Timer>(100, this);
+
+	QTimer m_timer;
 
 	bool m_finished = true;
 	QString m_name;
 	Workspace* m_workspace;
 	PreviewWindowBase* m_preview = nullptr;
+
 
 protected:
 	template<typename T = uint8_t>
@@ -191,7 +193,9 @@ public:
 
 	void enableSiblings_Subwindows(bool enable);
 
-	void resizeDialog(const QSize& size);
+	//void resizeDialog(int w, int h) {}
+
+	//void resizeDialog(const QSize& size);
 
 	bool isPreviewValid()const;
 
@@ -207,27 +211,29 @@ signals:
 	void previewRemoved();
 
 private:
+	void resizeMethod(int w, int h)override;
+
 	void removePreview();
 
 	void createDragInstance();
 
-	void connectZoomWindow();
+	void resizeEvent(QResizeEvent* e)override;
 
-	void onZoomWindowCreated();
-
-	void resizeEvent(QResizeEvent* e);
 protected:
+	virtual void connectZoomWindow();
+
+	virtual void onZoomWindowCreated();
+
+	virtual void onZoomWindowClosed();
+
 	Workspace* workspace()const { return m_workspace; }
 
-	//make private?
 	void applytoPreview();
 
-	void startTimer()const { m_timer->start(); }
+	void startTimer() { m_timer.start(); }
 
-	//void startTimer(uint32_t msec)const { m_timer->start(msec); }
-
-	void setDefaultTimerInterval(int msec) {
-		m_timer->setDefaultInterval(msec);
+	void setTimerInterval(int msec) {
+		m_timer.setInterval(msec);
 	}
 
 	void showPreviewWindow(bool ignore_zoomwindow = false, PreviewWindowBase* preview = nullptr);

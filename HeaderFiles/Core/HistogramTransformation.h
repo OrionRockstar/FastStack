@@ -64,7 +64,10 @@ private:
 
 public:
 	template <typename T>
-	void apply(Image<T>& img, int channel_begin, int channel_end)const;
+	void apply(Image<T>& img, int channel)const;
+
+	template <typename T>
+	void apply(Image<T>& img)const;
 };
 
 
@@ -83,6 +86,8 @@ class HistogramTransformation {
 
 public:
 	HistogramTransformation() = default;
+
+	static float MTF(float pixel, float midtone);
 
 	float shadow(Component component)const {
 		return (*this)[component].shadow();

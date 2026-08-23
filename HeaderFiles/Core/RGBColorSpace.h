@@ -66,9 +66,9 @@ private:
     static constexpr double k_116 = k / 116.0;
     static constexpr double _2pi = 2 * std::numbers::pi;
 
-    inline static const Matrix RGB_YCbCr = Matrix(3, 3, {  0.299,   0.597,   0.114,
+    inline static const Matrix RGB_YCbCr = Matrix(3, 3, { 0.299,   0.597,   0.114,
                                                           -0.1687, -0.3313,  0.5,
-                                                           0.5,    -0.4187, -0.0813});
+                                                           0.5,    -0.4187, -0.0813 });
 
     inline static const Matrix RGB_XYZ = Matrix(3, 3, { 0.4360747, 0.3850649, 0.1430804,
                                                         0.2225045, 0.7168786, 0.0606169,
@@ -104,6 +104,40 @@ public:
         H /= 6;
         if (H < 0) H += 1;
 
+    }*/
+
+    struct HSV {
+        double H = 0.0;
+        double S = 0.0;
+        double V = 0.0;
+    };
+
+    /*template<typename T>
+    static HSV RGBtoHSV(const Color<T>& color) {
+
+        double R = Pixel<double>::toType(color.red);
+        double G = Pixel<double>::toType(color.green);
+        double B = Pixel<double>::toType(color.blue);
+
+        double max = math::max(R, math::max(G, B));
+        double dm = max - math::min(R, math::min(G, B));
+
+        double V = max;
+
+        if (dm == 0)
+            return {0,0,V};
+
+        double S = dm / max;
+
+        double H = 0;
+        if (R == max) H = (G - B) / dm;
+        else if (G == max) H = 2 + (B - R) / dm;
+        else  H = 4 + (R - G) / dm;
+
+        H /= 6;
+        if (H < 0) H += 1;
+
+        return { H,S,V };
     }*/
 
     static void RGBtoHSV(const Color<double>& color, double& H, double& S, double& V) {
@@ -273,6 +307,41 @@ public:
         if (H < 0) { H += 1; return; }//{ H += 1, S, V };
         if (H > 0) { H -= 1; return; }//{ H -= 1, S, V };
     }*/
+
+    static std::array<float, 3>RGBtoHSI(const Color<float>& color) {
+
+        float H = 0, S = 0, I = 0;
+
+        float R = color.red;
+        float G = color.green;
+        float B = color.blue;
+
+        float max = math::max(R, math::max(G, B));
+        float min = math::min(R, math::min(G, B));
+        float dm = max - min;
+
+        I = (R + G + B) / 3.0;
+
+        if (dm == 0)
+            return {0.0f,0.0f, I};
+
+        S = min / I;
+
+        float dR = (((max - R) / 6) + (max / 2)) / dm;
+        float dG = (((max - G) / 6) + (max / 2)) / dm;
+        float dB = (((max - B) / 6) + (max / 2)) / dm;
+
+        if (R == max) H = dB - dG;
+        else if (G == max) H = 0.333333f + dR - dB;
+        else if (B == max) H = 0.666666f + dG - dR;
+
+        if (H < 0) 
+            H += 1;//{ H += 1, S, V };
+        if (H > 0) 
+            H -= 1;//{ H -= 1, S, V };
+
+        return { H,S,I };
+    }
     
     static void RGBtoHSI(const Color<double>& color, double& H, double& S, double& I) {
         double R = color.red;

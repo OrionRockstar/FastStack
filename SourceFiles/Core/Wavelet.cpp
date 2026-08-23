@@ -38,7 +38,7 @@ const std::vector<float>& Wavelet::scalingFunctionKernel(ScalingFunction sf)cons
 	}
 }
 
-void Wavelet::atrous(uint8_t layer, Images& images) {
+void Wavelet::atrous(uint8_t layer, Images& images)const {
 
 	int _2i = pow(2, layer);
 
@@ -82,7 +82,7 @@ void Wavelet::atrous(uint8_t layer, Images& images) {
 	images.convolved.copyTo(images.source);
 }
 
-void Wavelet::gaussian(uint8_t layer, Images& images) {
+void Wavelet::gaussian(uint8_t layer, Images& images)const {
 
 	int _2i = (m_scaling_method == ScalingMethod::linear) ?  layer : pow(2, layer);
 
@@ -97,33 +97,12 @@ void Wavelet::gaussian(uint8_t layer, Images& images) {
 	images.convolved.copyTo(images.source);
 }
 
-const int8_t getSign(float val) {
-	return (val < 0) ? -1 : 1;
-}
-
-void Wavelet::MedianNoiseReduction(float threshold, float amount) {
-
-	/*amount = fabsf(amount - 1);
-
-	for (int ch = 0; ch < m_wavelet.channels(); ++ch) {
-
-		WaveletHistogram histogram(m_wavelet, ch);
-		float median = histogram.Median();
-		histogram = WaveletHistogram(m_wavelet, ch, median);
-		threshold *= histogram.MAD() / 0.6745;
-
-		for (float& w : image_channel(m_wavelet, ch))
-			w = (abs(w) < threshold) ? w * amount : w;
-
-	}*/
-
-}
 
 
 
 
 template<typename T>
-ImageVector<float> WaveletLayerCreator::generateWaveletLayers(const Image<T>& src) {
+std::vector<Image32> WaveletLayerCreator::generateWaveletLayers(const Image<T>& src) {
 
 	std::vector<Image32> imgs;
 	imgs.reserve(layers());
@@ -149,79 +128,6 @@ template std::vector<Image32> WaveletLayerCreator::generateWaveletLayers(const I
 
 
 
-//only works on non-normalized wavelet images
-/*double StructureMaps::kSigma(const Image32& img, float K, float eps, int n) {
-
-	std::vector<float> pixels(img.totalPxCount());
-	memcpy(&pixels[0], img.data(), img.totalPxCount() * sizeof(float));
-
-	double s0 = 0;
-	for (int it = 0; it < n; ++it) {
-
-		if (pixels.size() < 2)
-			return 0;
-
-		double s = math::standardDeviation(pixels);
-
-		if (1 + s == 1)
-			return 0;
-		if (eps > 0 && it > 1 && (s0 - s) / s0 < eps)
-			return s;
-		s0 = s;
-
-		std::vector<float> other;
-		other.reserve(pixels.size());
-
-		double Ks = K * s;
-
-		for (float val : pixels)
-			if (abs(val) < Ks)
-				other.emplace_back(val);
-
-		std::swap(pixels, other);
-	}
-
-	return 0;
-}
-
-template<typename T>
-Image8Vector StructureMaps::generateMaps(const Image<T>& img) {
-
-	Image8Vector star_imgs;
-	star_imgs.reserve(layers());
-
-	Images images(img, true);
-
-	auto& w = images.wavelet;
-
-	for (int i = 0; i < layers(); ++i) {
-
-		atrous(i, images);
-		w.normalize();
-
-		float median = w.computeMedian(0);
-		float sigma = w.compute_nMAD(0);
-
-		float threshold = median + m_K * sigma;
-
-		Image8 bi_wavelet(img.rows(), img.cols());
-
-		for (int el = 0; el < bi_wavelet.totalPxCount(); ++el)
-			bi_wavelet[el] = (w[el] >= threshold) ? 1 : 0;
-
-		star_imgs.emplace_back(std::move(bi_wavelet));
-	}
-
-	return star_imgs;
-}
-template Image8Vector StructureMaps::generateMaps(const Image8&);
-template Image8Vector StructureMaps::generateMaps(const Image16&);
-template Image8Vector StructureMaps::generateMaps(const Image32&);*/
-
-
-
-
-
 static float softThreshold(float t, float val) {
 
 	if (abs(val) <= t)
@@ -241,6 +147,62 @@ static void applyBias(Image32& img, float bias) {
 		pixel *= m;
 }
 
+NoiseReduction::WaveletHist::WaveletHist(const Image32& img, int channel) {
+	m_data.resize(max16 * 2 + 1, 0);
+
+	for (float pix : img.channel(channel))
+		m_data[pix * max16 + max16]++;
+
+	m_count = img.pxCount();
+}
+
+NoiseReduction::WaveletHist::WaveletHist(const Image32& img, int channel, float median) {
+	m_data.resize(max16 + 1, 0);
+
+	for (float pix : img.channel(channel))
+		m_data[abs(pix - median) * max16]++;
+
+	m_count = img.pxCount();
+}
+
+float NoiseReduction::WaveletHist::median()const {
+
+	int occurrences = 0;
+	int median1 = 0, median2 = 0;
+	int medianlength = m_count / 2;
+
+	for (int i = 0; i < m_data.size(); ++i) {
+		occurrences += m_data[i];
+		if (occurrences > medianlength) {
+			median1 = i;
+			median2 = i;
+			break;
+		}
+		else if (occurrences == medianlength) {
+			median1 = i;
+			for (int j = i + 1; j < m_data.size(); j++) {
+				if (m_data[j] > 0) {
+					median2 = j;
+					break;
+				}
+			}
+			break;
+		}
+	}
+
+	float med = (median1 + median2) / 2.0;
+
+	med += float(medianlength - (occurrences - m_data[median1])) / m_data[med];
+
+	//only for wavelet histogram median
+	if (m_data.size() == 2 * max16 + 1)
+		med -= Pixel<uint16_t>::max();
+
+	med /= (Pixel<uint16_t>::max() - 1);
+
+	return med;
+}
+
 float NoiseReduction::computeSigma(const Image32& img, int channel) {
 
 	WaveletHist hist(img, channel);
@@ -250,7 +212,7 @@ float NoiseReduction::computeSigma(const Image32& img, int channel) {
 }
 
 template<typename T>
-void NoiseReduction::apply(Image<T>& img) {
+void NoiseReduction::apply(Image<T>& img)const {
 
 	int lnl = 0;//last needed layer
 
@@ -294,7 +256,7 @@ void NoiseReduction::apply(Image<T>& img) {
 					for (int ch = 0; ch < w.channels(); ++ch) {
 
 						float t = params.threshold * computeSigma(w, ch);
-						for (auto& pixel : image_channel(w, ch))
+						for (auto& pixel : w.channel(ch))
 							pixel = amount * softThreshold(t, pixel) + _amount * pixel;
 					}
 				}
@@ -321,9 +283,9 @@ void NoiseReduction::apply(Image<T>& img) {
 	//accum.normalize();
 	accum.copyTo(img);
 }
-template void NoiseReduction::apply(Image8&);
-template void NoiseReduction::apply(Image16&);
-template void NoiseReduction::apply(Image32&);
+template void NoiseReduction::apply(Image8&)const;
+template void NoiseReduction::apply(Image16&)const;
+template void NoiseReduction::apply(Image32&)const;
 
 
 
@@ -360,15 +322,15 @@ template void NoiseReductionPreview::generateWaveletLayers(const Image8&);
 template void NoiseReductionPreview::generateWaveletLayers(const Image16&);
 template void NoiseReductionPreview::generateWaveletLayers(const Image32&);
 
-void NoiseReductionPreview::generateImage(Image32& result)const {
+void NoiseReductionPreview::generateImage() {
 
 	if (m_wavelets.size() != m_nr->layers())
 		return;
 
-	if (!result.isSameShape(m_residual)) 
-		result = Image32(m_residual.rows(), m_residual.cols(), m_residual.channels());
+	if (!m_result.isSameShape(m_residual)) 
+		m_result = Image32(m_residual.rows(), m_residual.cols(), m_residual.channels());
 	
-	result.fillZero();
+	m_result.fillZero();
 
 	for (int i = 0; i < m_nr->layers(); ++i) {
 
@@ -388,21 +350,21 @@ void NoiseReductionPreview::generateImage(Image32& result)const {
 					for (int ch = 0; ch < w.channels(); ++ch) {
 						float t = params.threshold * m_sigmas[i][ch];
 						for (int el = ch * w.pxCount(); el < (ch + 1) * w.pxCount(); ++el)
-							result[el] += m * (amount * softThreshold(t, w[el]) + _amount * w[el]);
+							m_result[el] += m * (amount * softThreshold(t, w[el]) + _amount * w[el]);
 					}
 				}
 			}
 			else
 				for (int el = 0; el < w.totalPxCount(); ++el)
-					result[el] += m * w[el];
+					m_result[el] += m * w[el];
 		}
 	}
 
 	const auto& params = m_nr->parameter(m_wavelets.size());
 	float m = (params.bias != 0.0f) ? ((params.bias > 0) ? params.bias + 1 : 1 / (1 - params.bias)) : 1.0f;
 	for (int el = 0; el < m_residual.totalPxCount(); ++el)
-		result[el] += m * m_residual[el];
+		m_result[el] += m * m_residual[el];
 
-	result.truncate(0, 1);
+	m_result.truncate(0, 1);
 	//result.normalize();
 }

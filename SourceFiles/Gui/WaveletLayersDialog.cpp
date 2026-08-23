@@ -3,7 +3,7 @@
 #include "FastStack.h"
 
 
-WaveletLayersDialog::WaveletLayersDialog(Workspace* parent) : ProcessDialog("WaveletLayers", QSize(345, 100), parent, false, true, false) {
+WaveletLayersDialog::WaveletLayersDialog(Workspace* parent) : ProcessDialog("Wavelet Layers", QSize(345, 100), parent, false, true, false) {
 
 	m_layers_sb = new SpinBox(drawArea());
 	m_layers_sb->setRange(1, 6);

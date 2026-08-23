@@ -46,7 +46,7 @@ public:
 private:
 	float addPixel(float inp, float pix_weight, float out, float area);
 
-	void drizzlePixel(float source_pix, const DoubleImagePoint& dst_pt, Image32& output, float _pix_weight = 1.0f);
+	void drizzlePixel(float source_pix, const ImagePointD& dst_pt, Image32& output, float _pix_weight = 1.0f);
 
 public:
 	void drizzleFrame(const Image32& src, const Matrix& homography, Image32& output);
@@ -71,10 +71,16 @@ class DrizzleIntegrationProcesss {
 	std::filesystem::path m_dark_path;
 	std::filesystem::path m_flat_path;
 
+	bool m_include_rejection = true;
+
 public:
 	DrizzleIntegrationProcesss() = default;
 
 	Drizzle& drizzle() { return m_drizzle; }
+
+	bool rejectionMapsIncluded()const { return m_include_rejection; }
+
+	void includeRejectionMaps(bool include) { m_include_rejection = include; }
 
 	ProcessSignals* processSignals()const { return m_ps.get(); }
 

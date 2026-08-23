@@ -150,47 +150,47 @@ private:
 	int maskCount()const;
 
 	template<typename T>
-	T blend(T old_pixel, T new_pixel) {
+	T blend(T old_pixel, T new_pixel)const {
 		return T(m_orig_amount * old_pixel + m_amount * new_pixel);
 	}
 
 	template <typename T>
-	void erosion(Image<T>&img);
+	void erosion(Image<T>&img)const;
 
 	template <typename T>
-	void dialation(Image<T>&img);
+	void dialation(Image<T>&img)const;
 
 	template <typename T>
-	void opening(Image<T>&img);
+	void opening(Image<T>&img)const;
 
 	template <typename T>
-	void closing(Image<T>&img);
+	void closing(Image<T>&img)const;
 
 	template <typename T>
-	void selection(Image<T>&img);
+	void selection(Image<T>&img)const;
 
 	template <typename T>
-	void median(Image<T>&img);
+	void median(Image<T>&img)const;
 
 	template <typename T>
-	void midpoint(Image<T>&img);
+	void midpoint(Image<T>&img)const;
 
 	template <typename T>
-	void fastMedian3x3(Image<T>& img);
+	void fastMedian3x3(Image<T>& img)const;
 
 	template <typename T>
-	void fastMedian5x5(Image<T>& img);
+	void fastMedian5x5(Image<T>& img)const;
 
 	template <typename T>
-	void fastMedian7x7(Image<T>& img);
+	void fastMedian7x7(Image<T>& img)const;
 
 	template <typename T>
-	void fastMedian9x9(Image<T>& img);
+	void fastMedian9x9(Image<T>& img)const;
 
 	template <typename T>
-	void fastMedian(Image<T>&img, int kernel_dim);
+	void fastMedian(Image<T>&img, int kernel_dim)const;
 
 public:
 	template <typename T>
-	void apply(Image<T>& src);
+	void apply(Image<T>& src)const;
 };

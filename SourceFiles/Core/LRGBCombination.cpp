@@ -65,14 +65,14 @@ Image32 LRGBCombination::generateLRGBImage() {
     }
     //max value of lum midtone is 0.5
 
-    if (m_reduce_chrominance) {
-        rgb.RGBtoCIELab();
-        Image32 chrominance(rgb.rows(), rgb.cols(), 2);
-        memcpy(chrominance.data(), &(*rgb.begin(1)), rgb.pxCount() * 2 * 4);
+    //if (m_reduce_chrominance) {
+        //rgb.RGBtoCIELab();
+        //Image32 chrominance(rgb.rows(), rgb.cols(), 2);
+        //memcpy(chrominance.data(), &(*rgb.begin(1)), rgb.pxCount() * 2 * 4);
         //Wavelet().ChrominanceNoiseReduction(chrominance, m_layers_to_remove, m_layers_to_keep);
-        memcpy(&rgb[rgb.pxCount()], chrominance.data(), rgb.pxCount() * 2 * 4);
-        rgb.CIELabtoRGB();
-    }
+        //memcpy(&rgb[rgb.pxCount()], chrominance.data(), rgb.pxCount() * 2 * 4);
+        //rgb.CIELabtoRGB();
+    //}
 
     return rgb;
 }

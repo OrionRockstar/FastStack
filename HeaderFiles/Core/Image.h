@@ -2,6 +2,7 @@
 //#include"Matrix.h"
 #include "RGBColorSpace.h"
 #include "Maths.h"
+#include "Pixel.h"
 
 enum class ImageType : uint8_t {
 	UBYTE,
@@ -32,7 +33,7 @@ constexpr static size_t typeSize(ImageType type) {
 	}
 }
 
-template<typename T>
+/*template<typename T>
 class Pixel {
 };
 
@@ -194,13 +195,12 @@ public:
 	static void fromType(uint8_t a, double& pixel) {
 		pixel = a / 255.0;
 	}
-};
+};*/
 
 
 template <typename T = uint8_t>
 class Image {
 
-private:
 	int m_rows = 0;
 	int m_cols = 0;
 	int m_channels = 0;
@@ -456,67 +456,66 @@ public:
 		return m_data[ch * m_pixel_count + y * m_cols + x];
 	}
 
-	T& operator()(const Point& p) {
-		return m_data[p.y * m_cols + p.x];
-	}
-
-	const T& operator()(const Point& p)const {
-		return m_data[p.y * m_cols + p.x];
-	}
-
-	T& operator()(const ImagePoint& p) {
-		return m_data[p.channel() * m_pixel_count + p.y() * m_cols + p.x()];
-	}
-
-	const T& operator()(const ImagePoint& p)const {
-		return m_data[p.channel() * m_pixel_count + p.y() * m_cols + p.x()];
-	}
-
 	Iterator begin() {
 		return Iterator(this->m_data.get());
 	}
 
-	Iterator begin()const {
-		return Iterator(this->m_data.get());
-	}
-
-	Iterator begin(int channel) {
-		return Iterator(this->m_data.get() + channel * m_pixel_count);
-	}
-
-	Iterator begin(int channel)const {
-		return Iterator(this->m_data.get() + channel * m_pixel_count);
+	ConstIterator begin()const {
+		return ConstIterator(this->m_data.get());
 	}
 
 	ConstIterator cbegin()const {
 		return ConstIterator(this->m_data.get());
 	}
 
-	ConstIterator cbegin(int channel)const {
-		return ConstIterator(this->m_data.get() + channel * m_pixel_count);
-	}
-
 	Iterator end() {
 		return Iterator(this->m_data.get() + m_total_pixel_count);
 	}
 
-	Iterator end()const {
-		return Iterator(this->m_data.get() + m_total_pixel_count);
-	}
-
-	Iterator end(int channel)const {
-		return Iterator(this->m_data.get() + (channel + 1) * m_pixel_count);
+	ConstIterator end()const {
+		return ConstIterator(this->m_data.get() + m_total_pixel_count);
 	}
 
 	ConstIterator cend()const {
 		return ConstIterator(this->m_data.get() + m_total_pixel_count);
 	}
 
-	ConstIterator cend(int channel)const {
-		return ConstIterator(this->m_data.get() + (channel + 1) * m_pixel_count);
-	}
+private:
+	class ImageChannel {
+		Image<T>::Iterator b = Image<T>().begin();
+		Image<T>::Iterator e = Image<T>().end();
 
+	public:
+		ImageChannel(Image<T>& img, int channel) {
+			b = img.begin() + channel * img.pxCount();
+			e = img.begin() + (channel + 1) * img.pxCount();
+		}
+
+		Image<T>::Iterator begin() { return b; }
+		Image<T>::Iterator end() { return e; }
+	};
+
+	class ConstImageChannel {
+		Image<T>::ConstIterator cb = Image<T>().cbegin();
+		Image<T>::ConstIterator ce = Image<T>().cend();
+
+	public:
+
+		ConstImageChannel(const Image<T>& img, int channel) {
+			cb = img.cbegin() + channel * img.pxCount();
+			ce = img.cbegin() + (channel + 1) * img.pxCount();
+		}
+
+		Image<T>::ConstIterator begin()const { return cb; }
+		Image<T>::ConstIterator end()const { return ce; }
+	};
+
+public:
 	T* data()const { return m_data.get(); }
+
+	ImageChannel channel(int ch) { return ImageChannel(*this, ch); }
+
+	ConstImageChannel channel(int ch)const { return ConstImageChannel(*this, ch); }
 
 	int rows()const { return m_rows; }
 
@@ -624,23 +623,6 @@ public:
 		return Color<P>();
 	}
 
-	Color<T> color(const Point& p)const {
-
-		int el = p.y * cols() + p.x;
-		return { m_red[el],m_green[el],m_blue[el] };
-	}
-
-	template<typename P>
-	Color<P> color(const Point& p)const {
-
-		int el = p.y * cols() + p.x;
-		P r = Pixel<P>::toType(m_red[el]);
-		P g = Pixel<P>::toType(m_green[el]);
-		P b = Pixel<P>::toType(m_blue[el]);
-
-		return { r,g,b };
-	}
-
 	void setColor(int x, int y, const Color<T>& color) {
 		int el = y * cols() + x;
 		m_red[el] = color.red;
@@ -651,21 +633,6 @@ public:
 	template<typename P>
 	void setColor(int x, int y, const Color<P>& color) {
 		int el = y * cols() + x;
-		m_red[el] = Pixel<T>::toType(color.red);
-		m_green[el] = Pixel<T>::toType(color.green);
-		m_blue[el] = Pixel<T>::toType(color.blue);
-	}
-
-	void setColor(const Point& p, const Color<T>& color) {
-		int el = p.y * cols() + p.x;
-		m_red[el] = color.red;
-		m_green[el] = color.green;
-		m_blue[el] = color.blue;
-	}
-
-	template<typename P>
-	void setColor(const Point& p, const Color<P>& color) {
-		int el = p.y * cols() + p.x;
 		m_red[el] = Pixel<T>::toType(color.red);
 		m_green[el] = Pixel<T>::toType(color.green);
 		m_blue[el] = Pixel<T>::toType(color.blue);
@@ -898,6 +865,9 @@ typedef Image<uint8_t> Image8;
 
 
 template<typename P, typename T>
+Image<P>* recastImage(Image<T>* img) { return reinterpret_cast<Image<P>*>(img); }
+
+template<typename P, typename T>
 const Image<P>* recastImage(const Image<T>* img) { return reinterpret_cast<const Image<P>*>(img); }
 
 template<typename T>
@@ -915,61 +885,6 @@ constexpr static bool isFloatImage(const Image<T>& img) {
 	return (img.type() == ImageType::FLOAT);
 }
 
-
-
-
-
-template <typename T>
-class ImageChannel {
-	Image<T>::Iterator b = Image<T>().begin();
-	Image<T>::Iterator e = Image<T>().end();
-
-public:
-
-	ImageChannel(Image<T>& img, int ch) {
-		b = img.begin(ch);
-		e = img.end(ch);
-	}
-
-	Image<T>::Iterator begin() { return b; }
-	Image<T>::Iterator end() { return e; }
-
-};
-
-template <typename T>
-class ConstImageChannel {
-	Image<T>::ConstIterator cb = Image<T>().cbegin();
-	Image<T>::ConstIterator ce = Image<T>().cend();
-
-public:
-
-	ConstImageChannel(const Image<T>& img, int ch) {
-		cb = img.cbegin(ch);
-		ce = img.cend(ch);
-	}
-
-	Image<T>::ConstIterator begin()const { return cb; }
-	Image<T>::ConstIterator end()const { return ce; }
-
-};
-
-template <class T>
-ImageChannel<T>
-image_channel(Image<T>& img, int channel) {
-	return ImageChannel<T>(img, channel);
-}
-
-template <class T>
-ConstImageChannel<T>
-image_channel(const Image<T>& img, int channel) {
-	return ConstImageChannel<T>(img, channel);
-}
-
-//typedef std::vector<Image32> ImageVector;
-typedef std::vector<Image8> Image8Vector;
-
-template<typename T>
-using ImageVector = std::vector<Image<T>>;
 
 typedef std::vector<std::filesystem::path> FileVector;
 typedef std::vector<std::filesystem::path> PathVector;

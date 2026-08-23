@@ -7,20 +7,6 @@
 #include "TIFF.h"
 #include "FastStack.h"
 
-//template<typename T>
-void TempFolder::writeTempFits(const Image32& src, std::filesystem::path file_path, ImageType save_type) {
-	FITS fits;
-	auto path = folderPath().append(file_path.stem().concat("_temp").string());
-	fits.create(path);
-	fits.write(src, save_type);
-	m_fv.push_back(path += ".fits");
-}
-//template void TempFolder::writeTempFits(const Image8&, std::filesystem::path);
-//template void TempFolder::writeTempFits(const Image16&, std::filesystem::path);
-//template void TempFolder::writeTempFits(const Image32&, std::filesystem::path);
-
-
-
 
 bool ImageIntegrationProcess::isLightsSameSize() {
 	int ref_rows = 1;
@@ -100,7 +86,6 @@ Status ImageIntegrationProcess::integrateImages(Image32& output) {
 	ImageCalibrator calibrator(m_ic);
 
 	StarMatching sm;
-	FileVector alignment;
 
 	bool compute_ref = false;
 	for (auto p : m_paths)
@@ -109,10 +94,11 @@ Status ImageIntegrationProcess::integrateImages(Image32& output) {
 			break;
 		}
 
+	
 	for (auto file_it = m_paths.begin(); file_it != m_paths.end(); ++file_it) {
 
 		auto file = (*file_it).light;
-		m_ps->text(file.filename().string().c_str());
+		emit m_ps->text(file.filename().string().c_str());
 		ImageType type = ImageType::UBYTE;
 		if (FITS::isFITS(file)) {
 			FITS fits(file);
@@ -130,8 +116,8 @@ Status ImageIntegrationProcess::integrateImages(Image32& output) {
 
 		if (file_it == m_paths.begin()) {
 			if ((*file_it).alignment.empty() || compute_ref) {
-				ref_sv = m_sd.DAOFIND(output);
-				m_ps->psfData(ref_sv.size(), m_sd.meanPSF());
+				ref_sv = m_sd.daofind(output);
+				emit m_ps->psfData(ref_sv.size(), m_sd.meanPSF());
 				ref_sv.shrink_to_size(maxstars);
 				if ((*file_it).alignment.empty())
 					(*file_it).alignment = AlignmentFile::dataWriter(file, output);
@@ -139,13 +125,13 @@ Status ImageIntegrationProcess::integrateImages(Image32& output) {
 		}
 		else {
 			if ((*file_it).alignment.empty()) {
-				StarVector tgt_sv = m_sd.DAOFIND(output);
-				m_ps->psfData(tgt_sv.size(), m_sd.meanPSF());
+				StarVector tgt_sv = m_sd.daofind(output);
+				emit m_ps->psfData(tgt_sv.size(), m_sd.meanPSF());
 				tgt_sv.shrink_to_size(maxstars);
 				StarPairVector spv = sm.matchStars(ref_sv, tgt_sv);
 
 				auto h = Homography::computeHomography(spv);
-				m_ps->matrix(h);
+				emit m_ps->matrix(h);
 
 				if (isnan(h(0, 0))) {
 					file_it = m_paths.erase(file_it);
@@ -159,21 +145,19 @@ Status ImageIntegrationProcess::integrateImages(Image32& output) {
 
 			else {
 				auto h = AlignmentFile::homographyReader((*file_it).alignment);
-				m_ps->matrix(h);
+				emit m_ps->matrix(h);
 				m_ht.setHomography(h);
 				m_ht.apply(output);
 			}
 		}
-		alignment.push_back((*file_it).alignment);
-		temp.writeTempFits(output, file, type);
+		temp.writeTempFits(output, file.stem(), type);
 	}
 
-	//
-	//add alignment paths arg for estimators??
-	//if (m_generate_weight_maps)
-		//return ImageStackingWeightMap(m_is).stackImages(temp.filePaths(), output, m_paths[0].light.parent_path());
+	for (int i = 0; i < m_paths.size(); ++i)
+		m_paths[i].light = temp.filePaths()[i];
 
-	//else
-		//eventually take in ImageStackingFiles, maybe
-		return m_is.stackImages(temp.filePaths(), alignment, output);
+	if (m_generate_rejection_maps)
+		return m_is.stackImages_RejectionMap(m_paths, output);
+	else
+		return m_is.stackImages(m_paths, output);
 }

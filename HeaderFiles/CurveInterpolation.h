@@ -38,7 +38,7 @@ private:
 	SplineCoefs m_splc;
 	Type m_type = Type::akima_spline;
 
-	static bool comaparePoints(const QPointF& a, const QPointF& b) { return (a.x() < b.x()); }
+	static bool comapare(const QPointF& a, const QPointF& b) { return (a.x() < b.x()); }
 
 public:
 	Curve() = default;
@@ -282,7 +282,7 @@ protected:
 	virtual CurveItem* curve()const = 0;
 
 public:
-	CurveScene(QRect rect, QWidget* parent);
+	CurveScene(const QRect& rect, QObject* parent = nullptr) : GraphicsScene(rect, parent) {}
 
 	QGraphicsItem* currentItem()const { return m_current; }
 
@@ -306,7 +306,7 @@ protected:
 	virtual QPointF currentValue()const;
 
 private:
-	void drawGrid()override;
+	void drawBackground(QPainter* painter,const QRectF& rect) override;
 
 	void mousePressEvent(QGraphicsSceneMouseEvent* event);
 

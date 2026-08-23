@@ -57,6 +57,7 @@ private:
 
 	StarDetectionCollapsable* m_stardetection_cw = nullptr;
 	StackingCollapsable* m_stacking_cw = nullptr;
+	CheckBox* m_rejection_cb = nullptr;
 
 	TextDisplay* m_text = nullptr;
 	Image32 m_output;
@@ -86,11 +87,9 @@ class DrizzleIntegrationDialog : public FileSelectionDialog {
 private:
 	DrizzleIntegrationProcesss m_dip;
 
-
-	Drizzle* m_drizzle = nullptr;
-
 	DoubleInput* m_dropsize_inp = nullptr;
 	SpinBox* m_scale_factor_sb = nullptr;
+	CheckBox* m_rejection_cb = nullptr;
 
 	TextDisplay* m_text = nullptr;
 	Image32 m_output;
@@ -104,9 +103,9 @@ signals:
 private:
 	void showTextDisplay();
 
-	void resetDialog() {}
+	void resetDialog()override;
 
-	void showPreview() {}
+	void showPreview()override {}
 
-	void apply();
+	void apply()override;
 };

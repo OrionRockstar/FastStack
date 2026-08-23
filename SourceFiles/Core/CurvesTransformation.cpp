@@ -17,7 +17,7 @@ void CurveTransform::apply(Image<T>& img)const {
 	using CCR = const Curve&;
 
 	auto applyChannel = [&, this](const Curve& curve, int ch) {
-		for (auto& p : ImageChannel(img, ch))
+		for (auto& p : img.channel(ch))
 			p = Pixel<T>::toType(math::clip(curve.interpolate(Pixel<float>::toType(p))));
 	};
 

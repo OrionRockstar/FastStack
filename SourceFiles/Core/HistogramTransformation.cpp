@@ -52,22 +52,46 @@ std::vector<uint16_t> MTFCurve::generate8Bit_LUT()const {
 }
 
 template <typename T>
-void MTFCurve::apply(Image<T>& img, int channel_begin, int channel_end)const {
-
+void MTFCurve::apply(Image<T>& img, int ch)const {
 
 	if (isFloatImage(img))
-		for (auto pixel = img.begin(channel_begin); pixel != img.end(channel_end); ++pixel)
-			*pixel = transformPixel(*pixel);
+		for (T& pixel : img.channel(ch))
+			pixel = transformPixel(pixel);
 
 	else {
-	
 		auto lut = (isUShortImage(img)) ? generate16Bit_LUT() : generate8Bit_LUT();
-
-		for (auto pixel = img.begin(channel_begin); pixel != img.end(channel_end); ++pixel)
-			*pixel = lut[*pixel];
+		for (T& pixel : img.channel(ch))
+			pixel = lut[pixel];
 	}
 }
 
+template <typename T>
+void MTFCurve::apply(Image<T>& img)const {
+
+	if (isFloatImage(img))
+		for (T& pixel : img)
+			pixel = transformPixel(pixel);
+
+	else {
+		auto lut = (isUShortImage(img)) ? generate16Bit_LUT() : generate8Bit_LUT();
+		for (T& pixel : img)
+			pixel = lut[pixel];
+	}
+}
+
+
+
+
+float HT::MTF(float pixel, float midtone) {
+
+	if (pixel <= 0.0f) return 0;
+
+	else if (pixel >= 1) return 1;
+
+	else if (pixel == midtone)  return 0.5;
+
+	return ((midtone - 1) * pixel) / (((2 * midtone - 1) * pixel) - midtone);
+}
 
 float HT::transformPixel(Component component, float pixel)const {
 	return (*this)[component].transformPixel(pixel);
@@ -79,7 +103,7 @@ Histogram HT::transformHistogram(Component component, const Histogram& histogram
 		return histogram;
 
 	auto transformed = histogram;
-	transformed.fill(0);
+	transformed.fillZero();
 	float m = histogram.resolution() - 1;
 
 	for (int el = 0; el < histogram.resolution(); ++el)
@@ -94,19 +118,19 @@ void HT::apply(Image<T>& img)const {
 	using C = Component;
 
 	if (!(*this)[C::rgb_k].isIdentity())
-		(*this)[C::rgb_k].apply(img, 0, img.channels() - 1);
+		(*this)[C::rgb_k].apply(img);
 		
 	if (img.channels() == 1)
 		return;
 
 	if (!(*this)[C::red].isIdentity())
-		(*this)[C::red].apply(img, 0, 0);
+		(*this)[C::red].apply(img, 0);
 
 	if (!(*this)[C::green].isIdentity())
-		(*this)[C::green].apply(img, 1, 1);
+		(*this)[C::green].apply(img, 1);
 
 	if (!(*this)[C::blue].isIdentity())
-		(*this)[C::blue].apply(img, 2, 2);
+		(*this)[C::blue].apply(img, 2);
 
 }
 template void HT::apply(Image8&)const;

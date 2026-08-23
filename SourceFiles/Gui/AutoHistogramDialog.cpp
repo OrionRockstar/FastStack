@@ -5,7 +5,7 @@
 using AHD = AutoHistogramDialog;
 AHD::AutoHistogramDialog(Workspace* parent) : ProcessDialog("AutoHistogram", QSize(710, 435), parent) {
 
-    setDefaultTimerInterval(250);
+    setTimerInterval(250);
 
     addTargetMedian();
     addHistogramClipping();

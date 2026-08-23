@@ -32,13 +32,16 @@ private:
 
 	Component m_comp = Component::rgb_k;
 	GraphStyle m_graph_style = GraphStyle::line;
-	QList<QGraphicsItem*> m_hist_items;
+	//QList<QGraphicsItem*> m_hist_items;
+	using GraphicsScene::clear;
 
 protected:
 	const std::array<const QColor, 4> m_colors = { Qt::red, Qt::green, Qt::blue, Qt::white };
 
 public:
 	HistogramScene(const QRectF& rect, QObject* parent = nullptr);
+
+	virtual void clearScene() { clear(); }
 
 	Component component()const { return m_comp; }
 
@@ -62,8 +65,6 @@ public:
 		drawHistogram();
 	}
 
-	virtual void clearScene(bool draw_grid = true);
-
 	virtual void drawHistogram();
 
 	void clearHistogram();
@@ -74,14 +75,12 @@ signals:
 	void histogramValue(uint16_t pixelValue_low, uint16_t pixelValue_high, uint32_t pixel_count)const;
 
 protected:
-	void clearHistogramGraphic();
-
 	virtual bool event(QEvent* e)override;
+
+	virtual void drawBackground(QPainter* painter, const QRectF& rect) override;
 
 	virtual void mouseMoveEvent(QGraphicsSceneMouseEvent* e)override;
 private:
-	void drawGrid()override;
-
 	void emitHistogramValue(const QPoint& p)const;
 };
 

@@ -47,8 +47,8 @@ public:
 	void setInvert(bool invert) { m_invert = invert; }
 
 	template <typename T>
-	Image<T> generateMask(const Image<T>& img);
+	Image<T> generateMask(const Image<T>& img)const;
 
 	template <typename T>
-	void generateMask_overwrite(Image<T>& img);
+	void generateMask_overwrite(Image<T>& img)const;
 };

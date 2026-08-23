@@ -88,7 +88,7 @@ static void rescaleChannel(Image<T>& img, T a, T b, uint32_t channel) {
     float dba = 1 / Pixel<float>::toType(T(b - a));
     float fa = Pixel<float>::toType(a);
 
-    for (T& pixel : image_channel(img, channel)) {
+    for (T& pixel : img.channel(channel)) {
 
         if (pixel < a)
             pixel = 0;
@@ -104,7 +104,7 @@ static void rescaleChannel(Image<T>& img, T a, T b, uint32_t channel) {
 template<typename T>
 static void truncateChannel(Image<T>& img, T a, T b, uint32_t channel) {
 
-    for(T& pixel : image_channel(img, channel)) {
+    for(T& pixel : img.channel(channel)) {
         if (pixel < a)
             pixel = a;
         else if (pixel > b)
@@ -169,23 +169,22 @@ void AutoHistogram::apply(Image<T>& img)const {
                         for (int i = 0; i < lut.size(); ++i)
                             lut[i] = Pixel<T>::toType(c * ltf(Pixel<float>::toType(T(i)), b));
 
-                        for (T& pixel : image_channel(img, ch))
+                        for (T& pixel : img.channel(ch))
                             pixel = lut[pixel];
                     }
 
                     else {
-                        for (T& pixel : image_channel(img, ch))
+                        for (T& pixel : img.channel(ch))
                             pixel = c * ltf(pixel, b);
                     }
                 }
-
-                return;
+                break;
             }
 
             case StretchMethod::gamma: {
-
+                
                 float gamma = log10(m_target_median[ch]) / log10(median);
-
+                std::cout << img.channels() << "\n";
                 if (isUByteImage(img) || isUShortImage(img)) {
 
                     std::vector<uint16_t> lut(Pixel<T>::max() + 1);
@@ -193,15 +192,15 @@ void AutoHistogram::apply(Image<T>& img)const {
                     for (int i = 0; i < lut.size(); ++i)
                         lut[i] = Pixel<T>::toType(pow(Pixel<float>::toType(T(i)), gamma));
 
-                    for (T& pixel : image_channel(img, ch))
+                    for (T& pixel : img.channel(ch))
                         pixel = lut[pixel];
                 }
 
                 else
-                    for (T& pixel : image_channel(img, ch))
+                    for (T& pixel : img.channel(ch))
                         pixel = pow(pixel, gamma);
 
-                return;
+                break;
             }
 
             case StretchMethod::mtf: {
@@ -215,7 +214,7 @@ void AutoHistogram::apply(Image<T>& img)const {
                 ht.setMidtone(comp, MTFCurve::MTF(median, m_target_median[ch]));
                 ht.apply(img);
 
-                return;
+                break;
             }
             }
         }

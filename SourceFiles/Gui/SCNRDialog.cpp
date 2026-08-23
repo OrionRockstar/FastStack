@@ -1,9 +1,8 @@
 #include "pch.h"
-#include "FastStack.h"
 #include "SCNRDialog.h"
 
 
-SCNRDialog::SCNRDialog(QWidget* parent) : ProcessDialog("SCNR", { 400,180 }, FastStack::recast(parent)->workspace(), false) {
+SCNRDialog::SCNRDialog(Workspace* parent) : ProcessDialog("SCNR", { 400,180 }, parent, false) {
 
 	const int width = 150;
 
@@ -89,7 +88,7 @@ void SCNRDialog::apply() {
 		return;
 	}
 
-	switch (iwptr->type()) {
+	/*switch (iwptr->type()) {
 	case ImageType::UBYTE: {
 		iwptr->applyToSource(m_scnr, &SCNR::apply);
 		break;
@@ -104,5 +103,5 @@ void SCNRDialog::apply() {
 		iw32->applyToSource(m_scnr, &SCNR::apply);
 		break;
 	}
-	}
+	}*/
 }

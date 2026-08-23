@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "ImageWindow.h"
-#include "FastStack.h"
-#include "FastStackToolBar.h"
+#include "MainWindow.h"
+#include "ToolBar.h"
 #include "ImageGeometryDialogs.h"
 #include "ImageWindowMenu.h"
 //#include "ProcessDialog.h"
@@ -52,13 +52,12 @@ void ImageWindowLabel::paintEvent(QPaintEvent* e) {
     if (m_mask_visible && m_mask != nullptr)
         p.drawImage(QPoint(0, 0), *m_mask);
 
-    p.setRenderHint(QPainter::Antialiasing);
-    
+    //p.setRenderHint(QPainter::Antialiasing);
     if (m_iw->psfVector()) {
-        QPointF offset = reinterpret_cast<const ImageWindow8*>(m_iw)->sourceOffset().toQPointF(); 
+        p.setRenderHint(QPainter::Antialiasing);
+        QPointF offset = static_cast<const ImageWindow8*>(m_iw)->sourceOffset();
         auto f = m_iw->factor();
-        QRect r = rect();
-        r.adjust(-50*f, -50*f, 50*f, 50*f);
+        QRect r = rect().adjusted(-50 * f, -50 * f, 50 * f, 50 * f);
 
         for (const PSF& psf : *m_iw->psfVector()) {
             float dx = (psf.xc - offset.x()) * f;
@@ -84,7 +83,6 @@ void ImageWindowLabel::paintEvent(QPaintEvent* e) {
         }
     }
 }
-
 
 
 
@@ -120,7 +118,7 @@ ImageWindowBase::ImageWindowBase(const QString& name, Workspace* parent) : m_nam
     m_name = name + ((count != 0) ? QString::number(count) : "");
 
     m_toolbar = new ImageWindowToolbar(this);
-    m_sa = new IWScrollArea(this);
+    m_sa = new ScrollArea(this);
     m_sa->setHorizontalScrollBar(m_sbX = new ScrollBar());
     m_sa->setVerticalScrollBar(m_sbY = new ScrollBar());
     m_image_label = new ImageWindowLabel(m_display, this, m_sa);
@@ -129,7 +127,7 @@ ImageWindowBase::ImageWindowBase(const QString& name, Workspace* parent) : m_nam
     m_toolbar->connectToolbar(this, &IWB::resetWindowSize, &IWB::openHistogramDialog, 
         &IWB::openStatisticsDialog, &IWB::openImage3DDialog, &IWB::enableSTF, &IWB::enableZoomWindowMode, &IWB::openPSFDialog);
 
-    auto ftb = reinterpret_cast<FastStack*>(m_workspace->parentWidget())->toolbar();
+    auto ftb = reinterpret_cast<MainWindow*>(m_workspace->parentWidget())->toolbar();
     connect(this, &IWB::pixelValue, ftb->pixelValueLabel(), &PixelValueLabel::displayText);
     setAcceptDrops(true);
     this->setAttribute(Qt::WA_DeleteOnClose);
@@ -195,7 +193,7 @@ void ImageWindowBase::dropEvent(QDropEvent* e) {
     e->acceptProposedAction();
 }
 
-void ImageWindowBase::resiseEvent(QResizeEvent* e) {
+void ImageWindowBase::resizeEvent(QResizeEvent* e) {
 
     m_toolbar->setHeight(height());
     m_sa->setGeometry(m_toolbar->width(), 0, width() - m_toolbar->width(), height());
@@ -269,6 +267,7 @@ void ImageWindowBase::onZoomWindowClose() {
 
 
 
+
 ImageWindowToolbar::ImageWindowToolbar(QWidget* parent) : QWidget(parent) {
 
     this->setFixedWidth(m_width);
@@ -280,6 +279,15 @@ ImageWindowToolbar::ImageWindowToolbar(QWidget* parent) : QWidget(parent) {
     pal.setColor(QPalette::Window, QColor(39, 39, 39));
     pal.setColor(QPalette::ButtonText, Qt::white);
     this->setPalette(pal);
+
+    m_undo_pb = new FlatPushButton(QIcon("./Icons\\undo.svg"), "", this);
+    m_undo_pb->resize(m_width, m_width);
+    m_undo_pb->setDisabled(true);
+
+    m_redo_pb = new FlatPushButton(QIcon("./Icons\\redo.svg"), "", this);
+    m_redo_pb->resize(m_width, m_width);
+    m_redo_pb->move(0, m_width);
+    m_redo_pb->setDisabled(true);
 
     m_bg = new QButtonGroup(this);
     m_bg->setExclusive(false);
@@ -319,10 +327,23 @@ void ImageWindowToolbar::resizeEvent(QResizeEvent* e) {
 
     QWidget::resizeEvent(e);
 
+    m_redo_pb->move(0, m_width);
     for (auto pb : m_bg->buttons())
         pb->move(0, height() + (m_bg->id(pb) + 1) * m_width);
 }
 
+void ImageWindowToolbar::setOpacity(qreal opacity) {
+
+    m_undo_pb->setOpacity(opacity);
+    m_redo_pb->setOpacity(opacity);
+
+    for (auto b : m_bg->buttons())
+        dynamic_cast<PushButton*>(b)->setOpacity(opacity);
+
+    update();
+}
+
+//would need to rewrite
 void ImageWindowToolbar::connectToolbar(const QObject* receiver, void (IWB::* reset)(), void (IWB::* histogram)(),
     void (IWB::* stats)(), void (IWB::* _3dimg)(), void (IWB::* stf)(bool),
     void (IWB::* zoom_win)(bool), void (IWB::* psf)()) {
@@ -351,23 +372,13 @@ ImageWindow<T>::ImageWindow(Image<T>&& img, QString name, Workspace* parent) : m
 
     this->setWindowTitle("1:" + QString(std::to_string(abs(factorPoll())).c_str()) + " " + m_name);
 
-    //auto swl = workspace()->subWindowList();
-    //QList<ImageSubWindow*> list;
-
-    //std::transform(swl.begin(), swl.end(), std::back_inserter(list), [](QMdiSubWindow* b) { return dynamic_cast<ImageSubWindow*>(b); });
-    //std::copy(workspace()->subWindowList().begin(), workspace()->subWindowList().end(), )
-    //memcpy(&list[0], &workspace()->subWindowList()[0], list.size() * 8);
-    //QList<ImageSubWindow*> list(swl.begin(), swl.end());
-    //for (auto isw : list)
-        //isw->test();
-
     m_drows = m_source.rows() * factor();
     m_dcols = m_source.cols() * factor();
     m_dchannels = m_source.channels();
     m_display = QImage(cols(), rows(), qimageFormat(channels()));
 
     auto actionX = [this](int action) {
-        m_offset.x = m_sbX->sliderPosition() / factor();
+        m_offset.rx() = m_sbX->sliderPosition() / factor();
         displayImage();
         if (m_zoom_window)
             m_zoom_window->moveBy(0, 0);
@@ -375,7 +386,7 @@ ImageWindow<T>::ImageWindow(Image<T>&& img, QString name, Workspace* parent) : m
     connect(m_sbX, &QScrollBar::actionTriggered, this, actionX);
 
     auto actionY = [this](int action) {
-        m_offset.y = m_sbY->sliderPosition() / factor();
+        m_offset.ry() = m_sbY->sliderPosition() / factor();
         displayImage();
         if (m_zoom_window)
             m_zoom_window->moveBy(0, 0);
@@ -384,10 +395,42 @@ ImageWindow<T>::ImageWindow(Image<T>&& img, QString name, Workspace* parent) : m
 
     m_sw_parent->resizeToFit(cols() + m_toolbar->width(), rows());
 
-    emit windowCreated();
+    m_command = std::make_unique<UndoCommand<T>>(m_source);
+
+    connect(m_command->signalObject(), &SignalObject::begin, this, [this]() { m_toolbar->undoButton()->setDisabled(true); m_toolbar->redoButton()->setEnabled(true); });
+    connect(m_command->signalObject(), &SignalObject::end, this, [this]() { m_toolbar->redoButton()->setDisabled(true); m_toolbar->undoButton()->setEnabled(true); });
+    connect(m_command->signalObject(), &SignalObject::between, this, [this]() { m_toolbar->redoButton()->setEnabled(true); m_toolbar->undoButton()->setEnabled(true); });
+
+    m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
+    m_toolbar->redoButton()->setToolTip("Redo: " + m_command->redoProcess());
+
+    connect(m_toolbar->undoButton(), &QPushButton::released, this, [this]() { 
+        m_command->undo(); 
+        displayImage(); 
+        m_compute_stf = true;
+        m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
+        m_toolbar->redoButton()->setToolTip("Redo: " + m_command->redoProcess());
+        });
+    connect(m_toolbar->redoButton(), &QPushButton::released, this, [this]() { 
+        m_command->redo();
+        displayImage(); 
+        m_compute_stf = true;
+        m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
+        m_toolbar->redoButton()->setToolTip("Redo: " + m_command->redoProcess());
+        });
+    connect(m_sw_parent, &SubWindow::clearUndoHistory, this, [this]() { 
+        m_command->clear(); 
+        m_toolbar->undoButton()->setDisabled(true);
+        m_toolbar->redoButton()->setDisabled(true);
+        m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
+        m_toolbar->redoButton()->setToolTip("Redo: " + m_command->redoProcess());
+        });
 
     displayImage();
     m_sw_parent->show();
+
+    emit windowCreated();
+    emit m_workspace->imageWindowCreated();
 }
 
 template<typename T>
@@ -483,13 +526,14 @@ void ImageWindow<T>::convertToGrayscale() {
     //emit im
 }
 
+
 template<typename T>
 bool ImageWindow<T>::eventFilter(QObject* object, QEvent* event) {
 
     if (object == m_image_label) {
         if (event->type() == QEvent::HoverMove) {
             auto p = reinterpret_cast<QHoverEvent*>(event)->posF();
-            p = (p / factor()) + m_offset.toQPointF();
+            p = (p / factor()) + m_offset;
             emit pixelValue(reinterpret_cast<const Image8*>(&m_source), p);
         }
         if (event->type() == QEvent::Leave)
@@ -499,23 +543,24 @@ bool ImageWindow<T>::eventFilter(QObject* object, QEvent* event) {
     return false;
 }
 
-
 template<typename T>
 void ImageWindow<T>::mousePressEvent(QMouseEvent* event) {
 
     if (event->buttons() == Qt::LeftButton) {
+
         QPoint p = m_image_label->mapFrom(this, event->pos());
-        m_mousePos = p;
+        m_mousePos = { p.x(),p.y() };
         if (m_image_label->rect().contains(p)) {
             if (m_psf_vector) {
                 QPoint pt = p / factor();
                 for (const PSF& psf : *m_psf_vector) {
-                    if (psf.xc - psf.fwhmx - m_offset.x < pt.x()) {
-                        if (pt.x() < psf.xc + psf.fwhmx - m_offset.x) {
-                            if (psf.yc - psf.fwhmy - m_offset.y < pt.y()) {
-                                if (pt.y() < psf.yc + psf.fwhmy - m_offset.y) {
+                    if (psf.xc - psf.fwhmx - m_offset.x() < pt.x()) {
+                        if (pt.x() < psf.xc + psf.fwhmx - m_offset.x()) {
+                            if (psf.yc - psf.fwhmy - m_offset.y() < pt.y()) {
+                                if (pt.y() < psf.yc + psf.fwhmy - m_offset.y()) {
                                     emit psfSelected(m_selected_psf = &psf);
                                     m_image_label->update();
+                                    break;
                                 }
                             }
                         }
@@ -576,12 +621,12 @@ void ImageWindow<T>::mouseReleaseEvent(QMouseEvent* event) {
 template<typename T>
 void ImageWindow<T>::resizeEvent(QResizeEvent* event) {
 
-    ImageWindowBase::resiseEvent(event);
+    ImageWindowBase::resizeEvent(event);
 
     double dx = (width() - event->oldSize().width()) / factor();
     if (dx > 0) {
-        if (cols() + dx >= (m_source.cols() - m_offset.x) * factor()) {
-            m_offset.x -= dx;
+        if (cols() + dx >= (m_source.cols() - m_offset.x()) * factor()) {
+            m_offset.rx() -= dx;
             clipOffsetX();
         }
         else
@@ -590,8 +635,8 @@ void ImageWindow<T>::resizeEvent(QResizeEvent* event) {
 
     double dy = (height() - event->oldSize().height()) / factor();
     if (dy > 0) {
-        if (rows() + dy >= (m_source.rows() - m_offset.y) * factor()) {
-            m_offset.y -= dy;
+        if (rows() + dy >= (m_source.rows() - m_offset.y()) * factor()) {
+            m_offset.ry() -= dy;
             clipOffsetY();
         }
         else
@@ -615,9 +660,10 @@ void ImageWindow<T>::wheelEvent(QWheelEvent* event) {
         m_zoom_window->scaleWindow();
 
     p = m_image_label->mapFrom(this, event->position());
-    p = (p / factor()) + m_offset.toQPointF();
+    p = (p / factor()) + m_offset;
     emit pixelValue(reinterpret_cast<const Image8*>(&m_source), p);
 }
+
 
 template<typename T>
 void ImageWindow<T>::showScrollBars() {
@@ -625,7 +671,7 @@ void ImageWindow<T>::showScrollBars() {
     auto showHSB = [this]() {
         double page_step = (cols() / factor()) * oldFactor();
         m_sbX->setRange(0, m_source.cols() * factor() - page_step);
-        m_sbX->setValue(m_offset.x * factor());
+        m_sbX->setValue(m_offset.x() * factor());
         m_sbX->setPageStep(page_step);
         m_sa->showHorizontalScrollBar();
     };
@@ -633,7 +679,7 @@ void ImageWindow<T>::showScrollBars() {
     auto showVSB = [this]() {
         double page_step = (rows() / factor()) * oldFactor();
         m_sbY->setRange(0, m_source.rows() * factor() - page_step);
-        m_sbY->setValue(m_offset.y * factor());
+        m_sbY->setValue(m_offset.y() * factor());
         m_sbY->setPageStep(page_step);
         m_sa->showVerticalScrollBar();
     };
@@ -691,14 +737,52 @@ void ImageWindow<T>::showScrollBars() {
     }
 
 
-    (m_sa->isHorizontalScrollBarOn()) ? clipOffsetX() : m_offset.x = 0.0;
-    (m_sa->isVerticalScrollBarOn()) ? clipOffsetY() : m_offset.y = 0.0;
+    (m_sa->isHorizontalScrollBarOn()) ? clipOffsetX() : m_offset.rx() = 0.0;
+    (m_sa->isVerticalScrollBarOn()) ? clipOffsetY() : m_offset.ry() = 0.0;
 
-    m_drows = math::clip(rows(), 0, int(factor() * (m_source.rows() - m_offset.y)));
-    m_dcols = math::clip(cols(), 0, int(factor() * (m_source.cols() - m_offset.x)));
+    m_drows = math::clip(rows(), 0, int(factor() * (m_source.rows() - m_offset.y())));
+    m_dcols = math::clip(cols(), 0, int(factor() * (m_source.cols() - m_offset.x())));
 
 }
 
+template<typename T>
+void ImageWindow<T>::beforeApply(const QString& process) {
+
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    m_workspace->enableChildren(false);
+
+    //m_command->saveState(process);
+    //m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
+    //m_toolbar->undoButton()->setEnabled(true);
+    //m_toolbar->redoButton()->setDisabled(true);
+}
+
+template<typename T>
+void ImageWindow<T>::onFinished(const QSize& old_size) {
+
+    QApplication::restoreOverrideCursor();
+    m_workspace->enableChildren(true);
+    m_compute_stf = true;
+
+    m_workspace->activateWindow();
+    m_sw_parent->setFocus();
+
+    if (QSize(m_source.cols(), m_source.rows()) != old_size) {
+        removeMask();
+        m_zoom_window.reset();
+        enableZoomWindowMode(m_enable_zoom_win);
+        zoom(0, 0);
+    }
+    else
+        displayImage();
+
+    updateStatisticsDialog();
+    updateHistogramDialog();
+
+    //for faststack toolbar(displays rows/cols/etc.)
+    emit m_workspace->subWindowActivated(m_sw_parent);
+    emit windowUpdated();
+}
 
 template<typename T>
 void ImageWindow<T>::resizeImageLabel() {
@@ -765,14 +849,13 @@ void ImageWindow<T>::displayMask() {
     }
 }
 
-
 template<typename T>
 void ImageWindow<T>::zoom(int x, int y) {
 
-    double x_old = x / oldFactor();
-    double x_new = x / factor();
-    double y_old = y / oldFactor();
-    double y_new = y / factor();
+    float x_old = x / oldFactor();
+    float x_new = x / factor();
+    float y_old = y / oldFactor();
+    float y_new = y / factor();
     m_offset += {x_old - x_new, y_old - y_new};
 
     m_old_factor = factor();
@@ -787,14 +870,14 @@ void ImageWindow<T>::pan(int x, int y) {
 
     QPoint pos;
     if (m_sbX->isVisible() || m_sbY->isVisible()) {
-        m_offset -= (PointD(x - m_mousePos.x, y - m_mousePos.y) / factor());
+        m_offset -= (QPointF(x - m_mousePos.x(), y - m_mousePos.y()) / factor());
         m_mousePos = {x,y};
 
         clipOffsetX();
         clipOffsetY();
         
-        m_sbX->setValue(m_offset.x * factor());
-        m_sbY->setValue(m_offset.y * factor());
+        m_sbX->setValue(m_offset.x() * factor());
+        m_sbY->setValue(m_offset.y() * factor());
 
         displayImage();
     }
@@ -810,8 +893,8 @@ void ImageWindow<T>::binToWindow(int factor) {
     int factor2 = factor * factor;
 
     for (int ch = 0; ch < channels(); ++ch) {
-        for (int y = 0, y_s = m_offset.y; y < rows(); ++y, y_s += factor) {
-            for (int x = 0, x_s = m_offset.x; x < cols(); ++x, x_s += factor) {
+        for (int y = 0, y_s = m_offset.y(); y < rows(); ++y, y_s += factor) {
+            for (int x = 0, x_s = m_offset.x(); x < cols(); ++x, x_s += factor) {
 
                 float pix = 0;
 
@@ -837,9 +920,9 @@ void ImageWindow<T>::binToWindow_RGB(int factor) {
 
     int factor2 = factor * factor;
 
-    for (int y = 0, y_s = m_offset.y; y < rows(); ++y, y_s += factor) {
+    for (int y = 0, y_s = m_offset.y(); y < rows(); ++y, y_s += factor) {
         uint8_t* p = m_display.scanLine(y);
-        for (int x = 0, x_s = m_offset.x; x < cols(); ++x, x_s += factor, p += 3) {
+        for (int x = 0, x_s = m_offset.x(); x < cols(); ++x, x_s += factor, p += 3) {
 
             float r = 0, g = 0, b = 0;
 
@@ -900,8 +983,8 @@ void ImageWindow<T>::binToWindow_Colorspace(int factor) {
         return 0;
     };
 
-    for (int y = 0, y_s = m_offset.y; y < rows(); ++y, y_s += factor) {
-        for (int x = 0, x_s = m_offset.x; x < cols(); ++x, x_s += factor) {
+    for (int y = 0, y_s = m_offset.y(); y < rows(); ++y, y_s += factor) {
+        for (int x = 0, x_s = m_offset.x(); x < cols(); ++x, x_s += factor) {
 
             double r = 0, g = 0, b = 0;
 
@@ -923,7 +1006,6 @@ void ImageWindow<T>::binToWindow_Colorspace(int factor) {
     }
 }
 
-
 template<typename T>
 void ImageWindow<T>::upsampleToWindow(int factor) {
 
@@ -933,9 +1015,9 @@ void ImageWindow<T>::upsampleToWindow(int factor) {
     double dd = 1.0 / factor;
 
     for (int ch = 0; ch < channels(); ++ch) {
-        double y_s = m_offset.y;
+        double y_s = m_offset.y();
         for (int y = 0; y < rows(); ++y, y_s += dd) {
-            double x_s = m_offset.x;
+            double x_s = m_offset.x();
             for (int x = 0; x < cols(); ++x, x_s += dd) {
                 T pix = m_source(x_s, y_s, ch);
 
@@ -953,9 +1035,9 @@ void ImageWindow<T>::upsampleToWindow_RGB(int factor) {
 
     double dd = 1.0 / factor;    
 
-    double y_s = m_offset.y;
+    double y_s = m_offset.y();
     for (int y = 0; y < rows(); ++y, y_s += dd) {
-        double x_s = m_offset.x;
+        double x_s = m_offset.x();
         uint8_t* p = m_display.scanLine(y);
         for (int x = 0; x < cols(); ++x, x_s += dd, p += 3) {
 
@@ -1119,17 +1201,17 @@ void ZoomWindow::keepFrameInImage_draw(QRect& rect)const {
     double f = m_iw->factor();
     auto p = m_iw->sourceOffset();
 
-    if (p.x * f < -rect.left())
-        rect.setLeft(-p.x * f);
+    if (p.x() * f < -rect.left())
+        rect.setLeft(-p.x() * f);
 
-    if ((m_iw->source().cols() - p.x) * f <= rect.right())
-        rect.setRight((m_iw->source().cols() - p.x) * f - 1);
+    if ((m_iw->source().cols() - p.x()) * f <= rect.right())
+        rect.setRight((m_iw->source().cols() - p.x()) * f - 1);
 
-    if (p.y * f < -rect.top())
-        rect.setTop(-p.y * f);
+    if (p.y() * f < -rect.top())
+        rect.setTop(-p.y() * f);
 
-    if ((m_iw->source().rows() - p.y) * f <= rect.bottom())
-        rect.setBottom((m_iw->source().rows() - p.y) * f - 1);
+    if ((m_iw->source().rows() - p.y()) * f <= rect.bottom())
+        rect.setBottom((m_iw->source().rows() - p.y()) * f - 1);
 }
 
 void ZoomWindow::keepFrameInImage_move(QRect& rect)const {
@@ -1137,17 +1219,17 @@ void ZoomWindow::keepFrameInImage_move(QRect& rect)const {
     double f = m_iw->factor();
     auto p = m_iw->sourceOffset();
 
-    if (p.x * f < -rect.left())
-        rect.moveLeft(-p.x * f);
+    if (p.x() * f < -rect.left())
+        rect.moveLeft(-p.x() * f);
 
-    if ((m_iw->source().cols() - p.x) * f <= rect.right())
-        rect.moveLeft((m_iw->source().cols() - p.x) * f - rect.width());
+    if ((m_iw->source().cols() - p.x()) * f <= rect.right())
+        rect.moveLeft((m_iw->source().cols() - p.x()) * f - rect.width());
     
-    if (p.y * f < -rect.top())
-        rect.moveTop(-p.y * f);
+    if (p.y() * f < -rect.top())
+        rect.moveTop(-p.y() * f);
     
-    if ((m_iw->source().rows() - p.y) * f <= rect.bottom())
-        rect.moveTop((m_iw->source().rows() - p.y) * f - rect.height());
+    if ((m_iw->source().rows() - p.y()) * f <= rect.bottom())
+        rect.moveTop((m_iw->source().rows() - p.y()) * f - rect.height());
 }
 
 void ZoomWindow::endCorner(const QPoint& p) {
@@ -1176,8 +1258,8 @@ void ZoomWindow::endCorner(const QPoint& p) {
 void ZoomWindow::scaleWindow() {
 
     auto p = m_iw->sourceOffset();
-    int x = (m_img_rect.x() - p.x) * m_iw->factor();
-    int y = (m_img_rect.y() - p.y) * m_iw->factor();
+    int x = (m_img_rect.x() - p.x()) * m_iw->factor();
+    int y = (m_img_rect.y() - p.y()) * m_iw->factor();
 
     int w = m_img_rect.width() * m_iw->factor();
     int h = m_img_rect.height() * m_iw->factor();
@@ -1190,13 +1272,13 @@ void ZoomWindow::moveBy(int dx, int dy) {
 
     auto p = m_iw->sourceOffset();
 
-    int x = (m_img_rect.x() - p.x) * m_iw->factor() + dx;
-    int y = (m_img_rect.y() - p.y) * m_iw->factor() + dx;
+    int x = (m_img_rect.x() - p.x()) * m_iw->factor() + dx;
+    int y = (m_img_rect.y() - p.y()) * m_iw->factor() + dx;
 
     this->move(x,y);
 }
 
-void ZoomWindow::connectZoomWindow2(const ProcessDialog* receiver, void(ProcessDialog::* func)()) {
+void ZoomWindow::connectZoomWindow(const ProcessDialog* receiver, void(ProcessDialog::* func)()) {
     disconnect(m_connection);
     m_connection = connect(this, &ZoomWindow::windowMoved, receiver, func);
 }
@@ -1206,8 +1288,8 @@ void ZoomWindow::computeImageRect() {
     auto frame = this->geometry();
     double factor = m_iw->factor();
     auto off = m_iw->sourceOffset();
-    float x = frame.x() / factor + off.x;
-    float y = frame.y() / factor + off.y;
+    float x = frame.x() / factor + off.x();
+    float y = frame.y() / factor + off.y();
     float w = frame.width() / factor;
     float h = frame.height() / factor;
     m_img_rect = QRectF(x, y, w, h);
@@ -1386,7 +1468,7 @@ PreviewWindowBase::PreviewWindowBase(Workspace* workspace, bool ignore_zoom_wind
     auto s = screen()->availableSize();
     s.setWidth(9 * s.width() / 16);
     s.setHeight(2 * s.height() / 3);
-    this->resizeWindow(s.width(), s.height());
+    this->resize(s.width() + 2 * m_border_width, s.height() + DialogTitleBar::titleBarHeight() + m_border_width);
 
     if (workspace)
         this->move((workspace->width() - s.width())/2, (workspace->height() - s.height()) / 2);
@@ -1418,11 +1500,11 @@ PreviewWindowBase::PreviewWindowBase(Workspace* workspace, bool ignore_zoom_wind
 
     m_timer = new QTimer(this);
     m_timer->setSingleShot(true);
-    connect(m_timer, &QTimer::timeout, this, std::bind(&PreviewWindowBase::setOpacity, this, 0.55));
+    connect(m_timer, &QTimer::timeout, this, std::bind(&PreviewWindowBase::setOpacity, this, action_opacity));
 
     m_image_label->installEventFilter(this);
 
-    auto ftb = reinterpret_cast<FastStack*>(workspace->parentWidget())->toolbar();
+    auto ftb = reinterpret_cast<MainWindow*>(workspace->parentWidget())->toolbar();
     connect(this, &PreviewWindowBase::pixelValue, ftb->pixelValueLabel(), &PixelValueLabel::displayPreviewText);
     //QMovie* movie = new QMovie("./Icons//progress_spinner.gif");
     //m_image_label->setMovie(movie);
@@ -1435,26 +1517,20 @@ PreviewWindowBase::PreviewWindowBase(Workspace* workspace, bool ignore_zoom_wind
     show();
 }
 
-void PreviewWindowBase::resizeWindow(int w, int h) {
-
-    this->resize(w + 2 * m_border_width, h + DialogTitleBar::titleBarHeight() + m_border_width);
+void PreviewWindowBase::setOpacity(float opacity) {
+    m_opacity = opacity;
+    m_titlebar->setOpacity(opacity);
+    this->m_image_label->setOpacity(opacity);
+    update();
 }
 
-//get rid of?!
-/*double PreviewWindowBase::computeScaleFactor(const QSize& n_size)const {
+void PreviewWindowBase::closeEvent(QCloseEvent* e) {
 
-    if (n_size.isEmpty())
-        return 1.0;
-
-    auto s = drawArea()->size();
-    double rx = double(s.width()) / n_size.width();
-    double ry = double(s.height()) / n_size.height();
-    return math::min(rx, ry);
-}*/
-
-void PreviewWindowBase::closeEvent(QCloseEvent* close) {
+    if (m_thread)
+        return e->ignore();
+   
     emit windowClosed();
-    close->accept();
+    e->accept();   
 }
 
 void PreviewWindowBase::mousePressEvent(QMouseEvent* e) {
@@ -1472,7 +1548,7 @@ void PreviewWindowBase::mouseMoveEvent(QMouseEvent* e) {
 
         if (m_timer->id() != Qt::TimerId::Invalid) {
             m_timer->stop();
-            this->setOpacity(0.55);
+            this->setOpacity(action_opacity);
         }
         this->move(geometry().topLeft() + (e->pos() - m_start_pos));
     }
@@ -1614,17 +1690,6 @@ void PreviewWindow<T>::updateSource() {
 }
 
 template<typename T>
-QSize PreviewWindow<T>::previewImageSize()const {
-
-    const Image<T>& src = m_image_window->source();
-
-    if (!m_ingore_zoom_window && m_image_window->zoomWindow())
-        return m_image_window->zoomWindow()->imageRectF().toRect().size();
-
-    return QSize(src.cols(), src.rows());
-}
-
-template<typename T>
 double PreviewWindow<T>::computeScaleFactor()const {
 
     const Image<T>& src = m_image_window->source();
@@ -1642,10 +1707,135 @@ double PreviewWindow<T>::computeScaleFactor()const {
 }
 
 template<typename T>
-void PreviewWindow<T>::updatePreview_Mask() {
+void PreviewWindow<T>::updatePreview(bool from_parent) {
 
-    if (!m_image_window->maskExists())
-        return displayImage();
+    if (m_thread)
+        return QTimer::singleShot(100, [this, from_parent]() { this->updatePreview(from_parent); });
+    
+    if (from_parent)
+        updateSource();
+
+    displayImage();
+    emit windowUpdated();
+}
+
+template<typename T>
+void PreviewWindow<T>::updatePreview(AdaptiveStretch as, AdaptiveStretch::CDFCurve& cdf) {
+
+    updateSource();
+    startThread(&AdaptiveStretch::applyWith<T>, as, std::ref(m_source), std::ref(cdf));
+    //m_thread = QThread::create(&AdaptiveStretch::applyWith<T>, as, std::ref(m_source), std::ref(cdf));
+    //connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
+    //m_thread->start();
+}
+
+template<typename T>
+void PreviewWindow<T>::updatePreview(AutomaticBackgroundExtraction abe) {
+
+    resizeSource();
+    startThread(&AutomaticBackgroundExtraction::applyTo<T>, abe, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor());
+    //m_thread = QThread::create(&AutomaticBackgroundExtraction::applyTo<T>, abe, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor());
+    //connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
+    //m_thread->start();
+}
+
+template<typename T>
+void PreviewWindow<T>::updatePreview(BilateralFilter bf) {
+
+    resizeSource();
+    auto& s = m_image_window->source();
+    auto r = (!m_ingore_zoom_window && m_image_window->zoomWindow()) ? m_image_window->zoomWindow()->imageRectF() : QRectF(0, 0, s.cols(), s.rows());
+    startThread(&BilateralFilter::applyTo<T>, bf, std::ref(s), std::ref(m_source), scaleFactor(), r);
+    //m_thread = QThread::create(&BilateralFilter::applyTo<T>, bf, std::ref(s), std::ref(m_source), scaleFactor(), r);
+    //connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
+    //m_thread->start();
+}
+
+template<typename T>
+void PreviewWindow<T>::updatePreview(NoiseReductionPreview& nrp, bool generate_result) {
+
+    this->resizeSource();
+
+    auto func = [this, &nrp]() {
+        float _s = 1 / this->scaleFactor();
+        if (_s > 1.0f) {
+            int f = _s;
+            int f2 = f * f;
+
+            for (int ch = 0; ch < this->channels(); ++ch) {
+                for (int y = 0; y < this->rows(); ++y) {
+                    float y_s = y * _s + this->m_zwtl.y();
+
+                    for (int x = 0; x < this->cols(); ++x) {
+                        float x_s = x * _s + this->m_zwtl.x();
+
+                        double pix = 0;
+
+                        for (int j = 0; j < f; ++j)
+                            for (int i = 0; i < f; ++i)
+                                pix += nrp.resultImage()(x_s + i, y_s + j, ch);
+
+                        this->source()(x, y, ch) = Pixel<T>::toType(pix / f2);
+                    }
+                }
+            }
+        }
+
+        else {
+            for (int ch = 0; ch < this->channels(); ++ch) {
+                for (int y = 0; y < this->rows(); ++y) {
+                    int y_s = y * _s + this->m_zwtl.y();
+                    for (int x = 0; x < this->cols(); ++x) {
+                        int x_s = x * _s + this->m_zwtl.x();
+                        this->source()(x, y, ch) = nrp.resultImage().pixel<T>(x_s, y_s, ch);
+                    }
+                }
+            }
+        }
+        onThreadFinished();
+        };
+
+    if (generate_result || !nrp.resultImage().exists()) {
+        m_thread = QThread::create(&NoiseReductionPreview::generateImage, std::ref(nrp));
+        connect(m_thread, &QThread::finished, this, func);
+        m_thread->start();
+    }
+    else
+        func();
+}
+
+template<typename T>
+void PreviewWindow<T>::displayImage() {
+
+    if (m_image_window->maskEnabled() && m_image_window->maskExists())
+        return displayMaskedImage();
+
+
+    if (m_image_window->stfEnabled()) {
+
+        auto stf = m_image_window->stf();
+
+        if (rows() != m_display.height() || cols() != m_display.width() || channels() != m_display.depth() / 3)
+            m_display = QImage(cols(), rows(), qimageFormat(channels()));
+
+        for (int ch = 0; ch < channels(); ++ch) {
+            for (int y = 0; y < rows(); ++y) {
+                for (int x = 0; x < cols(); ++x) {
+                    float pix = stf.transformPixel(Pixel<float>::toType(m_source(x, y, ch)));
+                    m_display.scanLine(y)[channels() * x + ch] = Pixel<uint8_t>::toType(pix);
+                }
+            }
+        }
+    }
+
+    else
+        ImagetoQImage(m_source, m_display);
+
+    m_image_label->draw();
+}
+
+template<typename T>
+void PreviewWindow<T>::displayMaskedImage() {
 
     resizeSource();
     Image<T> mod = Image<T>(m_source);
@@ -1667,7 +1857,7 @@ void PreviewWindow<T>::updatePreview_Mask() {
             return this->getMask<uint8_t>();
 
         }
-    }();
+        }();
 
     bool invert = m_image_window->maskInverted();
 
@@ -1699,41 +1889,11 @@ void PreviewWindow<T>::updatePreview_Mask() {
 }
 
 template<typename T>
-void PreviewWindow<T>::updatePreview(bool from_parent) {
+void PreviewWindow<T>::onThreadFinished() {
 
-    if (m_image_window->maskEnabled() && m_image_window->maskExists())
-        return updatePreview_Mask();
-
-    if (from_parent)
-        updateSource();
-
+    m_thread = nullptr;
     displayImage();
-}
-
-template<typename T>
-void PreviewWindow<T>::displayImage() {
-
-    if (m_image_window->stfEnabled()) {
-
-        auto stf = m_image_window->stf();
-
-        if (rows() != m_display.height() || cols() != m_display.width() || channels() != m_display.depth() / 3)
-            m_display = QImage(cols(), rows(), qimageFormat(channels()));
-
-        for (int ch = 0; ch < channels(); ++ch) {
-            for (int y = 0; y < rows(); ++y) {
-                for (int x = 0; x < cols(); ++x) {
-                    float pix = stf.transformPixel(Pixel<float>::toType(m_source(x, y, ch)));
-                    m_display.scanLine(y)[channels() * x + ch] = Pixel<uint8_t>::toType(pix);
-                }
-            }
-        }
-    }
-
-    else
-        ImagetoQImage(m_source, m_display);
-
-    m_image_label->draw();
+    emit windowUpdated();
 }
 
 template<typename T>

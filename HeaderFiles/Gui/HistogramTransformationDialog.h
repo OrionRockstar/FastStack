@@ -16,21 +16,14 @@ public:
 	};
 
 private:
-	struct SliderHandle {
-		QStyleOptionSlider option;
-		bool active = false;
-	};
 
 	struct Handles {
-		std::array<SliderHandle, 3> data;
+		std::array<QStyleOptionSlider, 3> data;
 
-		SliderHandle& operator[](Tone tone) {
+		QStyleOptionSlider& operator[](Tone tone) {
 			return data[size_t(tone)];
 		}
 	};
-
-	const int m_handle_width = 6;// style()->pixelMetric(QStyle::PM_SliderLength) - 12;
-	const int m_handle_height = 14;
 
 	const int m_view_width = 400;
 	Handles m_handles;
@@ -54,7 +47,7 @@ signals:
 public:
 	int sliderPosition(Tone tone) {
 
-		return m_handles[tone].option.sliderValue;
+		return m_handles[tone].sliderPosition;
 	}
 
 	void setSliderPosition(Tone tone, int value) {
@@ -109,7 +102,7 @@ public:
 
 	void setMTFVisible(bool visible);
 
-	void clearScene(bool draw_grid = true)override;
+	void clearScene()override;
 
 	void drawHistogram()override;
 
@@ -161,7 +154,7 @@ private:
 	DoubleLineEdit* m_midtone_le = nullptr;
 	DoubleLineEdit* m_highlight_le = nullptr;
 
-
+	QMetaObject::Connection m_connection;
 	ImageComboBox* m_image_sel = nullptr;
 	QButtonGroup* m_component_bg = nullptr;
 	ComboBox* m_hist_res_combo = nullptr;
@@ -185,7 +178,7 @@ private:
 
 	void onClick(int id);
 
-	void onImageSelection();
+	void drawHistograms();
 
 	void onResolutionSelection();
 

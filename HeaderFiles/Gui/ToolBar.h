@@ -38,6 +38,7 @@ class PixelValueLabel : public QLabel {
 	QString rgb_k(const Image<T>* img, const QPointF& p) {
 		QString txt = "";
 
+		//allow for flex display typing? or make it type dependent
 		if (img->channels() == 1)
 			txt += m_KStr + QString::number(Pixel<float>::toType((*img)(p.x(), p.y())), 'f', 4) + "   ";
 
@@ -61,15 +62,16 @@ public:
 };
 
 
-class FastStackToolBar:public QToolBar {
+class ToolBar:public QToolBar {
 
 	//QMdiArea* m_workspace;
 
 	ImageInformationLabel* m_img_info = nullptr;
 
 	PixelValueLabel* m_pix_val = nullptr;
+
 public:
-	FastStackToolBar(QWidget* parent);
+	ToolBar(QWidget* parent);
 
 	ImageInformationLabel* imageInformationLabel()const { return m_img_info; }
 

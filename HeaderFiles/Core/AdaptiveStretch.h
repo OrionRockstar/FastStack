@@ -42,6 +42,9 @@ private:
 
 	int m_data_points = 1'000'000;
 
+	bool m_include_roi = false;
+	Rect m_roi;
+
 	//get rid of data member
 	//CDFCurve m_cdf_curve;
 

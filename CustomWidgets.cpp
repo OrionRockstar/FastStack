@@ -124,6 +124,7 @@ QCursor Frame::cursorAt(const QPoint& p, QCursor default_return_cursor) {
 
 
 
+
 PushButton::PushButton(const QString& text, QWidget* parent) : QPushButton(text, parent) {
 
 	this->setAutoDefault(false);
@@ -137,18 +138,11 @@ PushButton::PushButton(const QIcon& icon, const QString& text, QWidget* parent) 
 
 void PushButton::mousePressEvent(QMouseEvent* e) {
 
-	setDown(true);
-	emit pressed();
-	e->accept();
-}
-
-void PushButton::mouseMoveEvent(QMouseEvent* e) {
-
-	if (hitButton(e->pos()))
-		setDown(true);
-	else
-		setDown(false);
-	e->accept();
+	//setDown(true);
+	m_pressed = true;
+	QPushButton::mousePressEvent(e);
+	//emit pressed();
+	//e->accept();
 }
 
 void PushButton::mouseReleaseEvent(QMouseEvent* e) {
@@ -159,6 +153,7 @@ void PushButton::mouseReleaseEvent(QMouseEvent* e) {
 			click();
 		emit released();
 	}
+	m_pressed = false;
 	e->accept();
 }
 
@@ -180,6 +175,7 @@ void PushButton::paintEvent(QPaintEvent* e) {
 
 
 
+
 FlatPushButton::FlatPushButton(const QString& text, QWidget* parent) : PushButton(text, parent) {
 
 	this->setFlat(true);
@@ -192,13 +188,158 @@ FlatPushButton::FlatPushButton(const QIcon& icon, const QString& text, QWidget* 
 
 void FlatPushButton::enterEvent(QEnterEvent* e) {
 
-	this->setFlat(false);
+	//if (isEnabled())
+		//this->setFlat(false);
+	m_mouse_over = true;
+
+	QPushButton::enterEvent(e);
 }
 
 void FlatPushButton::leaveEvent(QEvent* e) {
 
-	this->setFlat(true);
+	//if (isEnabled())
+		//this->setFlat(true);
+	m_mouse_over = false;
+	QPushButton::leaveEvent(e);
 }
+
+void FlatPushButton::paintEvent(QPaintEvent* e) {
+
+	//if (!isEnabled())
+		//this->setFlat(true);
+	QPainter p(this);
+	p.setOpacity(m_opacity);
+
+	QPen pen;
+	pen.setColor(QColor(169, 169, 169));
+	pen.setWidth(2);
+	p.setPen(pen);
+
+	if (m_mouse_over && isEnabled()) {
+		if (isDown())
+			p.fillRect(rect(), { 69,0,169,139 });
+		else
+			p.fillRect(rect(), { 169,69,255,169 });
+		p.drawRect(rect());
+	}
+	//if (m_mouse_over) {
+		//if (isDown())
+			//p.setPen(QPen(QColor(69,169,255 ),4));
+		//if (isEnabled())
+			//p.drawRect(rect());
+	//}
+
+	icon().paint(&p, rect());
+
+	//p.setPen(palette().color(QPalette::ButtonText));
+	p.setPen(Qt::white);
+	p.drawText(rect(), Qt::AlignCenter, text());
+	//QPushButton::paintEvent(e);
+}
+
+
+
+
+
+LinkButton::LinkButton(QWidget* parent) : PushButton("", parent) {
+
+	this->resize(30, 30);
+	this->setCheckable(true);
+	this->setAutoDefault(false);
+	this->setFlat(true);
+	this->setChecked(true);
+}
+
+void LinkButton::enterEvent(QEnterEvent* e) {
+	m_mouse_over = true;
+	PushButton::enterEvent(e);
+}
+
+void LinkButton::leaveEvent(QEvent* e) {
+	m_mouse_over = false;
+	PushButton::leaveEvent(e);
+}
+
+void LinkButton::paintEvent(QPaintEvent* e) {
+
+	QPainter p(this);
+	QPen pen;
+	pen.setWidth(3);
+	pen.setColor(QColor(169, 169, 169));
+	pen.setCapStyle(Qt::RoundCap);
+	p.setPen(pen);
+	p.setRenderHint(QPainter::Antialiasing);
+
+	if (m_enable_hover_highlight && m_mouse_over && isEnabled())
+		p.fillRect(rect(), m_hover_color);
+
+	if (m_mouse_over) {
+		if (isDown())
+			p.setPen(QPen(QColor(69,169,255),3));
+		if (isEnabled())
+			p.drawRect(rect());
+	}
+	p.setPen(pen);
+
+	switch (m_orientation) {
+	case Orientation::diagonol:
+		p.rotate(45);
+		p.translate(width() / 4, -height() / 2);
+		break;
+	case Orientation::horizontal:
+		p.rotate(90);
+		p.translate(0, -height());
+		break;
+	default:
+		0;
+	}
+
+	QPainterPath path;
+	int x = 10, y = 8, w = 10, h = 14;
+	int right = x + w, bottom = y + h;
+	int r = 2, _2r = 2 * r;
+	int mid_y = y + h / 2;
+	QRect rect(right - _2r, y, _2r, _2r);
+
+	path.moveTo(x + r, y);
+	path.lineTo(right - r, y);
+	path.arcTo(rect, 90, -90);
+
+	if (isChecked())
+		path.lineTo(right, bottom - r); 
+	else {
+		path.lineTo(right, mid_y - 3);
+		path.moveTo(right, mid_y + 3);
+		path.lineTo(right, bottom - r);
+	}
+
+	rect.moveTopLeft({ right - _2r, bottom - _2r });
+	path.arcTo(rect, 0, -90);
+	path.lineTo(x + r, bottom);
+	rect.moveTopLeft({ x, bottom - _2r });
+	path.arcTo(rect, 270, -90);
+
+
+	if (isChecked())
+		path.lineTo(x, y + r);
+	else {
+		path.lineTo(x, mid_y + 3);
+		path.moveTo(x, mid_y - 3);
+		path.lineTo(x, y + r);
+	}
+
+	rect.moveTopLeft({ x,y });
+	path.arcTo(rect, 180, -90);
+
+	p.scale(width() / 30.0, height() / 30.0);
+	p.drawPath(path);
+
+	//p.drawRoundedRect(10, 8, 10, 14, 2, 2);
+	p.drawLine(15, 6, 15, 10);
+	p.drawLine(15, 20, 15, 24);
+}
+
+
 
 
 
@@ -218,6 +359,11 @@ DialogTitleBar::DialogTitleBar(QWidget* parent) : QWidget(parent) {
 	pal.setColor(QPalette::Accent, QColor(0, 0, 69));
 	pal.setColor(QPalette::Inactive, QPalette::Accent, QColor(128, 128, 128));
 	this->setPalette(pal);
+
+	m_gradient = QLinearGradient(0, 0, 0, height());
+	m_gradient.setColorAt(0.0, QColor(0, 0, 69));
+	m_gradient.setColorAt(0.5, QColor(69, 0, 128));
+	m_gradient.setColorAt(1.0, QColor(0, 0, 69));
 
 	m_bg = new QButtonGroup(this);
 	m_bg->setExclusive(true);
@@ -290,10 +436,13 @@ void DialogTitleBar::paintEvent(QPaintEvent* e) {
 	pen.setWidth(2);
 	pen.setColor(palette().color(palette().currentColorGroup(), QPalette::Accent));
 	p.setPen(pen);
-	auto r = this->rect();
-	p.drawRect(r);
-	r.adjust(1, 1, -1, -1);
-	p.fillRect(r, palette().color(QPalette::Window));
+
+	if (this->isActiveWindow()) 
+		p.fillRect(rect(), m_gradient);
+	else
+		p.fillRect(rect(), palette().color(QPalette::Window));
+
+	p.drawRect(rect());
 
 	p.drawPixmap(3, 3, pm);
 
@@ -301,6 +450,7 @@ void DialogTitleBar::paintEvent(QPaintEvent* e) {
 	p.setPen(pen);
 	p.drawText(QRect(m_label_offset, 3, m_bg->button(2)->x() - m_label_offset - 5, 20), QTextOption::WordWrap,title());
 }
+
 
 
 
@@ -325,7 +475,7 @@ Dialog::Dialog(QWidget* parent, bool resizable) : m_resizable(resizable), QDialo
 		m_min_size = minimumSize(); 
 		sv(false);
 		//QSize s = { math::min(m_shaded_width, width()),DialogTitleBar::titleBarHeight() };
-		QSize s = { width(),DialogTitleBar::titleBarHeight() };
+		QSize s = { math::min(300,width()),DialogTitleBar::titleBarHeight()};
 		this->setMinimumSize(s);
 		this->resize(s);
 	};
@@ -349,17 +499,18 @@ Dialog::Dialog(QWidget* parent, bool resizable) : m_resizable(resizable), QDialo
 	this->setAttribute(Qt::WA_TranslucentBackground);
 	this->setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
 
+	//get rid of
 	if (resizable) {
-		m_sg = new QSizeGrip(this);
-		m_sg->setFixedSize(12, 12);
-		m_sg->move(rect().bottomRight() - QPoint(m_sg->width(), m_sg->height()));
-		m_sg->setToolTip("Right-click to restore to default size.");
-		m_sg->installEventFilter(this);
+		//m_sg = new QSizeGrip(this);
+		//m_sg->setFixedSize(12, 12);
+		//m_sg->move(rect().bottomRight() - QPoint(m_sg->width(), m_sg->height()));
+		//m_sg->setToolTip("Right-click to restore to default size.");
+		//m_sg->installEventFilter(this);
 	}
 
-	m_timer = new QTimer(this);
-	m_timer->setSingleShot(true);
-	connect(m_timer, &QTimer::timeout, this, [this]() { this->setOpacity(m_opacity = m_event_opacity); });
+	m_action_timer = new QTimer(this);
+	m_action_timer->setSingleShot(true);
+	connect(m_action_timer, &QTimer::timeout, this, [this]() { this->setOpacity(m_event_opacity); });
 
 	emit windowCreated();
 }
@@ -370,21 +521,34 @@ void Dialog::setDefaultSize(const QSize& size) {
 	this->resize(m_default_size);
 }
 
-void Dialog::resizeDialog(int w, int h) {
+void Dialog::resizeMethod(int w, int h) {
+
 	this->resize(w + 2 * m_border_width, h + DialogTitleBar::titleBarHeight() + m_border_width);
+	//m_titlebar->resize(width());
+	//drawArea()->setGeometry(m_border_width, DialogTitleBar::titleBarHeight(), width() - 2 * m_border_width, height() - DialogTitleBar::titleBarHeight() - m_border_width);
 }
 
-void Dialog::resizeEvent(QResizeEvent* e) {
+bool Dialog::eventFilter(QObject* obj, QEvent* e) {
 
-	QDialog::resizeEvent(e);
+	if (obj == m_sg) {
+		if (e->type() == QEvent::MouseButtonPress)
+			if (reinterpret_cast<QMouseEvent*>(e)->buttons() == Qt::LeftButton) {
+				this->setWindowOpacity(m_event_opacity);
+				m_resizing = true;
+			}
+		if (e->type() == QEvent::MouseButtonRelease)
+			if (reinterpret_cast<QMouseEvent*>(e)->button() == Qt::LeftButton) {
+				this->setWindowOpacity(m_default_opacity);
+				m_resizing = false;
+			}
 
-	m_titlebar->resize(width());
-	drawArea()->setGeometry(m_border_width, DialogTitleBar::titleBarHeight(), width() - 2 * m_border_width, height() - DialogTitleBar::titleBarHeight() - m_border_width);
+		if (e->type() == QEvent::Leave) {
+			this->setWindowOpacity(m_default_opacity);
+			m_resizing = false;
+		}
+	}
 
-	if (m_sg)
-		m_sg->move(rect().bottomRight() - QPoint(m_sg->width() + m_border_width, m_sg->height() + m_border_width));
-
-	e->accept();
+	return false;
 }
 
 void Dialog::closeEvent(QCloseEvent* e) {
@@ -394,10 +558,24 @@ void Dialog::closeEvent(QCloseEvent* e) {
 	e->accept();
 }
 
+void Dialog::resizeEvent(QResizeEvent* e) {
+
+	QDialog::resizeEvent(e);
+
+	//move into resize method
+	m_titlebar->resize(width());
+	drawArea()->setGeometry(m_border_width, DialogTitleBar::titleBarHeight(), width() - 2 * m_border_width, height() - DialogTitleBar::titleBarHeight() - m_border_width);
+
+	//if (m_sg)
+		//m_sg->move(rect().bottomRight() - QPoint(m_sg->width() + m_border_width, m_sg->height() + m_border_width));
+
+	e->accept();
+}
+
 void Dialog::mousePressEvent(QMouseEvent* e) {
 
 	if (e->buttons() == Qt::LeftButton && childAt(e->pos()) == m_titlebar) {
-		m_timer->start(500);
+		m_action_timer->start(500);
 		m_start_pos = e->pos();
 		m_moving = true;
 	}
@@ -407,9 +585,9 @@ void Dialog::mouseMoveEvent(QMouseEvent* e) {
 
 	if (e->buttons() == Qt::LeftButton && m_moving) {
 
-		if (m_timer->id() != Qt::TimerId::Invalid) {
-			m_timer->stop();
-			this->setOpacity(m_opacity = m_event_opacity);
+		if (m_action_timer->id() != Qt::TimerId::Invalid) {
+			m_action_timer->stop();
+			this->setOpacity(m_event_opacity);
 		}
 		this->move(geometry().topLeft() + (e->pos() - m_start_pos));		
 	}
@@ -425,11 +603,11 @@ void Dialog::mouseReleaseEvent(QMouseEvent* e) {
 
 	if (e->button() == Qt::LeftButton) {
 
-		if (m_timer->id() != Qt::TimerId::Invalid)
-			m_timer->stop();
+		if (m_action_timer->id() != Qt::TimerId::Invalid)
+			m_action_timer->stop();
 
 		if (m_moving)
-			this->setOpacity(m_opacity = m_default_opacity);
+			this->setOpacity(m_default_opacity);
 
 		m_moving = false;
 		m_resizing = false;
@@ -460,28 +638,7 @@ void Dialog::paintEvent(QPaintEvent* e) {
 	p.fillRect(drawArea()->geometry(), palette().color(QPalette::Window));
 }
 
-bool Dialog::eventFilter(QObject* obj, QEvent* e) {
 
-	if (obj == m_sg) {
-		if (e->type() == QEvent::MouseButtonPress)
-			if (reinterpret_cast<QMouseEvent*>(e)->buttons() == Qt::LeftButton) {
-				this->setWindowOpacity(m_event_opacity);
-				m_resizing = true;
-			}
-		if (e->type() == QEvent::MouseButtonRelease)
-			if (reinterpret_cast<QMouseEvent*>(e)->button() == Qt::LeftButton) {
-				this->setWindowOpacity(m_default_opacity);
-				m_resizing = false;
-			}
-
-		if (e->type() == QEvent::Leave) {
-			this->setWindowOpacity(m_default_opacity);
-			m_resizing = false;
-		}
-	}
-
-	return false;
-}
 
 
 
@@ -489,8 +646,9 @@ CheckablePushButton::CheckablePushButton(const QString& text, QWidget* parent) :
 
 	this->setCheckable(true);
 	this->setAutoDefault(false);
-	QPalette pal;
-	//pal.setBrush(QPalette::Active, QPalette::Button, Qt::red);
+	QPalette pal(palette());
+	pal.setBrush(QPalette::ButtonText, Qt::white);
+	this->setPalette(pal);
 }
 
 CheckablePushButton::CheckablePushButton(const QIcon& icon, const QString& text, QWidget* parent) : CheckablePushButton(text, parent) {
@@ -506,14 +664,8 @@ void CheckablePushButton::paintEvent(QPaintEvent* e) {
 	initStyleOption(&opt);
 	QPalette pal(this->palette());
 
-	if (isChecked()) {
-		pal.setBrush(QPalette::Button, QColor(69, 69, 69));
-		pal.setBrush(QPalette::ButtonText, Qt::white);
-	}
-	else {
-		pal.setBrush(QPalette::Button, palette().brush(QPalette::Button));
-		pal.setBrush(QPalette::ButtonText, palette().brush(QPalette::ButtonText));
-	}
+	if (isChecked())
+		pal.setColor(QPalette::Button, QColor(89, 89, 89));
 
 	//if (isDown())
 		//pal.setBrush(QPalette::Button, palette().brush(QPalette::Button));
@@ -531,16 +683,28 @@ void CheckablePushButton::paintEvent(QPaintEvent* e) {
 
 
 	//if (opt.state & QStyle::State_MouseOver)
-	if (hitButton(mapFromGlobal(QCursor::pos())) && isEnabled()) {
+	if (hitButton(mapFromGlobal(QCursor::pos())) && isEnabled())
 		pal.setBrush(QPalette::Button, m_hover_color);
-	}
+
+	//if (m_pressed)
+	
 	opt.palette = pal;
 
 	//QStyle::PE_PanelButtonCommand
-	style()->drawControl(QStyle::CE_PushButton, &opt, &p);
+	//style()->drawControl(QStyle::CE_PushButton, &opt, &p);
+	style()->drawPrimitive(QStyle::PE_PanelButtonCommand, &opt, &p);
+	p.drawText(rect(), Qt::AlignCenter, text());	
+	icon().paint(&p, rect());
+
+	if (isChecked()) {
+		p.setPen(QPen(QColor(169, 69, 255), 2));
+		p.setRenderHint(QPainter::Antialiasing);
+		p.drawRoundedRect(rect().adjusted(1,1,-1,-1), 1, 1);
+	}
 	//style()->drawControl(QStyle::CE_PushButtonLabel, &opt, &p);
 	//style()->drawControl(QStyle::CE_PushButton, &opt, &p, this);
 }
+
 
 
 
@@ -556,13 +720,20 @@ FlatCheckablePushButton::FlatCheckablePushButton(const QIcon& icon, const QStrin
 
 void FlatCheckablePushButton::enterEvent(QEnterEvent* e) {
 
-	this->setFlat(false);
+	if (isEnabled())
+		this->setFlat(false);
+
+	QPushButton::enterEvent(e);
 }
 
 void FlatCheckablePushButton::leaveEvent(QEvent* e) {
 
-	this->setFlat(true);
+	if (isEnabled())
+		this->setFlat(true);
+
+	QPushButton::leaveEvent(e);
 }
+
 
 
 
@@ -586,7 +757,6 @@ void IntValidator::fixup(QString& input) const {
 		val = top();
 	else if (val < bottom())
 		val = bottom();
-
 	input = QString::number(val);
 }
 
@@ -596,9 +766,9 @@ int IntValidator::validate(int value)const {
 		value = top();
 	else if (value < bottom())
 		value = bottom();
-
 	return value;
 }
+
 
 
 
@@ -625,6 +795,7 @@ void LineEdit::addSlider(QSlider* slider) {
 
 
 
+
 IntLineEdit::IntLineEdit(int default_value, IntValidator* validator, QWidget* parent) : m_default(default_value), LineEdit(parent) {
 
 	this->setValidator(validator);
@@ -643,6 +814,18 @@ void IntLineEdit::setValue(int value) {
 void IntLineEdit::reset() {
 	setValue(m_default);
 }
+
+void IntLineEdit::paintEvent(QPaintEvent* e) {
+
+	LineEdit::paintEvent(e);
+	if (value() < intValidator()->bottom() || intValidator()->top() < value()) {
+		QPainter p(this);
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setPen(Qt::red);
+		p.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 2, 2);
+	}
+}
+
 
 
 //have line edit adjust width based on precision?
@@ -724,6 +907,18 @@ void DoubleLineEdit::reset() {
 	this->setValue(m_default);
 }
 
+void DoubleLineEdit::paintEvent(QPaintEvent* e) {
+
+	LineEdit::paintEvent(e);
+
+	if (value() < doubleValidator()->bottom() || doubleValidator()->top() < value()) {
+		QPainter p(this);
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setPen(Qt::red);
+		p.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 2, 2);
+	}
+}
+
 
 
 ScrollBar::ScrollBar(QWidget* parent) : QScrollBar(parent) {
@@ -773,30 +968,23 @@ void ScrollBar::paintEvent(QPaintEvent* event) {
 	const auto subcontrol = style()->hitTestComplexControl(QStyle::CC_ScrollBar, &opt, mapFromGlobal(QCursor::pos()));
 	bool no_button = (QApplication::mouseButtons() == Qt::NoButton);
 
-
 	//add-line
 	opt.subControls = sc_sb_addline;
-
-	if (subcontrol == sc_sb_addline && no_button) {
-		opt.palette.setBrush(QPalette::Active, QPalette::Button, hover_color);
-		opt.palette.setBrush(QPalette::Inactive, QPalette::Button, hover_color);
-	}
-
-	else if (currentSC() == sc_sb_addline) 
-		opt.palette.setBrush(QPalette::Button, action_color);
+	if (subcontrol == QStyle::SC_ScrollBarAddLine && no_button)
+		opt.palette.setBrush(QPalette::Button, hover_color);
 	
+	else if (currentSC() == QStyle::SC_ScrollBarAddLine)
+		opt.palette.setBrush(QPalette::Button, action_color);
+
 	style()->drawComplexControl(QStyle::CC_ScrollBar, &opt, &p, this);
 	//
 
 	//sub-line
 	opt.palette = this->palette();
 	opt.subControls = sc_sb_subline;
-
-	if (subcontrol == sc_sb_subline && no_button) {
-		opt.palette.setBrush(QPalette::Active, QPalette::Button, hover_color);
-		opt.palette.setBrush(QPalette::Inactive, QPalette::Button, hover_color);
-	}
-
+	if (subcontrol == QStyle::SC_ScrollBarSubLine && no_button) 
+		opt.palette.setBrush(QPalette::Button, hover_color);
+	
 	else if (currentSC() == sc_sb_subline)
 		opt.palette.setBrush(QPalette::Button, action_color);
 
@@ -806,11 +994,8 @@ void ScrollBar::paintEvent(QPaintEvent* event) {
 	//handle
 	opt.palette = this->palette();
 	opt.subControls = sc_sb_slider;
-	
-	if (subcontrol == sc_sb_slider && no_button) {
-		opt.palette.setBrush(QPalette::Active, QPalette::Button, hover_color);
-		opt.palette.setBrush(QPalette::Inactive, QPalette::Button, hover_color);
-	}
+	if (subcontrol == sc_sb_slider && no_button)
+		opt.palette.setBrush(QPalette::Button, hover_color);
 
 	else if (currentSC() == sc_sb_slider)
 		opt.palette.setBrush(QPalette::Button, action_color);
@@ -820,8 +1005,13 @@ void ScrollBar::paintEvent(QPaintEvent* event) {
 
 
 
+
 Slider::Slider(QWidget* parent, Qt::Orientation orientation) : QSlider(orientation, parent) {
 
+	connect(this, &QSlider::actionTriggered, this, [this]() { 
+		m_handle_rect = handleRect(); 
+		mouse_over = isMouseOverHandle();
+		});
 	QPalette pal;
 	pal.setBrush(QPalette::Button, QColor(129, 129, 129));
 	pal.setBrush(QPalette::Disabled, QPalette::Button, QColor(96, 96, 96));
@@ -829,14 +1019,11 @@ Slider::Slider(QWidget* parent, Qt::Orientation orientation) : QSlider(orientati
 	pal.setBrush(QPalette::Inactive, QPalette::Highlight, QColor(39, 39, 39));
 	pal.setBrush(QPalette::Disabled, QPalette::Highlight, QColor(96, 96, 96));
 	this->setPalette(pal);
-	//this->resize(width(), 30);
+
 }
 
 bool Slider::isMouseOverHandle() {
-
-	QStyleOptionSlider opt;
-	initStyleOption(&opt);
-	return style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle).contains(mapFromGlobal(QCursor::pos()));
+	return m_handle_rect.contains(mapFromGlobal(QCursor::pos()));
 }
 
 QRect Slider::handleRect()const {
@@ -846,20 +1033,25 @@ QRect Slider::handleRect()const {
 }
 
 void Slider::drawHandle(QPainter& p, QStyleOptionSlider& opt) {
-	auto rect = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle);
-	auto pt = rect.center().toPointF();
+
+	m_handle_rect = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle);
+	auto pt = m_handle_rect.center().toPointF();
 
 	pt.ry() += m_pen.widthF() - 0.5;
 
 	pt.rx() += 0.5;
-	qreal r = (rect.height() - (2 * m_pen.widthF())) / 2;
+	qreal r = (m_handle_rect.height() - (2 * m_pen.widthF())) / 2;
 
 	p.setPen(m_pen);
 	p.setBrush(m_brush);
 
-	if ((opt.state & QStyle::State_MouseOver || opt.state & QStyle::State_Sunken) && opt.state & QStyle::State_Enabled)
-		p.setBrush(QColor(69, 0, 128));
-	
+
+	if (handle_active)
+		p.setPen(m_pressed_pen);
+
+	if (handle_active || mouse_over)
+		p.setBrush(QColor(99, 0, 169));
+
 	p.drawEllipse(pt, r, r);
 }
 
@@ -876,16 +1068,35 @@ bool Slider::event(QEvent* e) {
 		return true;
 	}
 
-	if (e->type() == QEvent::MouseButtonPress) {
-		if (reinterpret_cast<QMouseEvent*>(e)->buttons() == Qt::LeftButton)
-			if (isMouseOverHandle())
-				m_sunken = true;
+	if (e->type() == QEvent::MouseButtonRelease)
+		handle_active = false;
+
+	if (e->type() == QEvent::HoverMove) {
+		if (isEnabled()) {
+			bool over = isMouseOverHandle();
+			if (!mouse_over && over) {
+				mouse_over = true;
+				update();
+			}
+			else if (mouse_over && !over) {
+				mouse_over = false;
+				update();
+			}
+		}
 	}
 
-	if (e->type() == QEvent::MouseButtonRelease)
-		m_sunken = false;
+	if (e->type() == QEvent::Leave)
+		mouse_over = false;
 
 	return QSlider::event(e);
+}
+
+void Slider::mousePressEvent(QMouseEvent* e) {
+
+	if (e->buttons() == Qt::LeftButton)
+		handle_active = isMouseOverHandle();
+
+	QSlider::mousePressEvent(e);
 }
 
 void Slider::paintEvent(QPaintEvent* event) {
@@ -899,31 +1110,9 @@ void Slider::paintEvent(QPaintEvent* event) {
 	style()->drawComplexControl(QStyle::CC_Slider, &opt, &p, this);
 
 	opt.subControls = QStyle::SC_SliderHandle;
-
-	if (!isMouseOverHandle()) {
-		opt.state &= ~QStyle::State_MouseOver;
-	}
-
-	(m_sunken) ? opt.state |= QStyle::State_Sunken : opt.state &= ~QStyle::State_Sunken;
-
 	drawHandle(p, opt);
-	/*auto rect = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle);
-	auto pt = rect.center().toPointF();
-
-	pt.ry() += m_pen.widthF() - 0.5;
-	
-	pt.rx() += 0.5;
-	qreal r = (rect.height() - (2 * m_pen.widthF())) / 2;
-
-	p.setPen(m_pen);
-	p.setBrush(m_brush);
-	p.drawEllipse(pt, r, r);*/
-
-	/*if ((opt.state & QStyle::State_MouseOver && subcontrol == QStyle::SC_SliderHandle) || opt.activeSubControls & QStyle::SC_SliderHandle) {
-		opt.palette.setBrush(QPalette::Active, QPalette::Button, Qt::blue);
-		opt.palette.setBrush(QPalette::Inactive, QPalette::Button, Qt::blue);
-	}*/
 }
+
 
 
 
@@ -1022,6 +1211,7 @@ void IntegerInput::setLineEditToSlider(std::function<void()> func) {
 
 
 
+
 DoubleInput::DoubleInput(const QString& label_txt, double default_value, DoubleValidator* validator, QWidget* parent, float slider_multiplier) : InputBase(label_txt, parent, slider_multiplier) {
 	
 	m_line_edit = m_dle = new DoubleLineEdit(default_value, validator, parent);
@@ -1060,6 +1250,7 @@ void DoubleInput::setLineEditToSlider(std::function<void()> func) {
 		m_le_conn = connect(this, &InputBase::editingFinished, this, &DoubleInput::lineEdited);
 	}
 }
+
 
 
 
@@ -1117,6 +1308,7 @@ bool CheckBox::event(QEvent* e) {
 void CheckBox::paintEvent(QPaintEvent* e) {
 
 	QCheckBox::paintEvent(e);
+
 	if (m_mouse_over_indicator) {
 		QPainter p(this);
 		p.fillRect(m_highlight_rect, { 128,169,255,128 });
@@ -1158,21 +1350,45 @@ void CheckCrossBox::paintEvent(QPaintEvent* e) {
 
 
 
-ComboBox::ComboBox(QWidget* parent) : QComboBox(parent) {
-	QPalette pal;
-	pal.setColor(QPalette::Window, QColor(169, 169, 169));
-	pal.setColor(QPalette::ButtonText, Qt::black);
-	pal.setColor(QPalette::Disabled, QPalette::Button, QColor(129, 129, 129));
-	pal.setColor(QPalette::Disabled, QPalette::ButtonText, QColor(69,69,69));
 
+
+ComboBox::ComboBox(QWidget* parent) : QComboBox(parent) {
+
+	QPalette pal;
+	pal.setColor(QPalette::Window, QColor(99, 99, 99));
+	pal.setColor(QPalette::Text, Qt::white);
+	pal.setColor(QPalette::Active,QPalette::Button, QColor(99, 99, 99));
+	pal.setColor(QPalette::ButtonText, Qt::white);
+	pal.setColor(QPalette::Highlight, QColor(69, 0, 169, 169));
+	pal.setColor(QPalette::Inactive, QPalette::Window, QColor(109, 109, 109));
 	this->setPalette(pal);
 	this->view()->setPalette(pal);
+
+	view()->parentWidget()->setStyleSheet("QWidget {border: 1px solid rgba(69,0,169,39);}");
 }
 
 void ComboBox::setWidth(int w) {
 
 	this->resize(w, height());
 }
+
+void ComboBox::showPopup() {
+
+	QComboBox::showPopup();
+	view()->parentWidget()->move(mapToGlobal(QPoint(0, height())));
+}
+
+void ComboBox::paintEvent(QPaintEvent* e) {
+
+	QComboBox::paintEvent(e);
+
+	if (isEnabled()) {
+		QPainter p(this);
+		p.setPen(QColor(69, 0, 169));
+		p.drawRect(rect().adjusted(0, 0, -1, -1));
+	}
+}
+
 
 SpinBox::SpinBox(QWidget* parent) : QSpinBox(parent) {
 	QPalette pal;
@@ -1196,6 +1412,7 @@ void SpinBox::addLabel(QLabel* label)const {
 
 	label->move(x - tw, ((2 * y) + h - fh) / 2);
 }
+
 
 
 
@@ -1223,6 +1440,7 @@ void DoubleSpinBox::addLabel(QLabel* label)const {
 
 	label->move(x - tw, ((2 * y) + h - fh) / 2);
 }
+
 
 
 
@@ -1264,6 +1482,7 @@ ComponentPushButton::ComponentPushButton(const QIcon& icon, const QString& text,
 
 
 
+//pnly half size
 CollapsableWidget::CollapsableWidget(const QString txt, bool checkable, QWidget* parent) : QWidget(parent) {
 
 	this->setMinimumSize(100,m_titlebar_height);
@@ -1280,8 +1499,10 @@ CollapsableWidget::CollapsableWidget(const QString txt, bool checkable, QWidget*
 		m_checkbox = new CheckBox("", this);
 		m_checkbox->move(5, 7);
 		m_checkbox->setChecked(true);
+		connect(m_checkbox, &QCheckBox::toggled, this, &CollapsableWidget::toggled);
+		connect(m_checkbox, &QCheckBox::toggled, m_draw_area, &QWidget::setEnabled);
 		connect(m_checkbox, &QCheckBox::clicked, this, &CollapsableWidget::clicked);
-		connect(m_checkbox, &QCheckBox::clicked, m_draw_area, &QWidget::setEnabled);
+		//connect(m_checkbox, &QCheckBox::clicked, m_draw_area, &QWidget::setEnabled);
 	}
 
 	m_label = new QLabel(txt, this);
@@ -1369,6 +1590,140 @@ void CollapsableWidget::paintEvent(QPaintEvent* e) {
 
 
 
+
+
+SwitchWidget::Handle::Handle(int radius, QWidget* parent) : QWidget(parent) {
+
+	this->setAttribute(Qt::WA_TransparentForMouseEvents);
+	this->resize(radius * 2, radius * 2);
+}
+
+void SwitchWidget::Handle::paintEvent(QPaintEvent* e) {
+
+	QPainter p(this);
+	p.setRenderHint(QPainter::Antialiasing);
+
+	QPainterPath path;
+	path.arcTo(rect(), 0, 360);
+	p.fillPath(path, Qt::gray);
+}
+
+SwitchWidget::SwitchWidget(QWidget* parent) : QWidget(parent) {
+
+	setFixedSize(90, 30);
+	m_handle = new Handle(14,this);
+	setState(State::OFF);
+	//m_handle->move(height() / 2 - m_handle->width() / 2, height() / 2 - m_handle->width() / 2);
+
+	m_animation = new QPropertyAnimation(m_handle, "pos", this);
+	m_animation->setDuration(100);
+	show();
+}
+
+void SwitchWidget::setState(State state) {
+
+	m_state = state;
+
+	QPoint p1 = QPoint(height() / 2 - m_handle->width() / 2, height() / 2 - m_handle->width() / 2);
+	QPoint p2 = QPoint(width() - height() / 2 - m_handle->width() / 2, height() / 2 - m_handle->width() / 2);
+
+	if (this->state() == State::OFF)
+		m_handle->move(p1);
+	else
+		m_handle->move(p2);
+}
+
+void SwitchWidget::mouseReleaseEvent(QMouseEvent* e) {
+
+	if (e->button() == Qt::LeftButton && rect().contains(e->pos())) {
+
+		QPoint p1 = QPoint(height() / 2 - m_handle->width() / 2, height() / 2 - m_handle->width() / 2);
+		QPoint p2 = QPoint(width() - height() / 2 - m_handle->width() / 2, height() / 2 - m_handle->width() / 2);
+
+		if (state() == State::OFF) {
+			m_state = State::ON;
+			m_animation->setStartValue(p1);
+			m_animation->setEndValue(p2);
+		}
+		else {
+			m_state = State::OFF;
+			m_animation->setStartValue(p2);
+			m_animation->setEndValue(p1);
+		}
+
+		emit stateChanged(m_state);
+		QWidget::mouseReleaseEvent(e);
+		m_animation->start();
+	}
+	else
+		QWidget::mouseReleaseEvent(e);
+}
+
+void SwitchWidget::paintEvent(QPaintEvent* e) {
+
+	QPainter p(this);
+	p.setRenderHint(QPainter::Antialiasing);
+
+	QPainterPath path;
+	QRect r = rect();
+	int h = r.height();
+	path.moveTo(h / 2, 0);
+	path.arcTo(0, 0, h, h, 90, 180);
+	path.lineTo(r.width() - h, h);
+	path.arcTo(r.width() - h, 0, h, h, 270, 180);
+	path.closeSubpath();
+
+	p.setPen(Qt::white);
+
+	if (m_state == State::OFF) {	
+		p.fillPath(path, QColor(69, 69, 69));
+		QFont f(font());
+		f.setBold(false);
+		this->setFont(f);
+		p.drawText(width() - 3 * height() / 2, height() / 2 - fontMetrics().height() / 2, width() - 2 * height(), height() / 2 + fontMetrics().height(), 0, "OFF");
+	}
+	else {
+		p.fillPath(path, QColor(99, 99, 99));
+		QFont f(font());
+		f.setBold(true);
+		this->setFont(f);
+		p.drawText(2 * height() / 3, height() / 2 - fontMetrics().height() / 2, width() - 2 * height(), height() / 2 + fontMetrics().height(), 0, "ON");
+	}
+
+	if (!isEnabled())
+		p.fillPath(path, QColor(39, 39, 39, 99));
+
+	p.setPen(QPen(QColor(69, 0, 169), 1));
+	p.drawPath(path);
+
+}
+
+
+
+
+
+ScrollArea::ScrollArea(QWidget* parent) : QScrollArea(parent) {
+
+	QPalette pal;
+	pal.setBrush(QPalette::Window, QColor(128, 128, 128));
+	this->setPalette(pal);
+}
+
+void ScrollArea::setOpacity(qreal opacity) {
+
+	QPalette pal = palette();
+	QColor c = pal.color(QPalette::Window);
+	c.setAlpha(opacity * 255);
+	pal.setBrush(QPalette::Window, c);
+
+	c = pal.color(QPalette::Button);
+	c.setAlpha(opacity * 255);
+	pal.setBrush(QPalette::Button, c);
+
+	this->setPalette(pal);
+}
+
+
 void GroupBox::paintEvent(QPaintEvent* event) {
 	QStylePainter p(this);
 	QStyleOptionGroupBox opt;
@@ -1445,149 +1800,15 @@ ListWidget::ListWidget(QWidget* parent) : QListWidget(parent) {
 
 
 
-/*FileSelection::FileSelection(QWidget* parent) : QWidget(parent) {
-
-	this->setAcceptDrops(true);
-
-	m_file_list_view = new QListWidget(this);
-	m_file_list_view->move(10, 10);
-	m_file_list_view->resize(365, m_file_list_view->sizeHint().height());
-
-
-	QPalette p;
-	p.setBrush(QPalette::ColorRole::AlternateBase, QColor(127, 127, 255));
-
-
-	//p.setBrush(QPalette::ColorRole::Base, QColor(0, 255, 0));
-	m_file_list_view->setPalette(p);
-	m_file_list_view->setAlternatingRowColors(true);
-
-	m_add_files_pb = new QPushButton("Add File(s)", this);
-	m_add_files_pb->move(380, 10);
-	m_add_files_pb->setFixedWidth(100);
-
-
-	m_remove_file_pb = new QPushButton("Remove File", this);
-	m_remove_file_pb->move(380, 45);
-	m_remove_file_pb->setFixedWidth(100);
-
-	m_clear_list_pb = new QPushButton("Clear List", this);
-	m_clear_list_pb->move(380, 80);
-	m_clear_list_pb->setFixedWidth(100);
-
-	connect(m_add_files_pb, &QPushButton::pressed, this, &FileSelection::onAddFiles);
-	connect(m_remove_file_pb, &QPushButton::pressed, this, &FileSelection::onRemoveFile);
-	connect(m_clear_list_pb, &QPushButton::pressed, this, &FileSelection::onClearList);
-}
-
-void FileSelection::dragEnterEvent(QDragEnterEvent* event) {
-	if (event->mimeData()->hasUrls())
-		event->acceptProposedAction();
-}
-
-void FileSelection::dropEvent(QDropEvent* event) {
-	for (auto url : event->mimeData()->urls()) {
-		QString file = url.toLocalFile();
-		if (!isValidFileType(file))
-			continue;
-		m_file_list_view->addItem(QFileInfo(file).fileName());
-		m_paths.push_back(file.toStdString());
-	}
-}
-
-bool FileSelection::isValidFileType(const QString& path) {
-	auto ext = QFileInfo(path).suffix();
-	return m_typelist.contains(ext);
-}
-
-void FileSelection::onAddFiles() {
-	QStringList file_paths = QFileDialog::getOpenFileNames(this, tr("Open Files"), QStandardPaths::standardLocations(QStandardPaths::PicturesLocation)[0], m_typelist);
-
-	for (auto file : file_paths)
-		m_file_list_view->addItem(QFileInfo(file).fileName());
-
-	for (int i = 0; i < file_paths.size(); ++i)
-		m_paths.push_back(file_paths[i].toStdString());
-}
-
-void FileSelection::onRemoveFile() {
-
-	if (m_file_list_view->count() == 0)
-		return;
-
-	int index = m_file_list_view->currentIndex().row();
-
-	if (index == -1)
-		index += m_paths.size();
-
-	m_file_list_view->takeItem(index);
-	m_paths.erase(m_paths.begin() + index);
-}
-
-void FileSelection::onClearList() {
-
-	m_file_list_view->clear();
-	m_paths.clear();
-}*/
-
 
 
 GraphicsScene::GraphicsScene(const QRectF& scene_rect, QObject* parent) : QGraphicsScene(scene_rect, parent) {
-	drawGrid();
+	
 	this->installEventFilter(this);
-	//m_cursor_pen.setColor({ 150,69,255 });
 	m_cursor_pen.setColor({ 69,0,169 });
 	m_cursor_pen.setWidth(2);
-}
+	this->setBackgroundBrush(QColor(19, 19, 19));
 
-void GraphicsScene::clearScene(bool draw_grid) {
-
-	clear();
-	m_cursor_lines.fill(nullptr);
-
-	if (draw_grid)
-		this->drawGrid();
-
-	auto v = this->views()[0];
-	if (v) {
-		auto p = v->mapToScene(v->mapFromGlobal(QCursor::pos())).toPoint();
-		if (sceneRect().contains(p))
-			drawCursor(p);
-	}
-}
-
-void GraphicsScene::drawCursor(const QPoint& p) {
-
-	removeCursor();
-
-	m_cursor_lines[0] = addLine(0, p.y(), width(), p.y(), m_cursor_pen);
-	m_cursor_lines[1] = addLine(p.x(), 0, p.x(), height(), m_cursor_pen);
-
-	auto z = std::numeric_limits<uint32_t>::max();
-	m_cursor_lines[0]->setZValue(z);
-	m_cursor_lines[1]->setZValue(z);
-}
-
-void GraphicsScene::removeCursor() {
-
-	if (m_cursor_lines[0]) {
-		removeItem(m_cursor_lines[0]);
-		m_cursor_lines[0] = nullptr;
-	}
-
-	if (m_cursor_lines[1]) {
-		removeItem(m_cursor_lines[1]);
-		m_cursor_lines[1] = nullptr;
-	}
-}
-
-void GraphicsScene::moveCursor(const QPoint& dst) {
-
-	auto y = m_cursor_lines[0]->sceneBoundingRect().center().y();
-	m_cursor_lines[0]->moveBy(0, dst.y() - y);
-
-	auto x = m_cursor_lines[1]->sceneBoundingRect().center().x();
-	m_cursor_lines[1]->moveBy(dst.x() - x, 0);
 }
 
 bool GraphicsScene::eventFilter(QObject* obj, QEvent* e) {
@@ -1596,28 +1817,33 @@ bool GraphicsScene::eventFilter(QObject* obj, QEvent* e) {
 
 		switch (e->type()) {
 		case  QEvent::Enter: {
-			drawCursor(reinterpret_cast<QEnterEvent*>(e)->pos());
+			m_cursor_pos = reinterpret_cast<QEnterEvent*>(e)->pos();
 			break;
 		}
 		case QEvent::GraphicsSceneLeave: {
-			removeCursor();
+			m_cursor_pos = { -1,-1 };
+			update();
 			emit cursorLeave();
 			break;
 		}
 		case QEvent::GraphicsSceneWheel:
-			drawCursor(reinterpret_cast<QGraphicsSceneWheelEvent*>(e)->scenePos().toPoint());
 			break;
 		}
 	}
 	return false;
 }
 
+void GraphicsScene::drawForeground(QPainter* painter, const QRectF& rect) {
+
+	if (rect.contains(m_cursor_pos)) {
+		painter->setPen(m_cursor_pen);
+		painter->drawLine(0, m_cursor_pos.y(), width(), m_cursor_pos.y());
+		painter->drawLine(m_cursor_pos.x(), 0, m_cursor_pos.x(), height());
+	}
+}
+
 void GraphicsScene::mouseMoveEvent(QGraphicsSceneMouseEvent* e) {
-
+	m_cursor_pos = e->scenePos().toPoint();
 	QGraphicsScene::mouseMoveEvent(e);
-
-	auto p = e->scenePos();
-	p.rx() = math::clipf(p.x(), 0, width());
-	p.ry() = math::clipf(p.y(), 0, height());
-	moveCursor(p.toPoint());
+	update();
 }

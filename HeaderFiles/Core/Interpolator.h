@@ -23,9 +23,9 @@ public:
 
 private:
 	template <typename T>
-	std::array<float, 4> getKernelRow(const Image<T>& img, const ImagePoint& p) {
+	static std::array<float, 4> getKernelRow(const Image<T>& img, int x, int y, int ch) {
 		std::array<float, 4> pixrow;
-		const T* im = &img(p);
+		const T* im = &img(x, y, ch);
 
 		pixrow[0] = *(--im);
 		pixrow[1] = *(++im);
@@ -36,9 +36,9 @@ private:
 	}
 
 	template <typename T>
-	std::array<float, 6> getKernelRow6(const Image<T>& img, const ImagePoint& p) {
+	static std::array<float, 6> getKernelRow6(const Image<T>& img, int x, int y, int ch) {
 		std::array<float, 6> pixrow;
-		const T* im = &img(p);
+		const T* im = &img(x, y, ch);
 
 		pixrow[0] = *(im -= 2);
 		pixrow[1] = *(++im);
@@ -50,7 +50,7 @@ private:
 		return pixrow;
 	}
 
-	float interpolatePixel(const std::array<float, 4>& pixrow, const std::array<float, 4>& vec) {
+	float interpolatePixel(const std::array<float, 4>& pixrow, const std::array<float, 4>& vec)const {
 
 		float f03 = pixrow[0] * vec[0] + pixrow[3] * vec[3];
 		float f12 = pixrow[1] * vec[1] + pixrow[2] * vec[2];
@@ -58,14 +58,14 @@ private:
 		return (-f03 < m_clamp_thresh * f12) ? f03 + f12 : f12 / (vec[1] + vec[2]);
 	}
 
-	float interpolatePixel(const std::array<float, 6>& pixrow, const std::array<float, 6>& vec) {
+	float interpolatePixel(const std::array<float, 6>& pixrow, const std::array<float, 6>& vec)const {
 		float f05 = pixrow[0] * vec[0] + pixrow[5] * vec[5];
 		float f14 = pixrow[1] * vec[1] + pixrow[4] * vec[4];
 		float f23 = pixrow[2] * vec[2] + pixrow[3] * vec[3];
 		return (-f14 < .3 * f23) ? f05 + f14 + f23 : f23 / (vec[2] + vec[3]);
 	}
 
-	double R(double x) {
+	static double R(double x) {
 		double Px = (x > 0) ? x * x * x : 0;
 
 		double xp1 = x + 1;
@@ -84,16 +84,16 @@ private:
 		return (low < val && val < high);
 	}
 
-	double sinc(double val) {
+	static double sinc(double val) {
 		val *= M_PI;
 		return (val == 0) ? 1 : sin(val) / (val);
 	}
 
-	double L3(double val) {
+	static double L3(double val) {
 		return (abs(val) < 3.0) ? sinc(val) * sinc(val * 0.333333) : 0;
 	}
 
-	float getWeight(std::array<float, 6>& vecx, std::array<float, 6>& vecy) {
+	static float getWeight(std::array<float, 6>& vecx, std::array<float, 6>& vecy) {
 		float w = 0;
 		w += vecx[0] * vecy[0];
 		w += vecx[1] * vecy[0];
@@ -141,13 +141,13 @@ private:
 	}
 
 	template <typename T>
-	float nearestNeighbor(const Image<T>& img, const DoubleImagePoint& p) {
+	static float nearestNeighbor(const Image<T>& img, const ImagePointD& p) {
 
 		return img.at(p.x() + 0.5, p.y() + 0.5, p.channel());
 	}
 
 	template <typename T>
-	float Bilinear(const Image<T>& img, const DoubleImagePoint& p) {
+	static float Bilinear(const Image<T>& img, const ImagePointD& p) {
 
 		int x_f = (int)floor(p.x());
 		float dx = p.x() - x_f;
@@ -167,7 +167,7 @@ private:
 	}
 
 	template <typename T>
-	float bicubicSpline(const Image<T>& img, const DoubleImagePoint& p) {
+	float bicubicSpline(const Image<T>& img, const ImagePointD& p)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -203,21 +203,20 @@ private:
 
 		std::array<float, 4> resxv;
 
-		ImagePoint s = { x_f, y_f, p.channel() };
-		s.ry()--;
-		resxv[0] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[1] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[2] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[3] = interpolatePixel(getKernelRow(img, s), vecx);
+		y_f--;
+		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
 
 		return interpolatePixel(resxv, vecy);
 	}
 
 	template <typename T>
-	float bicubicBSpline(const Image<T>& img, const DoubleImagePoint& p) {
+	float bicubicBSpline(const Image<T>& img, const ImagePointD& p)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -262,7 +261,7 @@ private:
 	}
 
 	template <typename T>
-	float cubicBSpline(const Image<T>& img, const DoubleImagePoint& p) {
+	float cubicBSpline(const Image<T>& img, const ImagePointD& p)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -298,21 +297,20 @@ private:
 
 		std::array<float, 4> resxv;
 
-		ImagePoint s = { x_f, y_f, p.channel() };
-		s.ry()--;
-		resxv[0] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[1] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[2] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[3] = interpolatePixel(getKernelRow(img, s), vecx);
+		y_f--;
+		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
 
 		return interpolatePixel(resxv, vecy);
 	}
 
 	template <typename T>
-	float catmullRom(const Image<T>& img, const DoubleImagePoint& p) {
+	float catmullRom(const Image<T>& img, const ImagePointD& p)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -348,21 +346,20 @@ private:
 
 		std::array<float, 4> resxv;
 
-		ImagePoint s = { x_f, y_f, p.channel() };
-		s.ry()--;
-		resxv[0] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[1] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[2] = interpolatePixel(getKernelRow(img, s), vecx);
-		s.ry()++;
-		resxv[3] = interpolatePixel(getKernelRow(img, s), vecx);
+		y_f--;
+		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
 
 		return interpolatePixel(resxv, vecy);
 	}
 
 	template <typename T>
-	float Lanczos3(const Image<T>& img, const DoubleImagePoint& p) {
+	float Lanczos3(const Image<T>& img, const ImagePointD& p)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -407,19 +404,19 @@ private:
 
 		std::array<float, 6> resxv;
 
-		ImagePoint s = { x_f,y_f,p.channel() };
-		s.ry() -= 2;
-		resxv[0] = interpolatePixel(getKernelRow6(img, s), vecx);
-		s.ry()++;
-		resxv[1] = interpolatePixel(getKernelRow6(img, s), vecx);
-		s.ry()++;
-		resxv[2] = interpolatePixel(getKernelRow6(img, s), vecx);
-		s.ry()++;
-		resxv[3] = interpolatePixel(getKernelRow6(img, s), vecx);
-		s.ry()++;
-		resxv[4] = interpolatePixel(getKernelRow6(img, s), vecx);	
-		s.ry()++;
-		resxv[5] = interpolatePixel(getKernelRow6(img, s), vecx);
+		y_f -= 2;
+		resxv[0] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[1] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[2] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[3] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[4] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
+		resxv[5] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		y_f++;
 
 		return interpolatePixel(resxv, vecy) / getWeight(vecx, vecy);
 	}
@@ -446,7 +443,7 @@ public:
 	void setClampThreshold(float thresh) { m_clamp_thresh = thresh; }
 
 	template <typename T>
-	T interpolatePixel(const Image<T>& img, const DoubleImagePoint& p) {
+	T interpolatePixel(const Image<T>& img, const ImagePointD& p)const {
 		using enum Type;
 		
 		float min = Pixel<T>::min();

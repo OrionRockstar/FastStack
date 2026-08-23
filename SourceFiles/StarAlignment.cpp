@@ -71,16 +71,16 @@ void StarAlignment::apply() {
 
 		switch (img->type()) {
 		case ImageType::UBYTE:
-			stars = m_sd.DAOFIND(*img);
+			stars = m_sd.daofind(*img);
 			break;
 		case ImageType::USHORT:
-			stars = m_sd.DAOFIND(*reinterpret_cast<const Image16*>(img));
+			stars = m_sd.daofind(*reinterpret_cast<const Image16*>(img));
 			break;
 		case ImageType::FLOAT:
-			stars = m_sd.DAOFIND(*reinterpret_cast<const Image32*>(img));
+			stars = m_sd.daofind(*reinterpret_cast<const Image32*>(img));
 			break;
 		default:
-			 m_sd.DAOFIND(*img);
+			 m_sd.daofind(*img);
 			 break;
 		}
 

@@ -4,6 +4,7 @@
 #include "FITS.h"
 #include "TIFF.h"
 #include "Bitmap.h"
+#include "BitImage.h"
 
 ImageFileReader::ImageFileReader(Workspace* workspace) : m_workspace(workspace) {}
 
@@ -39,7 +40,7 @@ Status ImageFileReader::read(std::filesystem::path file_path) {
 	}
 
 	else if (TIFF::isTIFF(filename)) {
-		
+
 		TIFF tiff(file_path);
 
 		switch (tiff.imageType()) {
@@ -64,14 +65,19 @@ Status ImageFileReader::read(std::filesystem::path file_path) {
 		wmi.read(img8);
 	}
 
+	else if (ext == ".bit")
+		BitImage::readBitImage(file_path, img8);
+
 	else if (ext == ".bmp") {
 		Bitmap bitmap(file_path);
 		bitmap.read(img8);
 	}
 
 	else if (ext == ".jpg" || ext == ".jpeg" || ext == ".png") {
+
 		QImageReader imgReader(file_path.string().c_str());
-		imgReader.setAutoTransform(true);
+		imgReader.setAutoTransform(false);
+
 		QImage img = imgReader.read();
 
 		if (img.format() == QImage::Format_RGB32 || img.format() == QImage::Format_ARGB32)

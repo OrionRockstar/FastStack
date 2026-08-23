@@ -36,7 +36,7 @@ void CurveTransformScene::changeComponent(int id) {
 
 void CurveTransformScene::resetScene() {
 
-	GraphicsScene::clearScene();
+	clear();
 
 	using CC = ColorComponent;
 	for (ColorComponent cc = CC::red; cc <= CC::saturation; cc = CC(int(cc) + 1)) {
@@ -55,6 +55,7 @@ void CurveTransformScene::resetScene() {
 
 CurveGraphicsView::CurveGraphicsView(CurveTransformScene* scene, QWidget* parent) : QGraphicsView(scene, parent) {
 
+	this->setCacheMode(QGraphicsView::CacheBackground);
 	this->setRenderHints(QPainter::Antialiasing);
 	this->scale(1, -1);
 	this->setGeometry(9, 9, 382, 382);
@@ -102,7 +103,8 @@ void CurveGraphicsView::drawBackground(QPainter* painter, const QRectF& rect) {
 	if (scene() == nullptr)
 		return;
 
-	painter->fillRect(rect, QColor(19, 19, 19));
+	QGraphicsView::drawBackground(painter, rect);
+
 	int cc = int(static_cast<CurveTransformScene*>(scene())->currentComponent());
 	painter->drawImage(0, 0, m_color_axis[cc].x_axis);// , QRect(150, 0, 50, 8));
 	painter->drawImage(0, 0, m_color_axis[cc].y_axis);
@@ -114,7 +116,7 @@ using CTD = CurvesTransformationDialog;
 
 CTD::CurvesTransformationDialog(Workspace* parent) : ProcessDialog("CurveTransform", QSize(400, 515), parent) {
 
-	setDefaultTimerInterval(250);
+	setTimerInterval(250);
 
 	m_curve_scene = new CurveTransformScene(&m_ct, QRect(0, 0, 380, 380), drawArea());
 

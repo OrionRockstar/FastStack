@@ -181,6 +181,7 @@ void Bitmap::open(std::filesystem::path path) {
 
 void Bitmap::create(std::filesystem::path path) {
 
+	path += ".bmp";
 	ImageFile::create(path);
 }
 
@@ -210,36 +211,36 @@ void Bitmap::Write8bitCompression(const Image<T>& src) {
 
 	int file_size = m_bmp_header.data_offset;
 
-	for (int y = src.rows() - 1; y >= 0; --y) {
+	for (int ch = 0; ch < src.channels(); ++ch) {
+		for (int y = src.rows() - 1; y >= 0; --y) {
 
-		compress.emplace_back(rle8(1, Pixel<uint8_t>::toType(src(0, y))));
+			compress.emplace_back(rle8(1, Pixel<uint8_t>::toType(src(0, y, ch))));
 
-		for (int x = 1, xb = 0; x < src.cols(); ++x) {
+			for (int x = 1, xb = 0; x < src.cols(); ++x) {
 
-			uint8_t val = Pixel<uint8_t>::toType(src(x, y));
+				uint8_t val = Pixel<uint8_t>::toType(src(x, y, ch));
 
-			if (val == compress[xb].index) {
-				if (compress[xb].count == 255)
-					goto newcount;
-				else
-					compress[xb].count++;
+				if (val == compress[xb].index) {
+					if (compress[xb].count == 255)
+						goto newcount;
+					else
+						compress[xb].count++;
+				}
+
+				else {
+				newcount:
+					compress.emplace_back(rle8(1, val));
+					xb++;
+				}
+
 			}
 
-			else {
-			newcount:
-				compress.emplace_back(rle8(1, val));
-				xb++;
-			}
-
+			m_stream.write((char*)compress.data(), compress.size() * 2);
+			file_size += (compress.size() * 2);
+			compress.clear();
+			m_stream.write((char*)&eol, 2);
 		}
-
-		m_stream.write((char*)compress.data(), compress.size() * 2);
-		file_size += (compress.size() * 2);
-		compress.clear();
-		m_stream.write((char*)&eol, 2);
-
 	}
-
 	m_stream.write((char*)&eof, 2);
 
 	m_stream.seekp(2);
@@ -293,7 +294,7 @@ void Bitmap::read(Image8& dst) {
 template<typename T>
 void Bitmap::write(const Image<T>& src, bool compression) {
 
-	if (compression && src.channels() == 1)
+	if (compression)// && src.channels() == 1)
 		return Write8bitCompression(src);
 
 	WriteHeaders(reinterpret_cast<const Image8*>(&src));

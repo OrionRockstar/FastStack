@@ -3,61 +3,6 @@
 #include "Wavelet.h"
 #include "SpecializedWidgets.h"
 
-template<typename T>
-class NoiseReductionPreviewWindow : public PreviewWindow<T> {
-	Image32 m_result;
-
-public:
-	NoiseReductionPreviewWindow(ImageWindow<T>* iw) : PreviewWindow<T>(iw, false) {}
-
-	void updatePreview(const NoiseReductionPreview& nrp) {
-
-		this->resizeSource();
-
-		nrp.generateImage(m_result);
-
-		float _s = 1 / this->scaleFactor();
-		if (_s > 1.0f) {
-			int f = _s;
-			int f2 = f * f;
-
-			for (int ch = 0; ch < this->channels(); ++ch) {
-				for (int y = 0; y < this->rows(); ++y) {
-					float y_s = y * _s + this->m_zwtl.y();
-
-					for (int x = 0; x < this->cols(); ++x) {
-						float x_s = x * _s + this->m_zwtl.x();
-
-						double pix = 0;
-
-						for (int j = 0; j < f; ++j)
-							for (int i = 0; i < f; ++i)
-								pix += m_result(x_s + i, y_s + j, ch);
-
-						this->source()(x, y, ch) = Pixel<T>::toType(pix / f2);
-					}
-				}
-			}
-		}
-
-		else {
-			for (int ch = 0; ch < this->channels(); ++ch) {
-				for (int y = 0; y < this->rows(); ++y) {
-					int y_s = y * _s + this->m_zwtl.y();
-					for (int x = 0; x < this->cols(); ++x) {
-						int x_s = x * _s + this->m_zwtl.x();
-						this->source()(x, y, ch) = Pixel<T>::toType(m_result(x_s, y_s, ch));
-					}
-				}
-			}
-		}
-
-		this->displayImage();
-	}
-};
-
-
-
 
 class LayerTable : public QTableWidget {
 	Q_OBJECT
@@ -106,7 +51,6 @@ private:
 
 		return txt;
 	}
-
 	const NoiseReduction* m_nr = nullptr;
 
 public:
@@ -137,7 +81,6 @@ class NoiseReductionDialog : public ProcessDialog {
 
 	QButtonGroup* m_scale_bg = nullptr;
 	ComboBox* m_algo_combo = nullptr;
-	//bool m_starlet = true;
 
 	NoiseReduction m_nr;
 	ComboBox* m_layers_combo = nullptr;
@@ -145,7 +88,6 @@ class NoiseReductionDialog : public ProcessDialog {
 
 	LayerTable* m_layers = nullptr;
 
-	//CheckBox*
 	CollapsableWidget* m_detail_layer_cw = nullptr;
 	DoubleInput* m_bias = nullptr;
 
@@ -156,8 +98,11 @@ class NoiseReductionDialog : public ProcessDialog {
 
 	int m_current_layer = 1;
 
+	QThread* m_thread = nullptr;
 	std::unique_ptr<NoiseReductionPreview> m_nrp;
 	const Image8* m_curent_source = nullptr;
+
+	bool generate_image = true;
 
 public:
 	NoiseReductionDialog(Workspace* parent = nullptr);
@@ -182,10 +127,20 @@ private:
 
 	void onPreviewClose() { m_nrp.reset(); m_curent_source = nullptr; }
 
+	void onAction();
+
+	void connectZoomWindow()override;
+
+	void onZoomWindowCreated()override;
+
+	void onZoomWindowClosed()override;
+
+	void resetDialog()override;
+
 	void showPreview()override;
 
-	void apply();
+	void apply()override;
 
-	void applyPreview();
+	void applyPreview()override;
 };
 

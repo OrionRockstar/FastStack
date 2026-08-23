@@ -284,7 +284,7 @@ private:
 	Image<T> binImage(const Image<T>& img);
 
 	template<typename T>
-	float lumValue(const Image<T>& img, const Point& p);
+	float lumValue(const Image<T>& img, int x, int y);
 
 	template<typename T>
 	void fillImageProxy(const Image<T>& img);

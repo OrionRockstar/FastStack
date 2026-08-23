@@ -18,6 +18,8 @@ SubWindow::SubWindow(QWidget* widget) : QMdiSubWindow() {
     this->setPalette(pal);
     this->setStyle(new OpaqueStyle(style()));
 
+    systemMenu()->addAction("Clear Undo/Redo History", [this]() { emit clearUndoHistory(); });
+
     m_timer = new QTimer(this);
     m_timer->setSingleShot(true);
     connect(m_timer, &QTimer::timeout, this, &SubWindow::action);
@@ -33,9 +35,12 @@ void SubWindow::resizeToFit(int w, int h) {
 }
 
 void SubWindow::action() {
-    emit actionTriggered();
-    opaqueStyle()->setOpacity(0.55);
-    update();
+
+    if (QGuiApplication::mouseButtons() & Qt::LeftButton) {
+        emit actionTriggered();
+        opaqueStyle()->setOpacity(0.55);
+        update();
+    }
 }
 
 bool SubWindow::event(QEvent* e) {

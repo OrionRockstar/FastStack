@@ -6,7 +6,7 @@
 
 GaussianFilterDialog::GaussianFilterDialog(Workspace* parent) : ProcessDialog("GaussianFilter", QSize(405, 85), parent) {
 
-	setDefaultTimerInterval(250);
+	setTimerInterval(250);
 
 	addSigmaInputs();
 

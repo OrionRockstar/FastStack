@@ -28,7 +28,7 @@ public:
 	void setKernelSize(int kernel_dim) { m_kernel_dim = math::max(kernel_dim, 1); }
 
 	template<typename T>
-	void apply(Image<T>& img);
+	void apply(Image<T>& img)const;
 
 	template<typename T>
 	void applyTo(const Image<T>& src, Image<T>& dst, float scale_factor, const QRectF& r)const;

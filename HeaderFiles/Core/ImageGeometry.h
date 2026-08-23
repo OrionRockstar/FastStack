@@ -21,7 +21,7 @@ public:
 	}
 
 	template <typename T>
-	void apply(Image<T>& src);
+	void apply(Image<T>& src)const;
 };
 
 
@@ -50,23 +50,23 @@ public:
 
 private:
 	template<typename T>
-	void rotate90CW(Image<T>& src);
+	void rotate90CW(Image<T>& src)const;
 
 	template<typename T>
-	void rotate90CCW(Image<T>& src);
+	void rotate90CCW(Image<T>& src)const;
 
 	template<typename T>
-	void rotate180(Image<T>& src);
+	void rotate180(Image<T>& src)const;
 
 	template<typename T>
-	void horizontalMirror(Image<T>& src);
+	void horizontalMirror(Image<T>& src)const;
 
 	template<typename T>
-	void verticalMirror(Image<T>& src);
+	void verticalMirror(Image<T>& src)const;
 
 public:
 	template<typename T>
-	void apply(Image<T>& src);
+	void apply(Image<T>& src)const;
 };
 
 
@@ -93,22 +93,22 @@ private:
 	Method m_method = Method::average;
 
 	template<typename T>
-	void downsample_average(Image<T>& src);
+	void downsample_average(Image<T>& src)const;
 
 	template<typename T>
-	void downsample_median(Image<T>& src);
+	void downsample_median(Image<T>& src)const;
 
 	template<typename T>
-	void downsample_max(Image<T>& src);
+	void downsample_max(Image<T>& src)const;
 
 	template<typename T>
-	void downsample_min(Image<T>& src);
+	void downsample_min(Image<T>& src)const;
 
 	template<typename T>
-	void downsample(Image<T>& src);
+	void downsample(Image<T>& src)const;
 
 	template<typename T>
-	void upsample(Image<T>& src);
+	void upsample(Image<T>& src)const;
 
 public:
 	uint8_t factor()const { return m_factor; }
@@ -124,7 +124,7 @@ public:
 	void setMethod(Method method) { m_method = method; }
 
 	template<typename T>
-	void apply(Image<T>& src);
+	void apply(Image<T>& src)const;
 };
 
 
@@ -155,7 +155,7 @@ public:
 	void setInterpolate(Interpolator::Type type) { m_type = type; }
 
 	template<typename T>
-	void apply(Image<T>& src);
+	void apply(Image<T>& src)const;
 };
 
 
@@ -177,7 +177,7 @@ public:
 	}
 
 	template<typename T>
-	void apply(Image<T>& src);
+	void apply(Image<T>& src)const;
 };
 
 
@@ -198,6 +198,9 @@ public:
 
 	Interpolator& interpolator() { return m_interpolator; }
 
+	
+	static void transformCoord(double& x, double& y, const HomographyMatrix& h, Interpolator interp = Interpolator());
+
 	template<typename T>
-	void apply(Image<T>& src);
+	void apply(Image<T>& src)const;
 };

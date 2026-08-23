@@ -3,13 +3,12 @@
 
 HistogramScene::HistogramScene(const QRectF& rect, QObject* parent) : GraphicsScene(rect, parent){
 
-	this->setBackgroundBrush(QColor(19, 19, 19));
 	this->setItemIndexMethod(QGraphicsScene::NoIndex);
 	//this->installEventFilter(this);
-	drawGrid();
 
 	m_hist_rect = this->sceneRect().toRect();
-	connect(this, &QGraphicsScene::sceneRectChanged, this, [this](const QRectF&) { clearScene(); m_hist_rect = this->sceneRect().toRect(); drawHistogram(); });
+	//calls this
+	connect(this, &QGraphicsScene::sceneRectChanged, this, [this](const QRectF&) { m_hist_rect = this->sceneRect().toRect(); drawHistogram(); });
 }
 
 template<typename T>
@@ -27,17 +26,14 @@ template void HistogramScene::setHistogram(const Image8&, Histogram::Resolution)
 template void HistogramScene::setHistogram(const Image16&, Histogram::Resolution);
 template void HistogramScene::setHistogram(const Image32&, Histogram::Resolution);
 
-void HistogramScene::clearScene(bool draw_grid) {
 
-	GraphicsScene::clearScene(draw_grid);
-	m_hist_items.clear();
-}
 
 void HistogramScene::drawHistogram() {
 
 	using GS = GraphStyle;
 
-	clearHistogramGraphic();
+	//need to call derived class if called
+	clearScene();
 
 	if (m_histograms.size() == 0)
 		return;
@@ -66,16 +62,25 @@ void HistogramScene::drawHistogram() {
 		QPolygonF points;
 
 		int r = m_histograms[ch].resolution() - 1;
-		double k = double(m_hist_rect.width() - 1) / r;
-		int start = math::max<int>((m_hist_rect.x() / k) - 1, 0);
-		int scale = 1; //place holder for member var
-		int end = math::min(r, start + int(m_hist_rect.topRight().x() / (scale * k)) + 1);
 
+		//stretches histogran
+		//double k = double(width() * scale - 1) / r;
+		double k = double(m_hist_rect.width() - 1) / r;
+		//double k = double(width() - 1) / r;
+		int start = m_hist_rect.x();
+		//std::cout << m_hist_rect.x() << "\n";
+		//int start = math::max<int>((m_hist_rect.x() / k) - 1, 0);
+		//std::cout << m_hist_rect.x() << " " << start << "\n";
+		int scale = 1; //place holder for member var
+		//int end = math::min(r, start + int(m_hist_rect.topRight().x() / k) + 1);
+		int end = 65535;//
 
 		for (int i = start, x0 = 0, y0 = 0; i <= end; ++i) {
 
-			int x = int((i * k) + 0.5) - m_hist_rect.x();
-			int y = math::max(-1, (int)round((1 - double(hist[i]) / peak) * (m_hist_rect.height() - 1)) - m_hist_rect.y());
+			int x = int(((i - m_hist_rect.x()) * k) + 0.5);
+			//int x = int((i * k) + 0.5);// -m_hist_rect.x();
+			//int y = math::max(-1, (int)round((1 - double(hist[i]) / peak) * (m_hist_rect.height() - 1)) - m_hist_rect.y());
+			int y = math::max(-1, (int)round((1 - double(hist[i]) / peak) * (height() - 1)));
 
 			if (i == start || i == end || x != x0)
 				points.push_back(QPointF(x0 = x, y0 = y));
@@ -103,7 +108,7 @@ void HistogramScene::drawHistogram() {
 		switch (m_graph_style) {
 		case GS::line: {
 			path.addPolygon(points);
-			m_hist_items.push_back(addPath(path, pen));
+			addPath(path, pen);
 			break;
 		}
 		case GS::area: {
@@ -111,30 +116,26 @@ void HistogramScene::drawHistogram() {
 			points.push_back({ points.back().x(), h });
 			points.push_back({ 0, h });
 			path.addPolygon(points);
-			m_hist_items.push_back(addPath(path, pen, pen.color()));
+			addPath(path, pen, pen.color());
 			break;
 		}
 		case GS::bars: {
 			pen.setWidthF(math::max<float>(1, k / 2));
-			m_hist_items.reserve(points.size());
 			for (auto p : points)
-				m_hist_items.push_back(addLine({ p, {p.x(), h} }, pen));
+				addLine({ p, {p.x(), h} }, pen);
 			break;
 		}
 		case GS::dots: {
-			m_hist_items.reserve(points.size() / 4);
 			for (auto p : points)
-				m_hist_items.push_back(addLine({ p, p }, pen));
+				addLine({ p, p }, pen);
 		}
 		}
-
 	}
 }
 
 void HistogramScene::clearHistogram() {
 
-	clearHistogramGraphic();
-	m_hist_items.clear();
+	clear();
 	m_histograms.clear();
 	m_histograms.shrink_to_fit();
 }
@@ -142,19 +143,6 @@ void HistogramScene::clearHistogram() {
 void HistogramScene::scrollGridBy(int dx, int dy) {
 
 	m_grid_offsetx = int(width() / 4.0) % (m_grid_offsetx + dx);
-}
-
-void HistogramScene::clearHistogramGraphic() {
-
-	for (auto hi : m_hist_items) {
-		for (auto item : items()) {
-			if (hi == item) {
-				removeItem(item);
-				break;
-			}
-		}
-	}
-	m_hist_items.clear();
 }
 
 bool HistogramScene::event(QEvent* e) {
@@ -165,37 +153,42 @@ bool HistogramScene::event(QEvent* e) {
 	return QGraphicsScene::event(e);
 }
 
+void HistogramScene::drawBackground(QPainter* painter, const QRectF& rect) {
+
+	GraphicsScene::drawBackground(painter, rect);
+
+	QPen pen = QColor(Qt::white);
+	painter->setRenderHint(QPainter::Antialiasing);
+	pen.setWidthF(0.75);
+
+	painter->setPen(pen);
+
+	double y_gap = height() / 4.0;
+	for (double y = height() - m_grid_offsety; y > 0; y -= y_gap)
+		if (y < height())
+			painter->drawLine(0, y, width(), y);
+
+	
+	double x_gap = width() / 4.0;
+	for (double x = (x_gap - m_grid_offsetx % (int)x_gap); x < width(); x += x_gap)
+		painter->drawLine(x, 0, x, height());
+
+	pen.setStyle(Qt::DotLine);
+	pen.setWidthF(0.25);
+	painter->setPen(pen);
+
+	for (double y = height() - m_grid_offsety - y_gap / 2; y > 0; y -= y_gap)
+		if (y < height())
+			painter->drawLine(0, y, width(), y);
+
+	for (double x = (x_gap - m_grid_offsetx % (int)x_gap) - x_gap / 2; x < width(); x += x_gap)
+		painter->drawLine(x, 0, x, height());
+}
+
 void HistogramScene::mouseMoveEvent(QGraphicsSceneMouseEvent* e) {
 
 	emitHistogramValue(e->scenePos().toPoint());
 	GraphicsScene::mouseMoveEvent(e);
-}
-
-void HistogramScene::drawGrid() {
-
-	QPen pen = QColor(255, 255, 255);
-	pen.setWidthF(0.5);
-
-	//not updating when no histogram
-	double y_gap = height() / 4.0;
-	for (double y = height()  - m_grid_offsety; y > 0; y -= y_gap)
-		if (y < height())
-			addLine(0, y, width(), y, pen);
-
-	double x_gap = width() / 4.0;
-	//int m_offsetx = 0;
-	for (double x = (x_gap - m_grid_offsetx % (int)x_gap); x < width(); x += x_gap)
-		addLine(x, 0, x, height(), pen);
-
-	//pen.setDashPattern({ 10,5 });
-	pen.setStyle(Qt::DotLine);
-	pen.setWidthF(0.25);
-	for (double y = height() - m_grid_offsety - y_gap / 2; y > 0; y -= y_gap)
-		if (y < height())
-			addLine(0, y, width(), y, pen);
-
-	for (double x = (x_gap - m_grid_offsetx % (int)x_gap) - x_gap / 2; x < width(); x += x_gap)
-		addLine(x, 0, x, height(), pen);
 }
 
 void HistogramScene::emitHistogramValue(const QPoint& p)const {
@@ -243,12 +236,13 @@ HistogramView::HistogramView(const QSize& size, QWidget* parent) : QGraphicsView
 	this->resize(size);
 	this->setRenderHints(QPainter::Antialiasing);
 
+	this->setCacheMode(QGraphicsView::CacheBackground);
 	this->setViewportUpdateMode(QGraphicsView::ViewportUpdateMode::MinimalViewportUpdate);
 	this->setMouseTracking(true);
 	this->installEventFilter(this);
 	addScrollBars();
 
-	auto scene = new HistogramScene(rect().adjusted(0, 0, -2, -2));
+	auto scene = new HistogramScene(rect());
 	scene->installEventFilter(this);
 	this->setScene(scene);
 	connect(scene, &HistogramScene::histogramValue, this, &HistogramView::histogramValue);
@@ -314,6 +308,7 @@ void HistogramView::addScrollBars() {
 	m_hsb->setCursor(Qt::ArrowCursor);
 
 	auto horizontalAction = [this](int) {
+		//
 		m_offsetx = m_hsb->sliderPosition();
 		histogramScene()->drawHistogram();
 	};
@@ -329,6 +324,7 @@ void HistogramView::addScrollBars() {
 
 void HistogramView::showHorizontalScrollBar() {
 
+	//need to adjust
 	m_hsb->setVisible(true);
 	int w = scene()->width();
 	int m = (w * scale()) - w;
@@ -390,7 +386,7 @@ void HistogramView::resizeEvent(QResizeEvent* e) {
 
 	int dy = (scale() - 1) * (e->size().height() - e->oldSize().height());
 
-	m_offsetx = math::clip(m_offsetx, 0, int((scene()->width() * scale()) - scene()->width()));
+	//m_offsetx = math::clip(m_offsetx, 0, int((scene()->width() * scale()) - scene()->width()));
 	m_offsety = math::clip(m_offsety += dy, 0, int((scene()->height() * scale()) - scene()->height()));
 
 	m_hsb->resize(width() - m_hsb->thickness() + 1, m_hsb->thickness());
@@ -405,48 +401,57 @@ void HistogramView::resizeEvent(QResizeEvent* e) {
 
 void HistogramView::wheelEvent(QWheelEvent* e) {
 
-	//clearScene();
-	/*QGraphicsView::wheelEvent(e);
+	/*int dy = e->angleDelta().y() / 120;
 
-	int dy = e->angleDelta().y() / 120;
+	if (dy > 0)
+		m_scale *= 2;
+	else
+		m_scale /= 2;
 
-	//if (m_histograms.size() == 0)
-		//return;
+	if (m_scale == 0)
+		m_scale = 1;
 
-	if (scale() + dy > 100)
-		return;
-
-	else if (scale() + dy < 1)
-		return;
-
-	m_scale += dy;
-
-	float x = e->scenePosition().x();
+	//m_offsetx += e->scenePosition().x() / scene()->width() * 65535 / scale();
+	float x = e->scenePosition().x();//need to translate into hist coord
 	float y = e->scenePosition().y();
 	int w = scene()->width();
 	int h = scene()->height();
 
+	float x_old = x / oldScale();
+	float x_new = x / scale();
+	float y_old = y / oldScale();
+	float y_new = y / scale();
+
+	//m_offsetx += 
+	//std::cout<<
+	//std::cout << m_offsetx<<" "<<(x_old - x_new) * 65535 / (scene()->width()) << "\n";
+	m_offsetx += (x_old - x_new) * 65535 / (scene()->width());
+	//std::cout << m_offsetx + (x_old - x_new) * 65535 / (scene()->width()) << " "<<m_offsetx<<"\n";
+	m_offsety += (y_old - y_new);
+	m_old_scale = scale();
 	//int x_old = x * oldScale();
 	//int x_new = x * scale();
-	m_offsetx += (x / oldScale()) * scale() - w / 2;// (x_new - x_old);
+
 
 
 	//int y_old = y * oldScale();
 	//int y_new = y * scale();
-	m_offsety += ((y / oldScale()) + 8) * scale() - h / 2;// (y_new - y_old);
+	//m_offsetx += (x / oldScale()) * scale() - w / 2;// (x_new - x_old);
+	//m_offsety += ((y / oldScale()) + 8) * scale() - h / 2;// (y_new - y_old);
 
-	m_old_scale = scale();
+	//m_offsetx = math::clip(m_offsetx, 0, (w * scale()) - w);
+	m_offsetx = math::clip(m_offsetx, 0, 65535);
 
-	m_offsetx = math::clip(m_offsetx, 0, (w * scale()) - w);
 	m_offsety = math::clip(m_offsety, 0, (h * scale()) - h);
 
 	if (scale() == 1)
 		m_offsetx = m_offsety = 0;
 
-	this->showScrollBars();
-	//clearScene();
-	//this->drawHistogram();
-	//this->drawCursor(e->position().toPoint());
-	this->emitHistogramValue(e->position().toPoint());*/
-	//QGraphicsView::wheelEvent(e);
+	//QGraphicsView::scale(double(m_scale) / oldScale(), double(m_scale) / oldScale());
+	//this->showScrollBars();
+	adjustHistogramRect();
+	//std::cout << m_hist_rect.x() << "\n";
+	histogramScene()->setHistogramRect(m_hist_rect);
+	histogramScene()->drawHistogram();*/
+
 }
