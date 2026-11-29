@@ -3,10 +3,6 @@
 #include "FastStack.h"
 //#include "ImageWindow.h"
 #include "Maths.h"
-#include "QtConcurrent\qtconcurrentrun.h"
-//#include "Interpolator.h"
-//#include "HistogramTransformation.h"
-
 
 
 DialogToolbar::DialogToolbar(QWidget* parent, bool preview, bool apply_dd, bool apply) : m_preview(preview), m_apply_dd(apply_dd), m_apply(apply), QWidget(parent) {
@@ -103,11 +99,11 @@ void DialogToolbar::resizeEvent(QResizeEvent* e) {
 
 
 
-ProgressDialog::ProgressDialog(ProgressSignals* signal_object, QWidget* parent) : QProgressDialog(parent) {
+ProgressDialog::ProgressDialog(ProcessSignals* signal_object, QWidget* parent) : QProgressDialog(parent) {
 
-	connect(signal_object, &ProgressSignals::emitProgress, this, &QProgressDialog::setValue);
-	connect(signal_object, &ProgressSignals::emitText, this, &QProgressDialog::setLabelText);
-	connect(signal_object, &ProgressSignals::finished, this, &QProgressBar::close);
+	connect(signal_object, &ProcessSignals::progress, this, &QProgressDialog::setValue);
+	connect(signal_object, &ProcessSignals::text, this, &QProgressDialog::setLabelText);
+	connect(signal_object, &ProcessSignals::finished, this, &QProgressBar::close);
 
 	QPalette pal;
 	pal.setBrush(QPalette::Highlight, QColor(69,0,128));
@@ -320,17 +316,12 @@ void ProcessDialog::applytoPreview() {
 
 	if (m_preview == nullptr)
 		return;
-
-	if (!m_finished)
+	
+	if (isPreviewProcessRunning())
 		return QTimer::singleShot(100, [this]() { this->applytoPreview(); });
-
-	//if (!m_finished)
-		//return m_timer->start(100);
 
 	m_finished = false;
 	applyPreview();
-	//running thread will cause this to run early
-	//m_finished = true;
 }
 
 void ProcessDialog::showPreviewWindow(bool ignore_zoomwindow, PreviewWindowBase* preview) {
@@ -347,6 +338,8 @@ void ProcessDialog::showPreviewWindow(bool ignore_zoomwindow, PreviewWindowBase*
 			if (iw->preview()->processType() == name() || iw != iwptr) {
 				return;
 			}
+			//if (iw->preview()->isProcessRunning())
+				//return;
 		}
 	}
 
@@ -391,14 +384,15 @@ void ProcessDialog::showPreviewWindow(bool ignore_zoomwindow, PreviewWindowBase*
 	emit previewAdded();
 
 	//updates preview after apply
-	connect(iwptr, &ImageWindowBase::windowUpdated, this, &ProcessDialog::applytoPreview, Qt::UniqueConnection);
+	connect(iwptr, &ImageWindowBase::windowUpdated, this, &ProcessDialog::onImageWindowUpdated, Qt::UniqueConnection);
 	connect(iwptr->preview(), &PreviewWindowBase::windowClosed, this, &ProcessDialog::removePreview, Qt::UniqueConnection);
 	connect(m_preview, &PreviewWindowBase::windowUpdated, this, [this]() { m_finished = true; });
 
 	iwptr->preview()->setTitle(iwptr->name() + " Preview: " + name());
 	iwptr->preview()->setProcessType(name());
 
-	if (!ignore_zoomwindow) {
+	//preview->isZoomWidnowIgnored()
+	if (!m_preview->isZoomWidnowIgnored()) {
 		connectZoomWindow();
 		connect(iwptr, &ImageWindowBase::zoomWindowCreated, this, &ProcessDialog::onZoomWindowCreated, Qt::UniqueConnection);
 		connect(iwptr, &ImageWindowBase::zoomWindowClosed, this, &ProcessDialog::onZoomWindowClosed, Qt::UniqueConnection);
@@ -409,7 +403,7 @@ void ProcessDialog::showPreviewWindow(bool ignore_zoomwindow, PreviewWindowBase*
 
 void ProcessDialog::closeEvent(QCloseEvent* e) {
 
-	if (!m_finished)
+	if (isPreviewProcessRunning())
 		return e->ignore();
 
 	for (auto sw : m_workspace->subWindowList()) {

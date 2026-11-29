@@ -1,5 +1,5 @@
 #pragma once
-#include "CurveInterpolation.h"
+#include "CurvesTransformation.h"
 #include "Image.h"
 #include "ProcessDialog.h"
 

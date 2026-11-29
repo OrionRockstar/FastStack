@@ -1,13 +1,14 @@
 #pragma once
 #include "ColorSaturation.h"
 #include "CustomWidgets.h"
+#include "CurveScene.h"
 #include "ProcessDialog.h"
 
 
 class ColorSaturationCurveItem : public CurveItem {
 
 public:
-	ColorSaturationCurveItem(Curve& curve, QGraphicsScene& scene);
+	ColorSaturationCurveItem(Curve& curve, GraphicsScene& scene);
 
 private:
 	void render()override;

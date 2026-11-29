@@ -23,7 +23,7 @@ private:
 	bool m_overwrite = false;
 	uint16_t m_maxstars = 200;
 	std::vector<ImageParams> m_params;
-	HomographyTransformation m_ht;
+	HomographyTransform m_ht;
 
 public:
 	StarAlignment() = default;

@@ -737,6 +737,19 @@ void FlatCheckablePushButton::leaveEvent(QEvent* e) {
 
 
 
+
+void IntValidator::fixup(QString& input) const {
+
+	int val = input.toInt();
+
+	if (val > top())
+		val = top();
+	else if (val < bottom())
+		val = bottom();
+
+	input = QString::number(val);
+}
+
 void DoubleValidator::fixup(QString& input) const {
 
 	double val = input.toDouble();
@@ -748,27 +761,6 @@ void DoubleValidator::fixup(QString& input) const {
 
 	input = QString::number(val, 'd', decimals());
 }
-
-void IntValidator::fixup(QString& input) const {
-
-	int val = input.toInt();
-
-	if (val > top())
-		val = top();
-	else if (val < bottom())
-		val = bottom();
-	input = QString::number(val);
-}
-
-int IntValidator::validate(int value)const {
-
-	if (value > top())
-		value = top();
-	else if (value < bottom())
-		value = bottom();
-	return value;
-}
-
 
 
 
@@ -798,8 +790,16 @@ void LineEdit::addSlider(QSlider* slider) {
 
 IntLineEdit::IntLineEdit(int default_value, IntValidator* validator, QWidget* parent) : m_default(default_value), LineEdit(parent) {
 
-	this->setValidator(validator);
+	this->setValidator(m_int_validator = validator);
 	validator->setParent(this);
+	this->setValue(default_value);
+	this->resize(85, 30);
+	this->setAlignment(Qt::AlignHCenter);
+}
+
+IntLineEdit::IntLineEdit(int default_value, int min, int max, QWidget* parent) : m_default(default_value), LineEdit(parent) {
+	
+	this->setValidator(m_int_validator = new IntValidator(min, max, this));
 	this->setValue(default_value);
 	this->resize(85, 30);
 	this->setAlignment(Qt::AlignHCenter);
@@ -807,8 +807,9 @@ IntLineEdit::IntLineEdit(int default_value, IntValidator* validator, QWidget* pa
 
 void IntLineEdit::setValue(int value) {
 
-	value = intValidator()->validate(value);
-	this->setText(QString::number(value));
+	auto txt = QString::number(value);
+	m_int_validator->fixup(txt);
+	this->setText(txt);
 }
 
 void IntLineEdit::reset() {
@@ -833,6 +834,17 @@ DoubleLineEdit::DoubleLineEdit(DoubleValidator* validator, QWidget* parent) : Li
 	this->setFocusPolicy(Qt::ClickFocus);
 	this->setValidator(validator);
 	validator->setParent(this);
+	this->resize(85, 30);
+	this->setAlignment(Qt::AlignHCenter);
+
+	connect(this, &QLineEdit::editingFinished, this, &DoubleLineEdit::addTrailingZeros);
+	connect(this, &QLineEdit::editingFinished, this, &DoubleLineEdit::removeEndDecimal);
+}
+
+DoubleLineEdit::DoubleLineEdit(double default_value, double min, double max, double precision, QWidget* parent) : m_default(default_value), LineEdit(parent) {
+
+	//this->setFocusPolicy(Qt::ClickFocus);
+	this->setValidator(m_double_validator = new DoubleValidator(min, max, precision, this));
 	this->resize(85, 30);
 	this->setAlignment(Qt::AlignHCenter);
 
@@ -1017,7 +1029,7 @@ Slider::Slider(QWidget* parent, Qt::Orientation orientation) : QSlider(orientati
 	pal.setBrush(QPalette::Disabled, QPalette::Button, QColor(96, 96, 96));
 	pal.setBrush(QPalette::Active, QPalette::Highlight, QColor(123, 0, 216));
 	pal.setBrush(QPalette::Inactive, QPalette::Highlight, QColor(39, 39, 39));
-	pal.setBrush(QPalette::Disabled, QPalette::Highlight, QColor(96, 96, 96));
+	pal.setBrush(QPalette::Disabled, QPalette::Highlight, QColor(69, 69, 69));
 	this->setPalette(pal);
 
 }
@@ -1042,7 +1054,8 @@ void Slider::drawHandle(QPainter& p, QStyleOptionSlider& opt) {
 	pt.rx() += 0.5;
 	qreal r = (m_handle_rect.height() - (2 * m_pen.widthF())) / 2;
 
-	p.setPen(m_pen);
+	p.setPen((isEnabled()) ? m_pen : m_dpen);
+	
 	p.setBrush(m_brush);
 
 
@@ -1122,7 +1135,6 @@ InputBase::InputBase(const QString& label_txt, QWidget* parent, float slider_mul
 	m_slider = new Slider(parent);
 
 	connect(m_slider, &QSlider::actionTriggered, this, &InputBase::actionTriggered);
-	//connect(m_line_edit, &QLineEdit::editingFinished, this, &InputBase::editingFinished);
 }
 
 void InputBase::setLineEditWidth(int w) {
@@ -1155,17 +1167,6 @@ void InputBase::move(QPoint pos) {
 	move(pos.x(), pos.y());
 }
 
-void InputBase::setLabelText(const QString& txt) {
-
-	m_label->setText(txt);
-	int x = m_line_edit->geometry().x();
-	int y = m_line_edit->geometry().y();
-	int h = m_line_edit->geometry().height();
-	int fh = m_label->fontMetrics().height();
-	int tw = m_label->fontMetrics().horizontalAdvance(txt);
-
-	m_label->move(x - tw, ((2 * y) + h - fh) / 2);
-}
 
 
 
@@ -1390,10 +1391,11 @@ void ComboBox::paintEvent(QPaintEvent* e) {
 }
 
 
+
+
 SpinBox::SpinBox(QWidget* parent) : QSpinBox(parent) {
 	QPalette pal;
 	pal.setBrush(QPalette::WindowText, Qt::black);
-	this->setPalette(pal);
 }
 
 SpinBox::SpinBox(int value, int min, int max, QWidget* parent) : SpinBox(parent) {
@@ -1417,7 +1419,7 @@ void SpinBox::addLabel(QLabel* label)const {
 
 
 DoubleSpinBox::DoubleSpinBox(QWidget* parent) : QDoubleSpinBox(parent) {
-
+	
 	QPalette pal;
 	pal.setBrush(QPalette::WindowText, Qt::black);
 	this->setPalette(pal);
@@ -1801,36 +1803,145 @@ ListWidget::ListWidget(QWidget* parent) : QListWidget(parent) {
 
 
 
+void TableWidget::RowDelegate::paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index)const {
+
+	QStyleOptionViewItem opt = option;
+	initStyleOption(&opt, index);
+
+	if (m_hover_index.row() == index.row() && !m_drag) {
+		if (opt.state.testFlag(QStyle::State_Selected))
+			opt.palette.setBrush(QPalette::Highlight, m_color);
+		else
+			opt.backgroundBrush = m_color;
+	}
+
+	//if (opt.state.testFlag(QStyle::State_HasFocus))
+		//opt.state ^= QStyle::State_HasFocus;
+	opt.state &= ~QStyle::State_HasFocus;
+
+   ((option.widget) ? option.widget->style() : QApplication::style())->drawControl(QStyle::CE_ItemViewItem, &opt, p);
+}
+
+TableWidget::TableWidget(QWidget* parent) : QTableWidget(parent) {
+	//m_delegate = new RowDelegate();
+	this->setItemDelegate(m_delegate = new RowDelegate());
+	
+
+	viewport()->installEventFilter(this);
+	viewport()->setAttribute(Qt::WA_Hover);
+
+	QPalette palette = this->palette();
+	palette.setBrush(QPalette::Base, QColor(69, 69, 69));
+	palette.setBrush(QPalette::AlternateBase, QColor(99, 99, 99));
+	palette.setBrush(QPalette::Highlight, QColor(69, 0, 128, 128));
+	palette.setBrush(QPalette::Text, Qt::white);
+	palette.setBrush(QPalette::HighlightedText, Qt::white);
+	this->setPalette(palette);
+
+	this->setShowGrid(false);
+	this->setSelectionBehavior(QAbstractItemView::SelectRows);
+	this->setSelectionMode(QAbstractItemView::SingleSelection);
+	//this->setFocusPolicy(Qt::NoFocus);
+	this->setEditTriggers(QAbstractItemView::NoEditTriggers);
+	//this->grabKeyboard();
+
+	this->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+	this->verticalHeader()->hide();
+	this->horizontalHeader()->setMinimumSectionSize(25);
+	this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	this->horizontalHeader()->setFont(QFont("Calibri"));
+	this->horizontalHeader()->setHighlightSections(false);
+}
+
+bool TableWidget::eventFilter(QObject* obj, QEvent* e) {
+
+	if (obj == viewport()) {
+		switch (e->type()) {
+		case QEvent::MouseButtonPress: {
+			if (rowAt(reinterpret_cast<QMouseEvent*>(e)->pos().y()) == -1)
+				clearSelection();
+			break;
+		}
+		case QEvent::HoverMove: {
+			auto index = indexAt(viewport()->mapFromGlobal(QCursor::pos()));
+			if (index.row() != m_hover_index.row()) {
+				m_delegate->onIndexChange(m_hover_index = index);
+				viewport()->update();
+			}
+
+			break;
+		}
+		case QEvent::HoverLeave: {
+			m_delegate->onIndexChange(m_hover_index = QModelIndex());
+			viewport()->update();
+		}
+		}
+	}
+
+	return false;
+}
+
+void TableWidget::mousePressEvent(QMouseEvent* e) {
+
+	if (e->buttons() == Qt::LeftButton) {
+		if (dragEnabled()) {
+			m_delegate->onIndexChange(m_hover_index = indexAt(viewport()->mapFromGlobal(QCursor::pos())));
+			m_delegate->onDrag();
+			viewport()->update();
+		}
+	}
+	QTableWidget::mousePressEvent(e);
+}
+
+void TableWidget::mouseReleaseEvent(QMouseEvent* e) {
+
+	if (dragEnabled()) {
+		m_delegate->onDrop();
+		viewport()->update();
+	}
+	QTableWidget::mousePressEvent(e);
+}
+
+void TableWidget::dropEvent(QDropEvent* e) {
+
+	m_delegate->onDrop();
+	viewport()->update();
+	e->acceptProposedAction();
+}
+
+
 
 GraphicsScene::GraphicsScene(const QRectF& scene_rect, QObject* parent) : QGraphicsScene(scene_rect, parent) {
 	
-	this->installEventFilter(this);
 	m_cursor_pen.setColor({ 69,0,169 });
 	m_cursor_pen.setWidth(2);
 	this->setBackgroundBrush(QColor(19, 19, 19));
 
 }
 
-bool GraphicsScene::eventFilter(QObject* obj, QEvent* e) {
+bool GraphicsScene::event(QEvent* e) {
 
-	if (obj == this) {
-
-		switch (e->type()) {
-		case  QEvent::Enter: {
-			m_cursor_pos = reinterpret_cast<QEnterEvent*>(e)->pos();
-			break;
-		}
-		case QEvent::GraphicsSceneLeave: {
-			m_cursor_pos = { -1,-1 };
-			update();
-			emit cursorLeave();
-			break;
-		}
-		case QEvent::GraphicsSceneWheel:
-			break;
-		}
+	switch (e->type()) {
+	case  QEvent::Enter: {
+		m_cursor_pos = reinterpret_cast<QEnterEvent*>(e)->pos();
+		break;
 	}
-	return false;
+	case QEvent::GraphicsSceneLeave: {
+		m_cursor_pos = { -1,-1 };
+		update();
+		break;
+	}
+	case QEvent::GraphicsSceneWheel:
+		return false;
+	}
+
+	return QGraphicsScene::event(e);
+}
+
+void GraphicsScene::deleteItem(QGraphicsItem* item) {
+	removeItem(item);
+	delete item;
+	item = nullptr;
 }
 
 void GraphicsScene::drawForeground(QPainter* painter, const QRectF& rect) {
@@ -1843,7 +1954,8 @@ void GraphicsScene::drawForeground(QPainter* painter, const QRectF& rect) {
 }
 
 void GraphicsScene::mouseMoveEvent(QGraphicsSceneMouseEvent* e) {
+
 	m_cursor_pos = e->scenePos().toPoint();
+	this->invalidate(this->sceneRect(), QGraphicsScene::ForegroundLayer);
 	QGraphicsScene::mouseMoveEvent(e);
-	update();
 }

@@ -80,6 +80,7 @@ protected:
 	virtual void drawBackground(QPainter* painter, const QRectF& rect) override;
 
 	virtual void mouseMoveEvent(QGraphicsSceneMouseEvent* e)override;
+
 private:
 	void emitHistogramValue(const QPoint& p)const;
 };
@@ -95,7 +96,7 @@ class HistogramView : public QGraphicsView {
 
 private:
 
-	HistogramVector m_histograms;
+	//HistogramVector m_histograms;
 
 	int m_scale = 1;
 	int m_old_scale = 1;
@@ -115,9 +116,11 @@ public:
 
 	HistogramScene* histogramScene()const { return dynamic_cast<HistogramScene*>(scene()); }
 
-signals:
-	void histogramValue(uint16_t pixelValue_low, uint16_t pixelValue_high, uint32_t pixel_count);
+	//remove and just use scene
+//signals:
+	//void histogramValue(uint16_t pixelValue_low, uint16_t pixelValue_high, uint32_t pixel_count);
 
+	//void leave();
 
 private:
 	void adjustHistogramRect();

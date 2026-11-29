@@ -160,7 +160,7 @@ public:
 	void reset();
 
 signals:
-	void rejectionSelected(bool);
+	void rejectionEnabled(bool enabled);
 
 private:
 	void addIntegrationCombo();

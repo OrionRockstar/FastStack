@@ -2,18 +2,17 @@
 #include "Image.h"
 #include "Histogram.h"
 
-//class Histogram;
 
-template<typename T>
+template<IType T>
 Image<T>::Image(int rows, int cols, int ch) :m_rows(rows), m_cols(cols), m_channels(ch) {
 	assert(ch == 1 || ch == 3);
 	assert(rows > -1 || cols > -1);
 
-	m_type = getImageType<T>();
+	m_type = getImageType();
 
+	m_pixel_count = rows * cols;
+	m_total_pixel_count = pxCount() * channels();
 	m_data = std::make_unique<T[]>(rows * cols * ch);
-
-	T min, max;
 
 	if (m_channels == 3) {
 		m_red = m_data.get();
@@ -24,7 +23,7 @@ Image<T>::Image(int rows, int cols, int ch) :m_rows(rows), m_cols(cols), m_chann
 		m_red = m_green = m_blue = m_data.get();
 }
 
-template<typename T>
+template<IType T>
 Image<T>::Image(const Image<T>& other) {
 
 	m_rows = other.m_rows;
@@ -47,7 +46,7 @@ Image<T>::Image(const Image<T>& other) {
 		m_red = m_green = m_blue = m_data.get();
 }
 
-template<typename T>
+template<IType T>
 Image<T>::Image(Image&& other)noexcept {
 
 	m_rows = other.m_rows;
@@ -67,7 +66,7 @@ Image<T>::Image(Image&& other)noexcept {
 	other = Image<T>();
 }
 
-template<typename T>
+template<IType T>
 Image<T> Image<T>::createGrayscaleImage()const {
 
 	Image<T> gray(rows(), cols());
@@ -84,7 +83,7 @@ Image<T> Image<T>::createGrayscaleImage()const {
 }
 
 
-template<typename T>
+template<IType T>
 void Image<T>::truncate(T a, T b) {
 	for (T& pixel : *this) {
 		if (pixel < a)
@@ -94,7 +93,7 @@ void Image<T>::truncate(T a, T b) {
 	}
 }
 
-template<typename T>
+template<IType T>
 void Image<T>::normalize() {
 
 	T max = std::numeric_limits<T>::min();
@@ -119,7 +118,7 @@ void Image<T>::normalize() {
 	
 }
 
-template<typename T>
+template<IType T>
 void Image<T>::rescale(T a, T b) {
 
 	if (b <= a)
@@ -138,13 +137,13 @@ void Image<T>::rescale(T a, T b) {
 	}
 }
 
-template<typename T>
+template<IType T>
 void Image<T>::binerize(T threshold) {
 	for (auto& pixel : *this)
 		pixel = (pixel >= threshold) ? Pixel<T>::max() : 0;
 }
 
-template<typename T>
+template<IType T>
 Image<T> Image<T>::pad(uint32_t top, uint32_t bottom, uint32_t left, uint32_t right) {
 
 	Image<T> dst(rows() + top + bottom, cols() + left + right);
@@ -156,7 +155,7 @@ Image<T> Image<T>::pad(uint32_t top, uint32_t bottom, uint32_t left, uint32_t ri
 }
 
 
-template<typename T>
+template<IType T>
 uint32_t Image<T>::computeClippedPxCount(int ch)const {
 
 	uint32_t count = 0;
@@ -167,7 +166,7 @@ uint32_t Image<T>::computeClippedPxCount(int ch)const {
 	return count;
 }
 
-template<typename T>
+template<IType T>
 T Image<T>::computeMax_clipped(int ch)const {
 
 	T max = std::numeric_limits<T>::min();
@@ -184,7 +183,7 @@ T Image<T>::computeMax_clipped(int ch)const {
 	return max;
 }
 
-template<typename T>
+template<IType T>
 T Image<T>::computeMin_clipped(int ch)const {
 
 	T min = std::numeric_limits<T>::max();
@@ -199,7 +198,7 @@ T Image<T>::computeMin_clipped(int ch)const {
 	return min;
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeMean_Clipped(int ch)const {
 
 	double sum = 0;
@@ -215,7 +214,7 @@ float Image<T>::computeMean_Clipped(int ch)const {
 	return (count != 0) ? sum / count : 0;
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeStdDev_Clipped(int ch, float mean)const {
 
 	double d, var = 0;
@@ -232,7 +231,7 @@ float Image<T>::computeStdDev_Clipped(int ch, float mean)const {
 	return (count != 0) ? sqrt(var / count) : 0;
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeAvgDev_Clipped(int ch, T median)const {
 
 	double sum = 0;
@@ -248,7 +247,7 @@ float Image<T>::computeAvgDev_Clipped(int ch, T median)const {
 	return (count != 0) ? sum / count : 0;
 }
 
-template<typename T>
+template<IType T>
 void Image<T>::computeMinMax(T& min, T& max, int ch)const {
 
 	max = std::numeric_limits<T>::min();
@@ -262,7 +261,7 @@ void Image<T>::computeMinMax(T& min, T& max, int ch)const {
 	}
 }
 
-template<typename T>
+template<IType T>
 T Image<T>::computeMax(int ch, bool clip)const {
 
 	if (clip)
@@ -277,7 +276,7 @@ T Image<T>::computeMax(int ch, bool clip)const {
 	return max;
 }
 
-template<typename T>
+template<IType T>
 T Image<T>::computeMin(int ch, bool clip)const {
 
 	if (clip)
@@ -292,7 +291,7 @@ T Image<T>::computeMin(int ch, bool clip)const {
 	return min;
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeMean(int ch, bool clip)const {
 	
 	if (clip)
@@ -306,7 +305,7 @@ float Image<T>::computeMean(int ch, bool clip)const {
 	return (pxCount() != 0) ? sum / pxCount() : 0;
 }
 
-template<typename T>
+template<IType T>
 T Image<T>::computeMedian(int ch, bool clip)const {
 
 	Histogram histogram;
@@ -315,7 +314,7 @@ T Image<T>::computeMedian(int ch, bool clip)const {
 	return (m_type == ImageType::FLOAT) ? histogram.medianf(clip) : histogram.median(clip);
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeStdDev(int ch, bool clip)const {
 
 	float mean = computeMean(ch, clip);
@@ -324,7 +323,7 @@ float Image<T>::computeStdDev(int ch, bool clip)const {
 
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeStdDev(int ch, float mean, bool clip)const {
 
 	if (clip)
@@ -340,7 +339,7 @@ float Image<T>::computeStdDev(int ch, float mean, bool clip)const {
 	return (pxCount() != 0) ? sqrt(var / pxCount()) : 0;
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeAvgDev(int ch, bool clip)const {
 
 	T median = computeMedian(ch, clip);
@@ -348,7 +347,7 @@ float Image<T>::computeAvgDev(int ch, bool clip)const {
 	return computeAvgDev(ch, median, clip);
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeAvgDev(int ch, T median, bool clip)const {
 
 	if (clip)
@@ -362,7 +361,7 @@ float Image<T>::computeAvgDev(int ch, T median, bool clip)const {
 	return (pxCount() != 0) ? sum / pxCount() : 0;
 }
 
-template<typename T>
+template<IType T>
 T Image<T>::computeMAD(int ch, bool clip)const {
 
 	T median = computeMedian(ch, clip);
@@ -373,7 +372,7 @@ T Image<T>::computeMAD(int ch, bool clip)const {
 	return (m_type == ImageType::FLOAT) ? histogram.medianf(clip) : histogram.median(clip);
 }
 
-template<typename T>
+template<IType T>
 T Image<T>::computeMAD(int ch, T median, bool clip)const {
 
 	Histogram histogram;
@@ -382,19 +381,19 @@ T Image<T>::computeMAD(int ch, T median, bool clip)const {
 	return (m_type == ImageType::FLOAT) ? histogram.medianf(clip) : histogram.median(clip);
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::compute_nMAD(int ch, bool clip)const {
 
 	return 1.4826 * computeMAD(ch, clip);
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::compute_nMAD(int ch, T median, bool clip)const {
 
 	return 1.4826 * computeMAD(ch, median, clip);
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeBWMV(int ch, bool clip)const {
 
 	T median = computeMedian(ch, clip);
@@ -402,7 +401,7 @@ float Image<T>::computeBWMV(int ch, bool clip)const {
 	return computeBWMV(ch, median, clip);
 }
 
-template<typename T>
+template<IType T>
 float Image<T>::computeBWMV(int ch, T median, bool clip)const {
 
 	T mad = computeMAD(ch, median, clip);

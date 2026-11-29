@@ -81,7 +81,7 @@ private:
     int polynomialLength()const { return m_poly_length; }
 
     template<typename T>
-    float sampleMedian(const Image<T>& img, const ImagePoint& p)const;
+    float sampleMedian(const Image<T>& img, const Point& p, int channel)const;
 
     void insertMatrixRow(Matrix& matrix, int row, const Point& p)const;
 

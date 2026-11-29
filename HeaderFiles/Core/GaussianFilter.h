@@ -34,16 +34,16 @@ class GaussianFilter {
 		int radius()const { return m_radius; }
 
 		template<typename T>
-		void populateRowWindow(const Image<T>& img, const ImagePoint& p);
+		void populateRowWindow(const Image<T>& img, const Point& p, int channel);
 
 		template<typename T>
-		void updateRowWindow(const Image<T>& img, const ImagePoint& p);
+		void updateRowWindow(const Image<T>& img, const Point& p, int channel);
 
 		template<typename T>
-		void populateColWindow(const Image<T>& img, const ImagePoint& p);
+		void populateColWindow(const Image<T>& img, const Point& p, int channel);
 
 		template<typename T>
-		void updateColWindow(const Image<T>& img, const ImagePoint& p);
+		void updateColWindow(const Image<T>& img, const Point& p, int channel);
 	};
 
 	using PW = PixelWindow;

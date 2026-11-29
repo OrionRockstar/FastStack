@@ -35,8 +35,10 @@ struct DarkPalette : public QPalette {
 
 class FastStack : public QApplication {
 
-    std::unique_ptr<MainWindow> m_main_window;
+    std::unique_ptr<MainWindow> m_mainwindow;
 
 public:
-    FastStack(int& argc, char** argv);
+    FastStack(int argc, char** argv);
+
+    //MainWindow* mainWindow()const { return m_main_window.get(); }
 };

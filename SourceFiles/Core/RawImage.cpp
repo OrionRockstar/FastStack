@@ -45,10 +45,10 @@ void RawImage::toImage8(Image8& img)const {
     if (img.rows() != height() || img.cols() != width() || img.channels() != channels())
         img = Image8(height(), width(), channels());
 
-    if (m_bpp == Bitdepth::_16bit) {
-        for (int i = 0, j = 0; i < img.totalPxCount(); ++i, j = 2 * i)
-            img[i] = Pixel<uint8_t>::toType(uint16_t((uint16_t(data()[j]) << 8) | data()[j + 1]));
-    }
+    if (m_bpp == Bitdepth::_16bit) 
+        for (int i = 0; i < img.totalPxCount(); ++i)
+            img[i] = Pixel<uint8_t>::toType(m_data16[i]);
+    
     else
         memcpy(img.data(), m_data.get(), width() * height() * channels());
 }
@@ -66,22 +66,29 @@ void RawImage::toImage16(Image16& img)const {
         memcpy(img.data(), m_data.get(), width() * height() * channels() * int(bitdepth()) / 8);
 }
 
-void RawImage::toQImage(QImage& img)const {
+HistogramVector RawImage::createHistograms()const {
 
-    if (img.height() != height() || img.width() != width()) {
-        if (channels() == 3 && img.format() != QImage::Format_RGB888)
-            img = QImage(height(), width(), QImage::Format_RGB888);
-        else if (channels() == 1 && img.format() != QImage::Format_Grayscale8)
-            img = QImage(height(), width(), QImage::Format_Grayscale8);
+    HistogramVector hists;
+    hists.reserve(channels());
+    Histogram hist;
+
+    for (int ch = 0; ch < channels(); ++ch) {
+        int end = (ch + 1) * pxCount();
+
+        if (bitdepth() == Bitdepth::_16bit) {
+            hist = Histogram(Histogram::Resolution::_16bit);
+            for (int i = ch * pxCount(); i < end; ++i)
+                hist[m_data16[i]]++;
+        }
+        else {
+            hist = Histogram(Histogram::Resolution::_8bit);
+            for (int i = ch * pxCount(); i < end; ++i)
+                hist[m_data[i]]++;
+        }
+        hists.emplace_back(hist);
     }
 
-    if (m_bpp == Bitdepth::_16bit) {
-        int c = width() * height() * channels();
-        for (int i = 0, j = 0; i < c; ++i, j = 2 * i)
-            img.scanLine(0)[i] = Pixel<uint8_t>::toType(uint16_t((uint16_t(data()[j]) << 8) | data()[j + 1]));
-    }
-    else
-        memcpy(img.scanLine(0), m_data.get(), width() * height() * channels());
+    return hists;
 }
 
 

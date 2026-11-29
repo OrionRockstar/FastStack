@@ -613,7 +613,12 @@ void ImageWindow<T>::mouseReleaseEvent(QMouseEvent* event) {
         m_image_label->setAttribute(Qt::WA_TransparentForMouseEvents, false);
         m_draw_zoom_win = false;
         connect(m_zoom_window.get(), &ZoomWindow::windowClosed, this, &ImageWindow<T>::onZoomWindowClose);
-
+        connect(m_zoom_window.get(), &ZoomWindow::windowClosed, this, [this]() {
+            if (m_preview && m_preview->processType().isEmpty())
+                m_preview->updatePreview();
+            });
+        if (m_preview && m_preview->processType().isEmpty())
+            m_preview->updatePreview();
         emit zoomWindowCreated();
     }
 }
@@ -1382,12 +1387,7 @@ void ZoomWindow::mouseMoveEvent(QMouseEvent* e) {
                 break;
             }
 
-            //keeps in parent
-            r.setTop(math::max(r.y(), 0));
-            r.setLeft(math::max(r.x(), 0));
-            r.setRight(math::min(r.right(), pr.right()));
-            r.setBottom(math::min(r.bottom(), pr.bottom()));
-
+            keepFrameInImage_draw(r);
             this->setGeometry(r);
         }
         else if (m_moving) {
@@ -1526,6 +1526,7 @@ void PreviewWindowBase::setOpacity(float opacity) {
 
 void PreviewWindowBase::closeEvent(QCloseEvent* e) {
 
+    //be recursive???
     if (m_thread)
         return e->ignore();
    
@@ -1608,6 +1609,11 @@ template<typename T>
 PreviewWindow<T>::PreviewWindow(ImageWindow<T>* iw, bool ignore_zoomwindow)  : m_image_window(iw), PreviewWindowBase(iw->workspace(), ignore_zoomwindow){
 
     m_scale_factor = computeScaleFactor();
+    //connect(&m_thread_stack, &ThreadStack::threadFinished, this, [this]() {
+        //displayImage();
+        //emit windowUpdated();
+        //});
+
     //m_scale_factor = computeScaleFactor(QSize(iw->source().cols(), iw->source().rows()));
 }
 
@@ -1719,14 +1725,13 @@ void PreviewWindow<T>::updatePreview(bool from_parent) {
     emit windowUpdated();
 }
 
+//lifetime issues with reference
 template<typename T>
 void PreviewWindow<T>::updatePreview(AdaptiveStretch as, AdaptiveStretch::CDFCurve& cdf) {
 
+   
     updateSource();
     startThread(&AdaptiveStretch::applyWith<T>, as, std::ref(m_source), std::ref(cdf));
-    //m_thread = QThread::create(&AdaptiveStretch::applyWith<T>, as, std::ref(m_source), std::ref(cdf));
-    //connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
-    //m_thread->start();
 }
 
 template<typename T>
@@ -1734,11 +1739,10 @@ void PreviewWindow<T>::updatePreview(AutomaticBackgroundExtraction abe) {
 
     resizeSource();
     startThread(&AutomaticBackgroundExtraction::applyTo<T>, abe, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor());
-    //m_thread = QThread::create(&AutomaticBackgroundExtraction::applyTo<T>, abe, std::ref(m_image_window->source()), std::ref(m_source), scaleFactor());
-    //connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
-    //m_thread->start();
 }
 
+
+//moved to derived class
 template<typename T>
 void PreviewWindow<T>::updatePreview(BilateralFilter bf) {
 
@@ -1752,56 +1756,50 @@ void PreviewWindow<T>::updatePreview(BilateralFilter bf) {
 }
 
 template<typename T>
-void PreviewWindow<T>::updatePreview(NoiseReductionPreview& nrp, bool generate_result) {
+void PreviewWindow<T>::updatePreview(NoiseReductionPreview& nrp) {
 
     this->resizeSource();
 
-    auto func = [this, &nrp]() {
-        float _s = 1 / this->scaleFactor();
-        if (_s > 1.0f) {
-            int f = _s;
-            int f2 = f * f;
+    float _s = 1 / this->scaleFactor();
 
-            for (int ch = 0; ch < this->channels(); ++ch) {
-                for (int y = 0; y < this->rows(); ++y) {
-                    float y_s = y * _s + this->m_zwtl.y();
+    if (_s > 1.0f) {
+        int f = _s;
+        int f2 = f * f;
 
-                    for (int x = 0; x < this->cols(); ++x) {
-                        float x_s = x * _s + this->m_zwtl.x();
+        for (int ch = 0; ch < this->channels(); ++ch) {
+            for (int y = 0; y < this->rows(); ++y) {
+                float y_s = y * _s + this->m_zwtl.y();
 
-                        double pix = 0;
+                for (int x = 0; x < this->cols(); ++x) {
+                    float x_s = x * _s + this->m_zwtl.x();
 
-                        for (int j = 0; j < f; ++j)
-                            for (int i = 0; i < f; ++i)
-                                pix += nrp.resultImage()(x_s + i, y_s + j, ch);
+                    double pix = 0;
 
-                        this->source()(x, y, ch) = Pixel<T>::toType(pix / f2);
-                    }
+                    for (int j = 0; j < f; ++j)
+                        for (int i = 0; i < f; ++i)
+                            pix += nrp.resultImage()(x_s + i, y_s + j, ch);
+
+                    m_source(x, y, ch) = Pixel<T>::toType(pix / f2);
                 }
             }
         }
-
-        else {
-            for (int ch = 0; ch < this->channels(); ++ch) {
-                for (int y = 0; y < this->rows(); ++y) {
-                    int y_s = y * _s + this->m_zwtl.y();
-                    for (int x = 0; x < this->cols(); ++x) {
-                        int x_s = x * _s + this->m_zwtl.x();
-                        this->source()(x, y, ch) = nrp.resultImage().pixel<T>(x_s, y_s, ch);
-                    }
-                }
-            }
-        }
-        onThreadFinished();
-        };
-
-    if (generate_result || !nrp.resultImage().exists()) {
-        m_thread = QThread::create(&NoiseReductionPreview::generateImage, std::ref(nrp));
-        connect(m_thread, &QThread::finished, this, func);
-        m_thread->start();
     }
-    else
-        func();
+
+    else {
+        for (int ch = 0; ch < this->channels(); ++ch) {
+            for (int y = 0; y < this->rows(); ++y) {
+                int y_s = y * _s + this->m_zwtl.y();
+                for (int x = 0; x < this->cols(); ++x) {
+                    int x_s = x * _s + this->m_zwtl.x();
+                    m_source(x, y, ch) = nrp.resultImage().pixel<T>(x_s, y_s, ch);
+                }
+            }
+        }
+    }
+
+    displayImage();
+    emit windowUpdated();
+    //onThreadFinished();
 }
 
 template<typename T>

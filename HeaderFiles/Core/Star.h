@@ -23,24 +23,31 @@ struct PSF {
     float flux = 0.0f;
     float magnitude = 0.0f;
     float theta = 0.0f; //radians
-    float rmse = 0.0f; //root mean square error
+    float rmse = 1.0f; //root mean square error
     bool saturated = false;
     int rx = 0;
     int ry = 0;
     float peak = 0.0f;
+    float hfd = 0.0f;
 
+    typedef std::array<double, 6> Constants;
 private:
     float beta = 10.0f;
     int count = 0;
 
 public:
     template<typename T>
-    PSF(const std::array<double, 6>& c, const Image<T>& img, T bg, Type psf_type = Type::gaussian, float beta = 10.0f) : B(Pixel<float>::toType(bg)), type(psf_type), beta(beta) {
+    PSF(const std::array<double, 6>& c, const Image<T>& img, T bg, Type psf_type = Type::gaussian, float _beta = 10.0f) : B(Pixel<float>::toType(bg)), type(psf_type), beta(_beta) {
 
         auto d = 4 * c[4] * c[5] - c[3] * c[3];
 
         xc = (c[2] * c[3] - 2 * c[1] * c[5]) / d;
         yc = (c[1] * c[3] - 2 * c[2] * c[4]) / d;
+
+        if (!img.isInBounds(xc, yc)) {
+            xc = yc = std::nanf("");
+            return;
+        }
 
         double _a = c[4];
         double _2b = c[3];
@@ -77,15 +84,10 @@ public:
         }
         }
 
-        if (!img.isInBounds(xc, yc)) {
-            xc = yc = std::nanf("");
-            return;
-        }
-
         flux = 0.0;
         count = 0;
-        double sum = 0;
-        auto v = [=, this](double dx, double dy) {
+        double rmse_sum = 0;
+        auto v = [=](double dx, double dy) {
             switch (type) {
             case Type::gaussian:
                 return A * expf(-((_a * dx * dx) + (_2b * dx * dy) + (_c * dy * dy))) + B;
@@ -99,16 +101,21 @@ public:
         T min_peak = 0.9 * Pixel<T>::max();
         int sat_count = 0;
 
+        float sum = 0.0;
+
         for (int y = yc - ry; y <= int(yc + ry); ++y) {
             double dy = y - yc;
+            double dy2 = dy * dy;
             for (int x = xc - rx; x <= int(xc + rx); ++x) {
                 double dx = x - xc;
                 if (img.isInBounds(x, y)) {
                     if (img(x, y) > bg) {
                         float pixel = Pixel<float>::toType(img(x, y));
-                        flux += pixel - B;
+                        float dp = pixel - B;
+                        sum += dp * sqrtf(dx * dx + dy2);
+                        flux += dp;
                         float d = pixel - v(dx, dy);
-                        sum += d * d;
+                        rmse_sum += d * d;
                         count++;
                     }
 
@@ -118,20 +125,33 @@ public:
             }
         }
 
+        hfd = sum / flux;
+
         saturated = (sat_count > 5);
 
-        magnitude = - 2.5 * log10(flux);
+        magnitude = -2.5 * log10(flux);
         //should background be subtracted?
-        peak = Pixel<float>::toType(img.at(xc, yc));
+        peak = Pixel<float>::toType(img(xc, yc));
         roundness = math::min(fwhmx, fwhmy) / math::max(fwhmx, fwhmy);
-        rmse = sqrt(sum / count);
+        rmse = sqrt(rmse_sum / count);
     }
 
     PSF() = default;
 
     bool operator()(const PSF& a, const PSF& b) { return (a.A > b.A); }
 
-public:
+    template<typename T>
+    static bool createGaussianPSF(PSF& psf, const Constants& c, const Image<T>& img, T bg) {
+
+        PSF _psf(c, img, bg);
+
+        if (!_psf.isValid())
+            return false;
+
+        psf = _psf;
+        return true;
+    }
+
     bool isValid()const {
 
         if (std::isnan(sx) || std::isnan(sy))
@@ -149,8 +169,16 @@ public:
         if (count < 5)
             return false;
 
+        if (std::isnan(rmse) || std::isinf(rmse))
+            return false;
+
+        if (roundness < 0.1)
+            return false;
+
         return true;
     }
+
+    float fwhm()const { return (fwhmx + fwhmy) / 2.0f; }
 
     float sharpness()const {
         float mean = ((flux + B * count) - peak) / (count - 1);
@@ -204,8 +232,9 @@ struct Star {
     float theta = 0; //radians
 
     float magnitude = 0; //appoximated absolute magnitude
+    float rmse = 1.0f;
 
-    Star(const PSF& psf) : xc(psf.xc), yc(psf.yc), radius_x(psf.rx), radius_y(psf.ry), theta(psf.theta), magnitude(psf.magnitude) {}
+    Star(const PSF& psf) : xc(psf.xc), yc(psf.yc), radius_x(psf.rx), radius_y(psf.ry), theta(psf.theta), magnitude(psf.magnitude), rmse(psf.rmse) {}
 
     Star(float x, float y, int r) :xc(x), yc(y), radius_x(r), radius_y(r) {};
 

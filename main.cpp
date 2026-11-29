@@ -30,6 +30,7 @@ int main(int argc, char *argv[])
     //qputenv("QT_AUTO_SCREEN_SCALE_FACTOR", "1");
     //argv[1] = 'darkmode';
     FastStack a(argc, argv);
+    //std::this_thread::sleep_for(std::chrono::milliseconds(5'000));
     //QFont font = a.font();
     //font.setPixelSize(15);
     //a.setFont(font);

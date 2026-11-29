@@ -3,8 +3,12 @@
 #include "Drizzle.h"
 #include "BitImage.h"
 #include "Bitmap.h"
+#include "Tiff.h"
 
-bool ImageStacking::areImagesSameShape(const ISFVector& files) {
+
+
+
+bool ImageStacking::areImagesSameShape(const SFVector& files) {
 
     int r_rows = 0, r_cols = 0, r_channels = 1;
 
@@ -14,6 +18,8 @@ bool ImageStacking::areImagesSameShape(const ISFVector& files) {
 
         if (FITS::isFITS(files[i].light))
             imgf = std::make_unique<FITS>(files[i].light);
+        else if (TIFF::isTIFF(files[i].light))
+            imgf = std::make_unique<TIFF>(files[i].light);
 
         if (imgf) {
             if (ref) {
@@ -32,111 +38,42 @@ bool ImageStacking::areImagesSameShape(const ISFVector& files) {
                     return false;
             }
         }
+        else
+            return false;
     }
-
     return true;
 }
 
-ImageStacking::IFPVector ImageStacking::openFiles(const ISFVector& files) {
+ImageStacking::Estimators ImageStacking::fetchEstimators(const SFVector& files) {
 
-    IFPVector vec;
-    vec.reserve(files.size());
-
-    for (int i = 0; i < files.size(); ++i) {
-        if (FITS::isFITS(files[i].light))
-            vec.push_back(std::make_unique<FITS>(files[i].light));
-    }
-
-    return vec;
-}
-
-
-void ImageStacking::computeScaleEstimators(const IFPVector& ifpv) {
-
-    //if (m_rej_norm == RejectionNormalization::none || ifpv.size() == 0)
-        //return;// m_ps->text("Normalization: none");
-
-    //ps->text("Computing Scale Estimators...");
-
-    std::array<std::array<float, 3>, 2> mse; //scale estimators
-
-    m_lev.resize(ifpv.size());
-    m_sfv.resize(ifpv.size(), { 1.0f,1.0f,1.0f });
-
-    Image32 temp;
-
-    for (int i = 0; i < ifpv.size(); ++i) {
-
-        switch (ifpv[i]->type()) {
-        case ImageFile::Type::FITS:
-            dynamic_cast<FITS*>(ifpv[i].get())->readAny(temp);
-            break;
-
-        case ImageFile::Type::TIFF:
-            dynamic_cast<FITS*>(ifpv[i].get())->readAny(temp);
-            break;
-        }
-
-        //bool compute = (m_rej_norm == RejectionNormalization::scaling_zero_offset)
-        int n = math::min(i, 1);
-        for (int ch = 0; ch < math::min<int>(temp.channels(), 3); ++ch) {
-            m_lev[i][ch] = temp.computeMedian(ch, true);
-            if (i > 1) {
-                mse[n][ch] = temp.computeBWMV(ch, m_lev[i][ch], true);
-                m_sfv[i][ch] = mse[0][ch] / mse[n][ch];
-            }
-        }
-    }
-
-    //std::array<QString, 5> n = { "none", "additive", "multiplicative", "additive scaling","multiplicative_scaling" };
-    //ps->text("Normalization: " + n[int(m_normalization)]);
-}
-
-void ImageStacking::fetchScaleEstimators(const ISFVector& files) {
-
+    Estimators est;
     std::array<float, 3> le;
     std::array<float, 3> rse = { 1,1,1 };
     AlignmentFile::estimatorReader(files[0].alignment, le, rse);
-    m_lev.push_back(le);
-    m_sfv.push_back({ 1,1,1 });
+    est.location.push_back(le);
+    est.scale.push_back({ 1,1,1 });
 
     for (int i = 1; i < files.size(); ++i) {
         std::array<float, 3> se = { 1,1,1 };
-        AlignmentFile::estimatorReader(files[i].alignment, le, se);
-        m_lev.push_back(le);
-        m_sfv.push_back({ rse[0] / se[0], rse[1] / se[1], rse[2] / se[2] });
-    }
-}
-
-
-
-
-ImageStacking::PixelRows::PixelRows(int num_imgs, int width) : m_width(width), m_num_imgs(num_imgs) {
-    m_size = num_imgs * width;
-    m_pixels = std::vector<float>(m_size);
-}
-
-void ImageStacking::PixelRows::fill(const IFPVector& vec, int y, int ch) {
-
-    std::mutex mutex;
-    mutex.lock();
-    for (int i = 0; i < vec.size(); ++i) {
-        switch (vec[i]->type()) {
-        case ImageFile::Type::FITS:
-            dynamic_cast<FITS*>(vec[i].get())->readRow_toFloat(&(*this)(0, i), y, ch);
-            break;
+        if (!files[i].alignment.empty())
+            AlignmentFile::estimatorReader(files[i].alignment, le, se);
+        else {
+            Image32 temp;
+            FITS(files[i].light).readAny(temp);
+            int n = math::min(i, 1);
+            for (int ch = 0; ch < math::min<int>(temp.channels(), 3); ++ch) {
+                le[ch] = temp.computeMedian(ch, true);
+                if (i > 1) {
+                    se[ch] = temp.computeBWMV(ch, le[ch], true);
+                    le[ch] = rse[ch] / se[ch];
+                }
+            }
         }
+        est.location.push_back(le);
+        est.scale.push_back({ rse[0] / se[0], rse[1] / se[1], rse[2] / se[2] });
     }
-    mutex.unlock();
-}
 
-void ImageStacking::PixelRows::fillPixelStack(Pixelstack& pixelstack, int x, int ch)const {
-
-    if (pixelstack.size() != pixelstack.capacity())
-        pixelstack.resize(pixelstack.capacity());
-
-    for (int i = 0; i < pixelstack.size(); ++i)
-        pixelstack[i] = (*this)(x, i);
+    return est;
 }
 
 
@@ -175,29 +112,6 @@ float ImageStacking::median(Pixelstack& pixelstack) {
 
     return pixelstack[pixelstack.size() / 2];
 }
-
-float ImageStacking::min(const Pixelstack& pixelstack) {
-
-    float min = std::numeric_limits<float>::max();
-
-    for (float pixel : pixelstack)
-        if (pixel < min)
-            min = pixel;
-
-    return min;
-}
-
-float ImageStacking::max(const Pixelstack& pixelstack) {
-
-    float max = std::numeric_limits<float>::min();
-
-    for (float pixel : pixelstack)
-        if (pixel > max)
-            max = pixel;
-
-    return max;
-}
-
 
 void ImageStacking::minMaxClipping(Pixelstack& pixelstack)const {
 
@@ -355,186 +269,26 @@ void ImageStacking::linearFitClipping(Pixelstack& pixelstack)const {
     }
 }
 
-void ImageStacking::applyRejectionNormalization(Pixelstack& pixelstack, int ch) {
 
-    if (m_rejection == Rejection::none)
-        return;
 
-    using RN = RejectionNormalization;
-    float m0 = m_lev[0][ch];
-    switch (m_rej_norm) {
-    case RN::scaling_zero_offset:
-        for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i] = m_sfv[i][ch] * (pixelstack[i] - m_lev[i][ch]) + m0;
-        return;
-    case RN::flux_equalization:
-        for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i] = pixelstack[i] * (m0 / m_lev[i][ch]);
-        return;
-    default:
-        return;
-    }
 
+ImageStacking::PixelRows_t::PixelRows_t(int num_imgs, int width) : m_width(width), m_num_imgs(num_imgs) {
+    m_size = num_imgs * width;
+    m_pixels = std::vector<float>(m_size);
 }
 
-void ImageStacking::pixelRejection(Pixelstack& pixelstack) {
-    using R = Rejection;
-
-    switch (m_rejection) {
-
-    case R::min_max:
-        return minMaxClipping(pixelstack);
-
-    case R::percintile:
-        return percintileClipping(pixelstack);
-
-    case R::sigma:
-        return sigmaClipping(pixelstack);
-
-    case R::winsorized_sigma:
-        return winsorizedSigmaClipping(pixelstack);
-
-    case R::averaged:
-        return averagedSigmaClipping(pixelstack);
-
-    case R::linear_fit:
-        return linearFitClipping(pixelstack);
-
-    default:
-        return;
-    }
-}
-
-//needs image numbers, to match with respect location estimators and scaling functions
-void ImageStacking::applyOutputNormalization(Pixelstack& pixelstack, int ch) {
-    //assumes pixel stack is ordered by image number and ahs no missing values
-    using ON = OutputNormalization;
-    float m0 = m_lev[0][ch];
-    switch (m_out_norm) {
-    case ON::additive:
-        for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i] = pixelstack[i] - m_lev[i][ch] + m0;
-        return;
-    case ON::multiplicative:
-        for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i] = pixelstack[i] * (m0 / m_lev[i][ch]);
-        return;
-
-    case ON::additive_scaling:
-        for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i] = m_sfv[i][ch] * (pixelstack[i] - m_lev[i][ch]) + m0;
-        return;
-
-    case ON::multiplicative_scaling:
-        for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i] = m_sfv[i][ch] * pixelstack[i] * (m0 / m_lev[i][ch]);
-        return;
-
-    }
-}
-
-float ImageStacking::pixelIntegration(Pixelstack& pixelstack) {
-
-    switch (m_integration) {
-    case Integration::average:
-        return mean(pixelstack);
-
-    case Integration::median:
-        return median(pixelstack);
-
-    case Integration::min:
-        return min(pixelstack);
-
-    case Integration::max:
-        return max(pixelstack);
-    default:
-        return 0.0f;
-    }
-}
-
-Status ImageStacking::stackImages(const ISFVector& files, Image32& output) {
-
-    if (files.size() < 2)
-        return { false, "Must have at least two frames to stack." };
-    
-    if (!areImagesSameShape(files))
-        return { false, "Frames must be of same dimensions." };
-
-    auto ifpv = openFiles(files);
-    if (ifpv.size() < 2)
-        return { false, "Must have at least two frames of compatible file type to stack." };
-
-    if (files[0].alignment.empty() && (m_rejection != Rejection::none && m_rej_norm != RejectionNormalization::none)) {
-        emit m_ps->text("Computing Scale Estimators...");
-        computeScaleEstimators(ifpv);
-    }
-    else {
-        emit m_ps->text("Fetching Scale Estimators...");
-        fetchScaleEstimators(files);
-    }
-
-    output = Image32(ifpv[0]->rows(), ifpv[0]->cols(), ifpv[0]->channels());
-
-    PixelRows pixel_rows(ifpv.size(), output.cols());
-    Pixelstack pixelstack(pixel_rows.count());
-
-    emit m_ps->text("Stacking " + QString::number(ifpv.size()) + " Images...");
-
-    //auto tp = getTimePoint();
-    std::atomic<int> counter = 0;
-    for (uint32_t ch = 0; ch < output.channels(); ++ch) {
-
-#pragma omp parallel for firstprivate(pixelstack, pixel_rows)
-        for (int y = 0; y < output.rows(); ++y) {
-
-            //reads files
-#pragma omp critical 
-            {
-            pixel_rows.fill(ifpv, y, ch);
-            }
-//#pragma omp parallel for firstprivate(pixelstack) num_threads(8)
-            for (int x = 0; x < output.cols(); ++x) {
-
-                pixel_rows.fillPixelStack(pixelstack, x, ch);
-
-                applyRejectionNormalization(pixelstack, ch);
-                pixelRejection(pixelstack);
-
-                output(x,y,ch) = pixelIntegration(pixelstack);
-            }
-            counter++;
-            emit m_ps->progress((counter * 100) / (output.channels() * output.rows()));
-        }
-    }
-    m_sfv.clear();
-    m_lev.clear();
-    //displayTimeDuration(tp);
-
-    if (m_rej_norm != RejectionNormalization::none)
-        output.normalize();
-
-    emit m_ps->text("Done!\n\n");
-    return { true, "" };
-}
-
-
-
-
-void ImageStacking::PixelRows_t::fillPixelStack(Pixelstack_t& pixelstack, int x, int ch)const {
+void ImageStacking::PixelRows_t::fillPixelStack(Pixelstack_t& pixelstack, int x)const {
 
     if (pixelstack.size() != pixelstack.capacity())
         pixelstack.resize(pixelstack.capacity());
 
-    Pixelstack ps(pixelstack.size());
-
-    PixelRows::fillPixelStack(ps, x, ch);
-
-    for (int i = 0; i < ps.size(); ++i) {
-        pixelstack[i].value = ps[i];
+    for (int i = 0; i < pixelstack.size(); ++i) {
+        pixelstack[i].value = (*this)(x, i);
         pixelstack[i].img_num = i;
         pixelstack[i].rejected = false;
     }
 }
+
 
 float ImageStacking::mean(const Pixelstack_t& pixelstack) {
 
@@ -600,7 +354,7 @@ float ImageStacking::min(const Pixelstack_t& pixelstack) {
 
     float min = std::numeric_limits<float>::max();
 
-    for (Pixel_t pixel : pixelstack)
+    for (const Pixel_t& pixel : pixelstack)
         if (!pixel.rejected && pixel.value < min)
             min = pixel.value;
 
@@ -611,13 +365,41 @@ float ImageStacking::max(const Pixelstack_t& pixelstack) {
 
     float max = std::numeric_limits<float>::min();
 
-    for (Pixel_t pixel : pixelstack)
+    for (const Pixel_t& pixel : pixelstack)
         if (!pixel.rejected && pixel.value > max)
             max = pixel.value;
 
     return max;
 }
 
+
+void ImageStacking::minMaxClipping(Pixelstack_t& pixelstack)const {
+
+    int mid = pixelstack.size() / 2;
+
+    int num_min = math::min(mid - 1, minMaxLow());
+    int num_max = math::min(mid - 1, minMaxHigh());
+
+    std::sort(pixelstack.begin(), pixelstack.end(), Pixel_t());
+
+    pixelstack.erase(pixelstack.begin(), pixelstack.begin() + num_min);
+    pixelstack.erase(pixelstack.end() - num_max, pixelstack.end());
+}
+
+void ImageStacking::percintileClipping(Pixelstack_t& pixelstack)const {
+
+    float med = median(pixelstack);
+
+    if (med == 0)
+        return;
+
+    for (auto it = pixelstack.begin(); it != pixelstack.end();) {
+        if ((med - it->value) / med > percentileLow() || (it->value - med) / med > percentileHigh())
+            it = pixelstack.erase(it);
+        else
+            it++;
+    }
+}
 
 void ImageStacking::sigmaClip(Pixelstack_t& pixelstack, float med, float sigma)const {
 
@@ -636,7 +418,6 @@ void ImageStacking::sigmaClipping(Pixelstack_t& pixelstack)const {
 
     for (int iter = 0; iter < 5; ++iter) {
 
-        //
         float median = validMedian(pixelstack);
         float stddev = standardDeviation(pixelstack);
 
@@ -676,7 +457,6 @@ void ImageStacking::winsorizedSigmaClipping(Pixelstack_t& pixelstack)const {
                     pixel.value = m1;
             }
 
-            //
             m = validMedian(pixelstack_copy);
             old_stddev = stddev;
             stddev = 1.134 * standardDeviation(pixelstack_copy);
@@ -688,22 +468,84 @@ void ImageStacking::winsorizedSigmaClipping(Pixelstack_t& pixelstack)const {
     }
 }
 
+void ImageStacking::averagedSigmaClipping(Pixelstack_t& pixelstack)const {
 
-void ImageStacking::applyRejectionNormalization(Pixelstack_t& pixelstack, int ch) {
+    std::sort(pixelstack.begin(), pixelstack.end(), Pixel_t());
+    float m = pixelstack[pixelstack.size() / 2].value;
+    float s = 0;
+    for (auto p : pixelstack) {
+        double d = p.value - m;
+        s += (d * d / m);
+    }
+    s = sqrt(s / pixelstack.size());
 
-    if (m_rejection == Rejection::none)
-        return;
+    float old_stddev = 0;
+    for (int iter = 0; iter < 5; ++iter) {
+        m = pixelstack[pixelstack.size() / 2].value;
+        float stddev = s * sqrtf(m);
+
+        if (stddev == 0 || (old_stddev - stddev) == 0)  break;
+
+        sigmaClip(pixelstack, m, stddev);
+
+        old_stddev = stddev;
+    }
+}
+
+void ImageStacking::linearFitClipping(Pixelstack_t& pixelstack)const {
+
+    std::sort(pixelstack.begin(), pixelstack.end(), Pixel_t());
+
+    float old_sigma = 0;
+    for (int iter = 0; iter < 5; ++iter) {
+
+        Matrix points(pixelstack.size(), 2);
+        Matrix pixs(pixelstack.size());
+
+        for (int i = 0; i < pixelstack.size(); ++i) {
+            points.setRow(i, { 1.0,double(i) });
+            pixs[i] = pixelstack[i].value;
+        }
+
+        Matrix c = Matrix::leastSquares(points, pixs);
+        double b = c[0];
+        double a = c[1];
+
+        float sigma = 0;
+        for (int i = 0; i < pixelstack.size(); ++i)
+            sigma += abs(pixelstack[i].value - (a * i + b));
+
+        sigma /= pixelstack.size();
+
+        if (sigma == 0 || (old_sigma - sigma) == 0)  break;
+
+        int i = 0;
+        for (auto it = pixelstack.begin(); it != pixelstack.end(); ++i) {
+            float v = a * i + b;
+            if ((v - it->value) / sigma > linearFitLow() || (it->value - v) / sigma > linearFitHigh())
+                it = pixelstack.erase(it);
+            else
+                it++;
+        }
+        old_sigma = sigma;
+    }
+}
+
+
+void ImageStacking::rejectionNormalization(Pixelstack_t& pixelstack, const Estimators& est, int ch)const {
 
     using RN = RejectionNormalization;
-    float m0 = m_lev[0][ch];
+    float m0 = est.location[0][ch];
+    float s0 = est.scale[0][ch];
+
     switch (m_rej_norm) {
     case RN::scaling_zero_offset:
         for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i].value = m_sfv[i][ch] * (pixelstack[i].value - m_lev[i][ch]) + m0;
+            pixelstack[i].value = ((s0 / est.scale[i][ch]) * (pixelstack[i].value - est.location[i][ch])) + m0;
         return;
     case RN::flux_equalization:
         for (int i = 1; i < pixelstack.size(); ++i)
-            pixelstack[i].value = pixelstack[i].value * (m0 / m_lev[i][ch]);
+            pixelstack[i].value = pixelstack[i].value * (m0 / est.location[i][ch]);
         return;
     default:
         return;
@@ -716,45 +558,56 @@ void ImageStacking::pixelRejection(Pixelstack_t& pixelstack) {
     using R = Rejection;
 
     switch (m_rejection) {
-
+    case R::min_max:
+        return minMaxClipping(pixelstack);
+    case R::percintile:
+        return percintileClipping(pixelstack);
     case R::sigma:
         return sigmaClipping(pixelstack);
-
     case R::winsorized_sigma:
         return winsorizedSigmaClipping(pixelstack);
-
-    //case percintile_clip:
-        //return percintileClipping(point, pixelstack, 0.1f, 0.9f);
-
+    case R::averaged:
+        return averagedSigmaClipping(pixelstack);
+    case R::linear_fit:
+        return linearFitClipping(pixelstack);
     default:
         return;
     }
 }
 
-void ImageStacking::outputNormalization(Pixelstack_t& pixelstack, int ch) {
+void ImageStacking::outputNormalization(Pixelstack_t& pixelstack, const Estimators& est, int ch)const {
 
     using ON = OutputNormalization;
-    float m0 = m_lev[0][ch];
+    float m0 = est.location[0][ch];
+    float s0 = est.scale[0][ch];
+
     switch (m_out_norm) {
-    case ON::additive:
+    case ON::additive: {
         for (auto& p : pixelstack)
-            p.value = p.value - m_lev[p.img_num][ch] + m0;
+            if (p.img_num != 0 && !p.rejected)
+                p.value = p.value - est.location[p.img_num][ch] + m0;
         return;
-    case ON::multiplicative:
-        //for (int i = 1; i < pixelstack.size(); ++i)
-            //pixelstack[i] = pixelstack[i] * (m0 / m_lev[i][ch]);
+    }
+    case ON::multiplicative: {
+        for (auto& p : pixelstack)
+            if (p.img_num != 0 && !p.rejected)
+                p.value = p.value * m0 / (m0 / est.location[p.img_num][ch]);
         return;
-
-    case ON::additive_scaling:
-        //for (int i = 1; i < pixelstack.size(); ++i)
-            //pixelstack[i] = m_sfv[i][ch] * (pixelstack[i] - m_lev[i][ch]) + m0;
+    }
+    case ON::additive_scaling: {
+        for (auto& p : pixelstack)
+            if (p.img_num != 0 && !p.rejected)
+                p.value = ((s0 / est.scale[p.img_num][ch]) * (p.value - est.location[p.img_num][ch])) + m0;
         return;
-
-    case ON::multiplicative_scaling:
-        //for (int i = 1; i < pixelstack.size(); ++i)
-            //pixelstack[i] = m_sfv[i][ch] * pixelstack[i] * (m0 / m_lev[i][ch]);
+    }
+    case ON::multiplicative_scaling: {
+        for (auto& p : pixelstack)
+            if (p.img_num != 0 && !p.rejected)
+                p.value = (s0 / est.scale[p.img_num][ch]) * p.value * (m0 / est.location[p.img_num][ch]);
         return;
-
+    }
+    default:
+        return;
     }
 }
 
@@ -772,13 +625,14 @@ float ImageStacking::pixelIntegration(Pixelstack_t& pixelstack) {
 
     case Integration::max:
         return max(pixelstack);
+
     default:
         return 0.0f;
     }
 }
 
 
-static void createRejectionMaps(const std::vector<std::unique_ptr<BitImage>>& rmv, const ISFVector& paths) {
+static void createRejectionMaps(const std::vector<std::unique_ptr<BitImage>>& rmv, const SFVector& paths) {
 
     std::filesystem::path parent_directory = AlignmentFile::lightPathReader(paths[0].alignment).parent_path();
 
@@ -801,11 +655,8 @@ static void createRejectionMaps(const std::vector<std::unique_ptr<BitImage>>& rm
     }
 }
 
-//not really correct rejecting too many pixels?!
-Status ImageStacking::stackImages_RejectionMap(const ISFVector& files, Image32& output) {
 
-    if (m_rejection == Rejection::none)
-        return stackImages(files, output);
+Status ImageStacking::stackImages(SFVector files, Image32& output) {
 
     if (files.size() < 2)
         return { false, "Must have at least two frames to stack." };
@@ -813,72 +664,82 @@ Status ImageStacking::stackImages_RejectionMap(const ISFVector& files, Image32& 
     if (!areImagesSameShape(files))
         return { false, "Frames must be of same dimensions." };
 
-    IFPVector ifpv = openFiles(files);
-    if (ifpv.size() < 2)
+
+    FITSReader fits(files);
+    int img_count = fits.count();
+
+    if (img_count < 2)
         return { false, "Must have at least two frames of compatible file type to stack." };
 
-    if (files[0].alignment.empty() && (m_rejection != Rejection::none && m_rej_norm != RejectionNormalization::none)) {
-        emit m_ps->text("Computing Scale Estimators...");
-        computeScaleEstimators(ifpv);
+    //if (m_rej_norm != RejectionNormalization::none || m_out_norm != OutputNormalization::none)
+    emit m_ps->text("Fetching Scale Estimators...");
+    auto est = fetchEstimators(files);
+
+    output = Image32(fits.rows(), fits.cols(), fits.channels());
+
+    std::vector<std::unique_ptr<BitImage>> rmv;
+    if (weightMapsEnabled()) {
+        rmv.reserve(img_count);
+        for (int i = 0; i < img_count; ++i)
+            rmv.emplace_back(std::make_unique<BitImage>(output.rows(), output.cols(), output.channels()));
     }
-    else {
-        emit m_ps->text("Fetching Scale Estimators...");
-        fetchScaleEstimators(files);
-    }
 
-    int rw = ifpv[0]->rows();
-    int cl = ifpv[0]->cols();
-    output = Image32(rw, cl, ifpv[0]->channels());
-
-    std::vector<std::unique_ptr<BitImage>> rmv(ifpv.size());
-    for (auto& rm : rmv)
-        rm = std::make_unique<BitImage>(rw, cl, 1);
-
-    PixelRows_t pixel_rows(ifpv.size(), output.cols());
-    Pixelstack_t pixelstack(ifpv.size());
-
-    emit m_ps->text("Stacking " + QString::number(ifpv.size()) + " Images & Generate Weight Maps...");
+    QString s = (weightMapsEnabled()) ? " Images & Generate Weight Maps..." : " Images...";
+    emit m_ps->text("Stacking " + QString::number(img_count) + s);
 
     std::atomic<int> counter = 0;
+    std::atomic<int> progress = 0;
+    std::atomic<int> old_progress = -1;
    // auto tp = getTimePoint();
 
     for (uint32_t ch = 0; ch < output.channels(); ++ch) {
 
-#pragma omp parallel for firstprivate(pixelstack, pixel_rows)
+        Threads::run([&, this, img_count](uint32_t start, uint32_t end) {
 
-        for (int y = 0; y < output.rows(); ++y) {
-#pragma omp critical
-            {
-                pixel_rows.fill(ifpv, y, ch);
+            PixelRows_t pixel_rows(img_count, output.cols());
+            Pixelstack_t pixelstack(pixel_rows.count());
+            int total = output.channels() * output.rows();
+
+            for (int y = start; y < end; ++y) {
+
+                fits.fillPixelRows(pixel_rows, y, ch);
+
+                for (int x = 0; x < output.cols(); ++x) {
+
+                    pixel_rows.fillPixelStack(pixelstack, x);
+
+                    rejectionNormalization(pixelstack, est, ch);
+                    pixelRejection(pixelstack);
+                    outputNormalization(pixelstack, est, ch);
+
+                    output(x, y, ch) = pixelIntegration(pixelstack);
+
+                    if (weightMapsEnabled())
+                        for (const auto& pixel : pixelstack)
+                            if (pixel.rejected)
+                                rmv[pixel.img_num]->setBit(x, y, ch, true);
+                }
+
+                progress = (++counter * 100) / total;
+
+                if (progress != old_progress) {
+                    emit m_ps->progress(progress);
+                    old_progress = progress.load();
+                }
             }
-
-//#pragma omp parallel for firstprivate(pixelstack)
-            for (int x = 0; x < output.cols(); ++x) {
-
-                pixel_rows.fillPixelStack(pixelstack, x, ch);
-
-                pixelRejection(pixelstack);
-
-                output(x, y, ch) = pixelIntegration(pixelstack);
-
-                for (auto pixel : pixelstack)
-                    if (pixel.rejected)
-                        rmv[pixel.img_num]->setBit(x, y, 0, true);
-            }
-
-            counter++;
-            emit m_ps->progress((counter * 100) / (output.channels() * output.rows()));
-        }
+            }, output.rows());
     }
-    m_sfv.clear();
-    m_lev.clear();
+
     //displayTimeDuration(tp);
 
-    emit m_ps->text("Genereating rejection maps...");
-    createRejectionMaps(rmv, files);
+    if (weightMapsEnabled()) {
+        emit m_ps->text("Genereating rejection maps...");
+        createRejectionMaps(rmv, files);
+    }
 
     //if (m_normalization != Normalization::none)
         //output.normalize();
     emit m_ps->text("Done!\n\n");
-    return { true, "" };
+
+    return Status();
 }

@@ -3,11 +3,13 @@
 #include "CurvesTransformation.h"
 #include "ImageWindow.h"
 #include "CustomWidgets.h"
+#include "CurveScene.h"
 #include "ProcessDialog.h"
 
 
 
 class CurveTransformScene : public CurveScene {
+
 	CurveTransform* m_ctp;
 
 	std::array<QColor, 10> m_color = { QColor{255,000,000}, {000,255,000}, {000,000,255}, {255,255,255}, {255,255,255},
@@ -15,6 +17,13 @@ class CurveTransformScene : public CurveScene {
 
 	ColorComponent m_comp = ColorComponent::rgb_k;
 	std::array<CurveItem*, 10> m_curve_items;
+
+	struct Axis {
+		QImage x_axis = QImage(0, 0, QImage::Format::Format_ARGB32);
+		QImage y_axis = QImage(0, 0, QImage::Format::Format_ARGB32);
+	};
+
+	std::array<Axis, 10> m_color_axis;
 
 
 	CurveItem* curve()const override { return m_curve_items[int(m_comp)]; }
@@ -36,28 +45,13 @@ public:
 	void changeComponent(int id);
 
 	void resetScene();
-};
 
-
-
-
-
-class CurveGraphicsView : public QGraphicsView {
-
-	struct Axis {
-		QImage x_axis = QImage(0, 0, QImage::Format::Format_ARGB32);
-		QImage y_axis = QImage(0, 0, QImage::Format::Format_ARGB32);
-	};
-
-	std::array<Axis, 10> m_color_axis;
-
-public:
-	CurveGraphicsView(CurveTransformScene* scene, QWidget* parent);
+private:
+	void drawBackground(QPainter* painter, const QRectF& rect)override;
 
 	void loadAxis();
-
-	void drawBackground(QPainter* painter, const QRectF& rect)override;
 };
+
 
 
 
@@ -70,7 +64,7 @@ private:
 	CurveTransform m_ct;
 
 	CurveTransformScene* m_curve_scene;
-	CurveGraphicsView* m_gv;
+	QGraphicsView* m_gv;
 
 	QButtonGroup* m_component_bg;
 	CurveTypeButtonGroup* m_curve_type_bg;

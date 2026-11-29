@@ -2,7 +2,6 @@
 #include "Image.h"
 #include "Interpolator.h"
 #include "Maths.h"
-#include "ImageCalibration.h"
 #include "ImageIntegrationProcess.h"
 
 class Drizzle {
@@ -11,8 +10,8 @@ class Drizzle {
 	uint8_t m_scale_factor = 2;
 
 	float m_offset = (1 - m_drop) / 2;
-	float m_new_drop = m_scale_factor * m_drop;
-	float m_new_drop_area = m_new_drop * m_new_drop;
+	float m_scaled_drop = m_scale_factor * m_drop;
+	float m_scaled_drop_area = m_scaled_drop * m_scaled_drop;
 	float s2 = m_drop * m_drop;
 
 	//float m_out_weight = 1.0f;
@@ -26,8 +25,8 @@ public:
 	void setDropSize(float drop) { 
 		m_drop = drop; 
 	    m_offset = (1 - m_drop) / 2;
-		m_new_drop = m_scale_factor * m_drop;
-		m_new_drop_area = m_new_drop * m_new_drop;
+		m_scaled_drop = m_scale_factor * m_drop;
+		m_scaled_drop_area = scaledDrop() * scaledDrop();
 		s2 = m_drop * m_drop;
 	}
 
@@ -36,17 +35,21 @@ public:
 	void setScaleFactor(uint8_t scale_factor) {
 		m_scale_factor = scale_factor; 
 		m_offset = m_scale_factor * (1 - m_drop) / 2;
-		m_new_drop = m_scale_factor * m_drop;
-		m_new_drop_area = m_new_drop * m_new_drop;
+		m_scaled_drop = m_scale_factor * m_drop;
+		m_scaled_drop_area = scaledDrop() * scaledDrop();
 	}
 
 	//void setOutputWeight(float weight) { m_out_weight = weight; }
 	void setIsInitialFrame(bool v) { m_initial = v; }
 
 private:
-	float addPixel(float inp, float pix_weight, float out, float area);
+	float scaledDrop()const { return m_scaled_drop; }
 
-	void drizzlePixel(float source_pix, const ImagePointD& dst_pt, Image32& output, float _pix_weight = 1.0f);
+	float scaledDropArea()const { return m_scaled_drop_area; }
+
+	float addPixel(float inp, float pix_weight, float out, float area)const;
+
+	void drizzlePixel(float source_pix, const PointF& dst_pt, int channel, Image32& output, float _pix_weight = 1.0f)const;
 
 public:
 	void drizzleFrame(const Image32& src, const Matrix& homography, Image32& output);
@@ -64,14 +67,9 @@ class DrizzleIntegrationProcesss {
 	std::unique_ptr<ProcessSignals> m_ps = std::make_unique<ProcessSignals>();
 
 	Drizzle m_drizzle;
-	ImageCalibrator m_calibrator;
-
-	std::vector<ImageStackingFiles> m_paths;
-
-	std::filesystem::path m_dark_path;
-	std::filesystem::path m_flat_path;
-
 	bool m_include_rejection = true;
+
+	SFVector getStackingFiles(const PathVector& alignment);
 
 public:
 	DrizzleIntegrationProcesss() = default;
@@ -84,7 +82,11 @@ public:
 
 	ProcessSignals* processSignals()const { return m_ps.get(); }
 
-	void setPaths(const PathVector& alignment_paths, const std::filesystem::path& dark, const std::filesystem::path& flat);
+	Status drizzleImages(const ImageFiles& files, Image32& output);
 
-	Status drizzleImages(Image32& output);
+	void reset() {
+
+		m_drizzle = Drizzle();
+		m_include_rejection = true;
+	}
 };

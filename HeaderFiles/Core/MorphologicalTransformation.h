@@ -83,7 +83,7 @@ public:
 	};
 
 private:
-	std::unique_ptr<ProgressSignals> m_ps = std::make_unique<ProgressSignals>();
+	std::unique_ptr<ProcessSignals> m_ps = std::make_unique<ProcessSignals>();
 
 	int m_kernel_dim = 3;
 	int m_kernel_radius = (m_kernel_dim - 1) / 2;
@@ -103,7 +103,7 @@ public:
 
 	MorphologicalTransformation(Type filter_type) : m_morph_filter(filter_type) {}
 
-	ProgressSignals* progressSignals()const { return m_ps.get(); }
+	ProcessSignals* processSignals()const { return m_ps.get(); }
 
 	int kernelDimension()const { return m_kernel_dim; }
 

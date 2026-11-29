@@ -115,7 +115,7 @@ public:
 
 	float transformPixel(Component component, float pixel)const;
 
-	Histogram transformHistogram(Component component, const Histogram& histogram);
+	Histogram transformHistogram(Component component, const Histogram& histogram)const;
 
 	template<typename T>
 	void apply(Image<T>& img)const;

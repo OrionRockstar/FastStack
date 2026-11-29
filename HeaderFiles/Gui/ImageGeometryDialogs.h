@@ -183,6 +183,8 @@ public:
 	CropDialog(Workspace* parent);
 
 private:
+	void closeEvent(QCloseEvent* e)override;
+
 	void onImageWindowCreated()override;
 
 	void onImageWindowClosed()override;
@@ -268,7 +270,7 @@ private:
 
 class HomographyTransformationDialog :public ProcessDialog {
 
-	HomographyTransformation m_transformation;
+	HomographyTransform m_transformation;
 	QGridLayout* m_layout;
 	std::array<DoubleLineEdit*, 9> m_le_array;
 
@@ -276,6 +278,8 @@ public:
 	HomographyTransformationDialog(Workspace* parent = nullptr);
 
 private:
+	HomographyMatrix getHomography()const;
+
 	void onEditingFinished();
 
 	void resetDialog();

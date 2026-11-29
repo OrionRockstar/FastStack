@@ -26,7 +26,7 @@ uint32_t ABE::computePolynomialLength(uint32_t degrees) {
 }
 
 template<typename T>
-float ABE::sampleMedian(const Image<T>& img, const ImagePoint& p)const {
+float ABE::sampleMedian(const Image<T>& img, const Point& p, int ch)const {
 
     std::vector<T> sample(size());
     size_t memsize = dimension() * sizeof(T);
@@ -34,7 +34,7 @@ float ABE::sampleMedian(const Image<T>& img, const ImagePoint& p)const {
     int y = p.y() - radius();
 
     for (int i = 0; i < dimension(); ++i)
-        memcpy(&sample[i * dimension()], &img(x, y + i, p.channel()), memsize);
+        memcpy(&sample[i * dimension()], &img(x, y + i, ch), memsize);
 
     std::nth_element(sample.begin(), sample.begin() + sample.size() / 2, sample.end());
 
@@ -113,7 +113,7 @@ Image32 ABE::createBackgroundModel(const Image<T>& src)const {
         for (int y = buffer; y < src.rows() - buffer; y += distance()) {
             for (int x = buffer; x < src.cols() - buffer; x += distance()) {
 
-                float val = sampleMedian(src, { x, y, ch });
+                float val = sampleMedian(src, { x, y }, ch);
 
                 if (val > upper || val < lower) continue;
 

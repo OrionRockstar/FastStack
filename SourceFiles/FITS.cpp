@@ -280,7 +280,7 @@ void FITS::close() {
 
 template<typename T>
 void FITS::read(Image<T>& dst) {
-
+	//ImageFormat(channels)
 	dst = Image<T>(rows(), cols(), channels());
 
 	m_stream.seekg(dataPosition());
@@ -363,23 +363,22 @@ void FITS::readRow(T* dst, uint32_t row, uint32_t channel) {
 	m_stream.read((char*)dst, cols() * sizeof(T));
 }
 
-void FITS::readRow_toFloat(float* dst, uint32_t row, uint32_t channel) {
-	//if (row >= rows() || channel >= channels())
-		//return;
+template<typename T>
+void FITS::readRowAsType(T* dst, uint32_t row, uint32_t channel) {
 
 	switch (imageType()) {
 	case ImageType::UBYTE: {
 		std::vector<uint8_t> buffer(cols());
 		readRow(buffer.data(), row, channel);
 		for (int x = 0; x < cols(); ++x)
-			dst[x] = Pixel<float>::toType(buffer[x]);
+			dst[x] = Pixel<T>::toType(buffer[x]);
 		return;
 	}
 	case ImageType::USHORT: {
 		std::vector<uint16_t> buffer(cols());
 		readRow(buffer.data(), row, channel);
 		for (int x = 0; x < cols(); ++x)
-			dst[x] = Pixel<float>::toType(uint16_t(_byteswap_ushort(buffer[x]) + 32768));
+			dst[x] = Pixel<T>::toType(uint16_t(_byteswap_ushort(buffer[x]) + 32768));
 		return;
 	}
 	case ImageType::FLOAT: {
@@ -390,6 +389,9 @@ void FITS::readRow_toFloat(float* dst, uint32_t row, uint32_t channel) {
 	}
 	}
 }
+template void FITS::readRowAsType(uint8_t*, uint32_t, uint32_t);
+template void FITS::readRowAsType(uint16_t*, uint32_t row, uint32_t channel);
+template void FITS::readRowAsType(float * dst, uint32_t row, uint32_t channel);
 
 template<typename T>
 void FITS::writePixels_8(const Image<T>& src) {

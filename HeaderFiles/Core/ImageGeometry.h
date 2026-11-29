@@ -179,28 +179,3 @@ public:
 	template<typename T>
 	void apply(Image<T>& src)const;
 };
-
-
-
-
-
-class HomographyTransformation {
-
-	HomographyMatrix m_homography;
-
-	//Matrix m_homography = Matrix::identity(3);
-	Interpolator m_interpolator;
-
-public:
-	void setHomography(const HomographyMatrix& homography) {
-		m_homography = homography;
-	}
-
-	Interpolator& interpolator() { return m_interpolator; }
-
-	
-	static void transformCoord(double& x, double& y, const HomographyMatrix& h, Interpolator interp = Interpolator());
-
-	template<typename T>
-	void apply(Image<T>& src)const;
-};

@@ -6,8 +6,9 @@
 #include "ImageIntegrationProcess.h"
 #include "Bitmap.h"
 #include "BitImage.h"
+#include "ImageCalibration.h"
 
-float Drizzle::addPixel(float inp, float pix_weight, float out, float area) {
+float Drizzle::addPixel(float inp, float pix_weight, float out, float area)const {
 
 	if (out == 0.0f)
 		return inp * pix_weight * s2;
@@ -17,7 +18,7 @@ float Drizzle::addPixel(float inp, float pix_weight, float out, float area) {
 	return (dw != 0.0f) ? ((inp * area * pix_weight * s2) + (out * 1)) / dw : out;
 }
 
-void Drizzle::drizzlePixel(float source_pix, const ImagePointD& dst_pt, Image32& output, float pix_weight) {
+void Drizzle::drizzlePixel(float source_pix, const PointF& dst_pt, int ch, Image32& output, float pix_weight)const {
 
 	double sx = dst_pt.x() * m_scale_factor;
 	double sy = dst_pt.y() * m_scale_factor;
@@ -30,16 +31,17 @@ void Drizzle::drizzlePixel(float source_pix, const ImagePointD& dst_pt, Image32&
 	float vx = (1 - (sx - x_f));
 	float vy = (1 - (sy - y_f));
 
-	int limity = (1 - vy) + m_new_drop;
-	if (vy > m_new_drop) {
+	int limity = (1 - vy) + scaledDrop();
+
+	if (vy > scaledDrop()) {
 		limity = 0;
-		vy = m_new_drop;
+		vy = scaledDrop();
 	}
 
-	int limitx = (1 - vx) + m_new_drop;
-	if (vx > m_new_drop) {
+	int limitx = (1 - vx) + scaledDrop();
+	if (vx > scaledDrop()) {
 		limitx = 0;
-		vx = m_new_drop;
+		vx = scaledDrop();
 	}
 
 	float lx, ly;
@@ -48,17 +50,17 @@ void Drizzle::drizzlePixel(float source_pix, const ImagePointD& dst_pt, Image32&
 		if (j == 0)
 			ly = vy;
 		else if (j == limity)
-			ly = (m_new_drop - vy - (j - 1));
+			ly = (scaledDrop() - vy - (j - 1));
 		else ly = 1;
 
 		for (int i = 0; i <= limitx; ++i) {
 			if (i == 0)
 				lx = vx;
 			else if (i == limitx)
-				lx = (m_new_drop - vx - (i - 1));
+				lx = (scaledDrop() - vx - (i - 1));
 			else lx = 1;
 
-			output(x_f + i, y_f + j, dst_pt.channel()) = addPixel(source_pix, pix_weight, output(x_f + i, y_f + j, dst_pt.channel()), lx * ly / m_new_drop_area);
+			output(x_f + i, y_f + j, ch) = addPixel(source_pix, pix_weight, output(x_f + i, y_f + j, ch), lx * ly / scaledDropArea());
 		}
 	}
 }
@@ -81,7 +83,7 @@ void Drizzle::drizzleFrame(const Image32& input, const Matrix& homography, Image
 				double y_s = x * drizzle_homography(1, 0) + yy + drizzle_homography(1, 2);
 				double z = x * drizzle_homography(2, 0) + yz + drizzle_homography(2, 2);
 
-				drizzlePixel(input(x,y,ch), { (x_s / z) + m_offset, (y_s / z) + m_offset,ch }, output);
+				drizzlePixel(input(x, y, ch), {(x_s / z) + m_offset, (y_s / z) + m_offset }, ch, output);
 			}
 		}
 	}
@@ -110,7 +112,7 @@ void Drizzle::drizzleFrame(const Image32& src, const Image8& weight_map, const M
 
 				float weight = (weight_map.isInBounds(rx_o, ry_o)) ? 1 - weight_map(rx_o, ry_o) : 0;
 
-				drizzlePixel(src(x, y, ch), { x_o,y_o,ch }, output, weight);
+				drizzlePixel(src(x, y, ch), { x_o,y_o }, ch, output, weight);
 			}
 		}
 	}
@@ -118,13 +120,12 @@ void Drizzle::drizzleFrame(const Image32& src, const Image8& weight_map, const M
 
 
 
-void DrizzleIntegrationProcesss::setPaths(const PathVector& alignment_paths, const std::filesystem::path& dark, const std::filesystem::path& flat) {
 
-	m_paths.clear();
-	m_calibrator.setMasterDarkPath(dark);
-	m_calibrator.setMasterFlatPath(flat);
+SFVector DrizzleIntegrationProcesss::getStackingFiles(const PathVector& alignment) {
 
-	for (auto file : alignment_paths) {
+	SFVector isf;
+
+	for (auto file : alignment) {
 		if (file.extension() == AlignmentFile::extension) {
 			auto light = AlignmentFile::lightPathReader(file);
 			auto align = file;
@@ -132,30 +133,33 @@ void DrizzleIntegrationProcesss::setPaths(const PathVector& alignment_paths, con
 			rm /= "RejectionMaps";
 			rm /= align.stem();
 			rm += ".bmp";
-			m_paths.push_back({light, align,rm });
+			isf.push_back({ light, align,rm });
 		}
 	}
+
+	return std::move(isf);
 }
 
-Status DrizzleIntegrationProcesss::drizzleImages(Image32& output) {
+Status DrizzleIntegrationProcesss::drizzleImages(const ImageFiles& files, Image32& output) {
+	
+	if (files.data.empty())
+		return { false, "Insufficient data available!" };
 
-	if (m_paths.empty())
-		return {false, "Insufficient data available!"};
 
-
-	ImageCalibrator calibrator(m_calibrator);
+	ImageCalibrator calibrator(files.dark, files.flat);
 	int sf = m_drizzle.scaleFactor();
 
-	m_ps->text("Drizzling " + QString::number(m_paths.size()) + " Images...");
+	SFVector isf = getStackingFiles(files.data);
+
+	m_ps->text("Drizzling " + QString::number(isf.size()) + " Images...");
 	m_ps->text("Drop size: " + QString::number(m_drizzle.dropSize()));
 	m_ps->text("Scale Factor: " + QString::number(sf));
 
-	int i = 0;
+	Image32 src;
 	Image8 wmi;
-	for (auto file : m_paths) {
+	for (int i = 0; i < isf.size(); ++i) {
+		const auto& file = isf[i];
 
-		Image32 src;
-		//read diff light file types
 		FITS fits(file.light);
 		fits.readAny(src);
 
@@ -164,14 +168,14 @@ Status DrizzleIntegrationProcesss::drizzleImages(Image32& output) {
 			output = Image32(src.rows() * sf, src.cols() * sf, src.channels());
 
 		if (m_include_rejection && std::filesystem::exists(file.rejection_map)) {
-			Bitmap bmp(file.rejection_map);
-			bmp.read(wmi);
+			Bitmap(file.rejection_map).read(wmi);
 			//BitImage::readBitImage(file.rejection_map, wmi);
 			m_drizzle.drizzleFrame(src, wmi, AlignmentFile::homographyReader(file.alignment), output);
 		}
 		else
 			m_drizzle.drizzleFrame(src, AlignmentFile::homographyReader(file.alignment), output);
-		m_ps->progress((++i * 100) / m_paths.size());
+
+		m_ps->progress((++i * 100) / isf.size());
 	}
 	//output.normalize();
 

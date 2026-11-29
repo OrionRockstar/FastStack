@@ -67,19 +67,20 @@ void HistogramScene::drawHistogram() {
 		//double k = double(width() * scale - 1) / r;
 		double k = double(m_hist_rect.width() - 1) / r;
 		//double k = double(width() - 1) / r;
-		int start = m_hist_rect.x();
+		int start = 0;// m_hist_rect.x();
 		//std::cout << m_hist_rect.x() << "\n";
 		//int start = math::max<int>((m_hist_rect.x() / k) - 1, 0);
 		//std::cout << m_hist_rect.x() << " " << start << "\n";
 		int scale = 1; //place holder for member var
 		//int end = math::min(r, start + int(m_hist_rect.topRight().x() / k) + 1);
-		int end = 65535;//
+		int end = r;// 65535;//
 
 		for (int i = start, x0 = 0, y0 = 0; i <= end; ++i) {
 
 			int x = int(((i - m_hist_rect.x()) * k) + 0.5);
 			//int x = int((i * k) + 0.5);// -m_hist_rect.x();
 			//int y = math::max(-1, (int)round((1 - double(hist[i]) / peak) * (m_hist_rect.height() - 1)) - m_hist_rect.y());
+
 			int y = math::max(-1, (int)round((1 - double(hist[i]) / peak) * (height() - 1)));
 
 			if (i == start || i == end || x != x0)
@@ -150,7 +151,7 @@ bool HistogramScene::event(QEvent* e) {
 	if (e->type() == QEvent::Enter)
 		emitHistogramValue(reinterpret_cast<QEnterEvent*>(e)->pos());
 
-	return QGraphicsScene::event(e);
+	return GraphicsScene::event(e);
 }
 
 void HistogramScene::drawBackground(QPainter* painter, const QRectF& rect) {
@@ -208,6 +209,9 @@ void HistogramScene::emitHistogramValue(const QPoint& p)const {
 				high--;
 		}
 
+		if (high < low)
+			high = low + 1;
+
 		if (k > 1)
 			high = low;
 
@@ -223,7 +227,10 @@ void HistogramScene::emitHistogramValue(const QPoint& p)const {
 			pixel_count = math::max(pixel_count, sum);
 		}
 
-		emit histogramValue(low, high, pixel_count);
+		if (high > 0)
+			emit histogramValue(low, high, pixel_count);
+		else if (low == 0)
+			emit histogramValue(low, high, pixel_count);
 	}
 }
 
@@ -243,9 +250,9 @@ HistogramView::HistogramView(const QSize& size, QWidget* parent) : QGraphicsView
 	addScrollBars();
 
 	auto scene = new HistogramScene(rect());
-	scene->installEventFilter(this);
+	//scene->installEventFilter(this);
 	this->setScene(scene);
-	connect(scene, &HistogramScene::histogramValue, this, &HistogramView::histogramValue);
+	//connect(scene, &HistogramScene::histogramValue, this, &HistogramView::histogramValue);
 
 	this->setCursor(Qt::BlankCursor);
 	this->setAlignment(Qt::AlignLeft | Qt::AlignTop);

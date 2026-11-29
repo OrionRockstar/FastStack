@@ -16,6 +16,7 @@ public:
 
 
 
+
 enum class RectBorder {
 	None = 0,
 	TopEdge,
@@ -392,22 +393,21 @@ private:
 
 
 
-class IntValidator : public QIntValidator {
-public:
-	IntValidator(int bottom, int top, QWidget* parent = nullptr) :QIntValidator(bottom, top, parent) {}
+struct IntValidator : QIntValidator {
+
+	//IntValidator(int bottom, int top, QWidget* parent = nullptr) : QIntValidator(bottom, top, parent) {}
+	using QIntValidator::QIntValidator;
 
 	void fixup(QString& input) const;
-
-	int validate(int value)const;
 };
 
 
 
-class DoubleValidator : public QDoubleValidator {
-public:
-	DoubleValidator(double bottom, double top, int precision, QWidget* parent = nullptr) : QDoubleValidator(bottom, top, precision, parent) {}
+struct DoubleValidator : QDoubleValidator {
+	//DoubleValidator(double bottom, double top, int precision, QWidget* parent = nullptr) : QDoubleValidator(bottom, top, precision, parent) {}
+	using QDoubleValidator::QDoubleValidator;
 
-	void fixup(QString& input) const;
+	void fixup(QString& input)const;
 };
 
 
@@ -429,12 +429,17 @@ class IntLineEdit : public LineEdit {
 
 private:
 	int m_default = 0;
+	QIntValidator* m_int_validator = nullptr;
 
+	using LineEdit::setValidator;
+	using LineEdit::validator;
 
 public:
 	IntLineEdit(int default_value, IntValidator* validator, QWidget* parent = nullptr);
 
-	const IntValidator* intValidator()const { return reinterpret_cast<const IntValidator*>(this->validator()); }
+	IntLineEdit(int default_value, int min, int max, QWidget* parent = nullptr);
+
+	QIntValidator* intValidator()const { return m_int_validator; }
 
 	int value()const { return this->text().toInt(); }
 
@@ -453,11 +458,17 @@ class DoubleLineEdit : public LineEdit {
 
 private:
 	double m_default = 0.0;
+	QDoubleValidator* m_double_validator;
 
+	using LineEdit::setValidator;
+	using LineEdit::validator;
 public:
+	//make each line edit have it's own validator
 	DoubleLineEdit(DoubleValidator* validator, QWidget* parent = nullptr);
 
 	DoubleLineEdit(double default_value, DoubleValidator* validator, QWidget* parent = nullptr);
+
+	DoubleLineEdit(double default_value, double min, double max, double precision, QWidget* parent = nullptr);
 
 	DoubleLineEdit(double default_value, DoubleValidator* validator, int max_length, QWidget* parent = nullptr);
 
@@ -471,10 +482,11 @@ public:
 
 	void setValue(double value);
 
+	///
 	void removeEndDecimal();
 
 	void addTrailingZeros();
-
+	///
 	void reset();
 
 protected:
@@ -527,6 +539,7 @@ class Slider : public QSlider {
 	QRect m_handle_rect;
 
 	QPen m_pen = QPen(QColor(123, 0, 216), 1.5);
+	QPen m_dpen = QPen(QColor(128, 128, 128), 1.5);
 	QPen m_pressed_pen = QPen(QColor(0, 169, 216), 1.5);
 	QBrush m_brush = QBrush({ 39,39,39 });
 
@@ -580,21 +593,17 @@ public:
 
 	virtual void setLineEditToSlider(std::function<void()> func = nullptr) = 0;
 
+	QLabel* label()const { return m_label; }
+
+	Slider* slider()const { return m_slider; }
+
 	int sliderValue()const { return m_slider->value(); }
-
-	int sliderPosition()const { return m_slider->sliderPosition(); }
-
-	void setSliderValue(int value) { m_slider->setValue(value); }
 
 	void setSliderAttributes(int min, int max, int single_step = 1, int page_step = 10);
 
 	void setSliderWidth(int w) { m_slider->resize(w, m_slider->style()->pixelMetric(QStyle::PM_SliderThickness)); }
 
 	void setLineEditWidth(int w);
-
-	void setMaxLength(int l) { m_line_edit->setMaxLength(l); }
-
-	//Slider* slider()const { return m_slider; }
 
 	//move by line_edit
 	void move(int ax, int ay);
@@ -603,14 +612,10 @@ public:
 
 	QPoint pos()const { return m_line_edit->geometry().topLeft(); }
 
-	void setToolTip(const QString& txt) { m_line_edit->setToolTip(txt); }
-
 	void setEnabled(bool enable) {
 		m_line_edit->setEnabled(enable);
 		m_slider->setEnabled(enable);
 	}
-
-	void setLabelText(const QString& txt);
 
 	virtual void reset() = 0;
 };
@@ -638,14 +643,9 @@ public:
 
 	void setLineEditToSlider(std::function<void()> func = nullptr);
 
+	IntLineEdit* lineEdit()const { return reinterpret_cast<IntLineEdit*>(m_line_edit); }
+
 	int value()const { return m_ile->value(); }
-
-	void setLineEditValue(int value) { m_ile->setValue(value); }
-
-	void setValue(int value) {
-		m_ile->setValue(value);
-		m_le_to_slider();
-	}
 
 	void reset() {
 		m_ile->reset();
@@ -676,13 +676,11 @@ public:
 
 	void setLineEditToSlider(std::function<void()> func);
 
+	DoubleLineEdit* lineEdit()const { return m_dle; }
+
 	double value()const { return m_dle->value(); }
 
 	float valuef()const { return m_dle->valuef(); }
-
-	void setLineEditValue(double value) { m_dle->setValue(value); }
-
-	void setLineEditValue(float value) { m_dle->setValue(value); }
 
 	void setValue(double value) {
 		m_dle->setValue(value);
@@ -757,8 +755,10 @@ private:
 
 
 
-struct ComboBox : QComboBox {
+class ComboBox : public QComboBox {
+	Q_OBJECT
 
+public:
 	ComboBox(QWidget* parent = nullptr);
 
 	void setWidth(int w);
@@ -778,6 +778,8 @@ struct SpinBox : QSpinBox {
 	SpinBox(int value, int min, int max, QWidget* parent = nullptr);
 
 	void addLabel(QLabel* label)const;
+
+	void setLineEditStyle(QStyle* style) { this->lineEdit()->setStyle(style); }
 };
 
 
@@ -1006,15 +1008,51 @@ public:
 
 
 
+class TableWidget : public QTableWidget {
+
+	class RowDelegate : public QStyledItemDelegate {
+
+		QModelIndex m_hover_index;
+		bool m_drag = false;
+		QColor m_color = QColor(69, 69, 255);
+
+	public:
+		void onIndexChange(const QModelIndex& index) { m_hover_index = index; }
+
+		void onDrag() { m_drag = true; }
+
+		void onDrop() { m_drag = false; }
+
+		void setColor(const QColor& color = QColor(69, 69, 229)) { m_color = color; }
+
+		void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index)const override;
+	};
+
+	RowDelegate* m_delegate = nullptr;
+	QModelIndex m_hover_index;
+
+public:
+	TableWidget(QWidget* parent = nullptr);
+
+protected:
+	virtual bool eventFilter(QObject* obj, QEvent* e)override;
+
+	virtual void mousePressEvent(QMouseEvent* e)override;
+
+	virtual void mouseReleaseEvent(QMouseEvent* e)override;
+
+	virtual void dropEvent(QDropEvent* e)override;
+};
+
+
 
 class GraphicsScene : public QGraphicsScene {
-	Q_OBJECT
 
 private:
 	QPen m_cursor_pen;
 	QColor m_cursor_color = { 150,69,255 };
 	QPoint m_cursor_pos = {-1,-1};
-
+	using QGraphicsScene::removeItem;
 public:
 	GraphicsScene(const QRectF& scene_rect, QObject* parent = nullptr);
 
@@ -1023,13 +1061,13 @@ public:
 	void setCursorThickness(int t) { m_cursor_pen.setWidth(t); }
 
 	QPoint cursorPos()const { return m_cursor_pos; }
-	
-signals:
-	void cursorLeave();
+
+	void deleteItem(QGraphicsItem* item);
+
 protected:
 	virtual void drawForeground(QPainter* painter, const QRectF& rect) override;
 
 	virtual void mouseMoveEvent(QGraphicsSceneMouseEvent* e) override;
 
-	virtual bool eventFilter(QObject* obj, QEvent* e) override;
+	virtual bool event(QEvent* e)override;
 };

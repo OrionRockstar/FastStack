@@ -4,12 +4,12 @@
 #include "RGBColorSpace.h"
 
 template<typename T>
-EdgeDetection::Gradient EdgeDetection::Sobel(const Image<T>& img, const ImagePoint& p) {
+EdgeDetection::Gradient EdgeDetection::Sobel(const Image<T>& img, const Point& p) {
 	float sumx = 0, sumy = 0;
 
 	for (int j = -1, el = 0; j < 2; ++j) {
 		for (int i = -1; i < 2; ++i, ++el) {
-			float pixel = Pixel<float>::toType(img.at_mirrored(p.x() + i, p.y() + j, p.channel()));
+			float pixel = Pixel<float>::toType(img.at_mirrored(p.x() + i, p.y() + j));
 			sumx += pixel * m_sobelx[el];
 			sumy += pixel * m_sobely[el];
 		}
@@ -19,12 +19,12 @@ EdgeDetection::Gradient EdgeDetection::Sobel(const Image<T>& img, const ImagePoi
 }
 
 template<typename T>
-EdgeDetection::Gradient EdgeDetection::Scharr(const Image<T>& img, const ImagePoint& p) {
+EdgeDetection::Gradient EdgeDetection::Scharr(const Image<T>& img, const const Point& p) {
 	float sumx = 0, sumy = 0;
 
 	for (int j = -1, el = 0; j < 2; ++j) {
 		for (int i = -1; i < 2; ++i, ++el) {
-			float pixel = Pixel<float>::toType(img.at_mirrored(p.x() + i, p.y() + j, p.channel()));
+			float pixel = Pixel<float>::toType(img.at_mirrored(p.x() + i, p.y() + j));
 			sumx += pixel * m_scharrx[el];
 			sumy += pixel * m_scharry[el];
 		}
@@ -34,22 +34,22 @@ EdgeDetection::Gradient EdgeDetection::Scharr(const Image<T>& img, const ImagePo
 }
 
 template<typename T>
-EdgeDetection::Gradient EdgeDetection::Roberts_Cross(const Image<T>& img, const ImagePoint& p) {
+EdgeDetection::Gradient EdgeDetection::Roberts_Cross(const Image<T>& img, const Point& p) {
 	float sumx = 0, sumy = 0;
 
-	float pixel = Pixel<float>::toType(img(p.x(), p.y(), p.channel()));
+	float pixel = Pixel<float>::toType(img(p.x(), p.y()));
 	sumx += pixel * m_robertsx[0];
 	sumy += pixel * m_robertsy[0];
 
-	pixel = Pixel<float>::toType(img.at_mirrored(p.x() + 1, p.y(), p.channel()));
+	pixel = Pixel<float>::toType(img.at_mirrored(p.x() + 1, p.y()));
 	sumx += pixel * m_robertsx[1];
 	sumy += pixel * m_robertsy[1];
 
-	pixel = Pixel<float>::toType(img.at_mirrored(p.x(), p.y() + 1, p.channel()));
+	pixel = Pixel<float>::toType(img.at_mirrored(p.x(), p.y() + 1));
 	sumx += pixel * m_robertsx[2];
 	sumy += pixel * m_robertsy[2];
 
-	pixel = Pixel<float>::toType(img.at_mirrored(p.x() + 1, p.y() + 1, p.channel()));
+	pixel = Pixel<float>::toType(img.at_mirrored(p.x() + 1, p.y() + 1));
 	sumx += pixel * m_robertsx[3];
 	sumy += pixel * m_robertsy[3];
 
@@ -57,12 +57,12 @@ EdgeDetection::Gradient EdgeDetection::Roberts_Cross(const Image<T>& img, const 
 }
 
 template<typename T>
-EdgeDetection::Gradient EdgeDetection::Prewitt(const Image<T>& img, const ImagePoint& p) {
+EdgeDetection::Gradient EdgeDetection::Prewitt(const Image<T>& img, const const Point& p) {
 	float sumx = 0, sumy = 0;
 
 	for (int j = -1, el = 0; j < 2; ++j) {
 		for (int i = -1; i < 2; ++i, ++el) {
-			float pixel = Pixel<float>::toType(img.at_mirrored(p.x() + i, p.y() + j, p.channel()));
+			float pixel = Pixel<float>::toType(img.at_mirrored(p.x() + i, p.y() + j));
 			sumx += pixel * m_prewittx[el];
 			sumy += pixel * m_prewitty[el];
 		}
@@ -87,7 +87,7 @@ static void RGBtoGray(const Image<T>& src, Image<T>& dst) {
 template<typename T>
 Image32 EdgeDetection::apply(const Image<T>& img) {
 
-	auto gradient = [this](const Image<T>& img, const ImagePoint& p) {
+	auto gradient = [this](const Image<T>& img, const Point& p) {
 		switch (m_operator) {
 		case Operator::sobel: 
 			return Sobel(img, p);
@@ -201,72 +201,3 @@ Image32 EdgeDetection::apply(const Image<T>& img) {
 template Image32 EdgeDetection::apply(const Image8&);
 template Image32 EdgeDetection::apply(const Image16&);
 template Image32 EdgeDetection::apply(const Image32&);
-
-
-
-
-EdgeDetectionDialog::EdgeDetectionDialog(Workspace* parent) :ProcessDialog("Canny Edge Detection", QSize(250, 160), parent, false) {
-	
-	GroupBox* gb = new GroupBox("Operator", drawArea());
-	gb->move(15, 10);
-	gb->resize(220, 135);
-
-	QVBoxLayout* layout = new QVBoxLayout;
-
-	m_operator_bg = new QButtonGroup(this);
-
-	using EDO = EdgeDetection::Operator;
-
-	RadioButton* rb = new RadioButton("Sobel", this);
-	rb->setChecked(true);
-	m_operator_bg->addButton(rb, int(EDO::sobel));
-	layout->addWidget(rb);
-
-	rb = new RadioButton("Scharr", this);
-	m_operator_bg->addButton(rb, int(EDO::scharr));
-	layout->addWidget(rb);
-
-
-	rb = new RadioButton("Roberts Cross", this);
-	m_operator_bg->addButton(rb, int(EDO::roberts_cross));
-	layout->addWidget(rb);
-
-
-	rb = new RadioButton("Prewitt", this);
-	m_operator_bg->addButton(rb, int(EDO::prewitt));
-	layout->addWidget(rb);
-	gb->setLayout(layout);
-
-	connect(m_operator_bg, &QButtonGroup::idClicked, this, [this](int id) { m_ed.setOperator(EdgeDetection::Operator(id)); });
-
-	show();
-}
-
-void EdgeDetectionDialog::apply() {
-	using ED = EdgeDetection;
-
-	if (workspace()->subWindowList().size() == 0)
-		return;
-
-	auto iwptr = imageRecast<>(workspace()->currentSubWindow()->widget());
-
-	switch (iwptr->type()) {
-	case ImageType::UBYTE: {
-		Image32 img32 = m_ed.apply(iwptr->source());
-		ImageWindow32* niw = new ImageWindow32(std::move(img32), m_ed.getOperator_qstring() + iwptr->name(), workspace());
-		break;
-	}
-	case ImageType::USHORT: {
-		auto iw16 = imageRecast<uint16_t>(iwptr);
-		Image32 img32 = m_ed.apply(iw16->source());
-		ImageWindow32* niw = new ImageWindow32(std::move(img32), m_ed.getOperator_qstring() + iw16->name(), workspace());
-		break;
-	}
-	case ImageType::FLOAT: {
-		auto iw32 = imageRecast<float>(iwptr);
-		Image32 img32 = m_ed.apply(iw32->source());
-		ImageWindow32* niw = new ImageWindow32(std::move(img32), m_ed.getOperator_qstring() + iw32->name(), workspace());
-		break;
-	}
-	}
-}

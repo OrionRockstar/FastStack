@@ -329,32 +329,16 @@ void ScrollingLabel::paintEvent(QPaintEvent* e) {
 
 
 
-SongList::SongList(QWidget* parent) : QTableWidget(parent) {
+SongList::SongList(QWidget* parent) : TableWidget(parent) {
 
-	QPalette palette = this->palette();
-	palette.setBrush(QPalette::Base, QColor(69, 69, 69));
-	palette.setBrush(QPalette::AlternateBase, QColor(128, 128, 128));
-	palette.setBrush(QPalette::Highlight, QColor(69,0,128,69));
-	palette.setBrush(QPalette::Text, Qt::white);
-	palette.setBrush(QPalette::HighlightedText, Qt::white);
-	this->setPalette(palette);
-	
-	this->setShowGrid(false);
-	this->setSelectionBehavior(QAbstractItemView::SelectRows);
-	this->setSelectionMode(QAbstractItemView::SingleSelection);
 	this->setAlternatingRowColors(true);
-	this->setFocusPolicy(Qt::NoFocus);
-	this->setEditTriggers(QAbstractItemView::NoEditTriggers);
-	this->grabKeyboard();
-	
+	this->setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu);
 
 	this->setDragEnabled(true);
 	this->setAcceptDrops(true);
-	//this->setDefaultDropAction(Qt::MoveAction);
 	this->setDragDropMode(QAbstractItemView::DragDrop);
 	this->setDropIndicatorShown(true);
 
-	viewport()->installEventFilter(this);
 	this->setStyle(new CustomDropIndicatorStyle(style()));
 
 	for (int i = 0; i < 5; ++i)
@@ -370,15 +354,7 @@ SongList::SongList(QWidget* parent) : QTableWidget(parent) {
 	this->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeMode::Fixed);
 	this->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeMode::Stretch);
 
-	//std::cout << mimeTypes()[0].toStdString() << '\n';
-	this->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-	this->verticalHeader()->hide();
-	this->horizontalHeader()->setMinimumSectionSize(25);
 	this->setHorizontalHeaderLabels({ "","#","Title","Artist","Time","" });
-	this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-	this->horizontalHeader()->setFont(QFont("Calibri"));
-	this->horizontalHeader()->setHighlightSections(false);
-	this->setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu);
 
 	m_remove_act = this->addAction("Remove", Qt::Key_Delete, this, [this]() {	
 		auto items = selectedItems();
@@ -391,7 +367,25 @@ SongList::SongList(QWidget* parent) : QTableWidget(parent) {
 		item(m_current_row, 0)->setIcon(QIcon());
 		m_current_row = row;
 		onPlay();
-		emit songSelected(songAt(m_current_row)); });
+		emit songSelected(songAt(m_current_row)); 
+		});
+
+	connect(this, &SongList::playNextSong, this, [this]() {
+		item(m_current_row, 0)->setIcon(QIcon());
+		m_current_row++;
+		onPlay();
+		emit songSelected(songAt(m_current_row), false); 
+		});
+}
+
+void SongList::selectFirstSong() {
+
+	if (empty())
+		return;
+
+	item(m_current_row = 0, 0)->setIcon(QIcon());
+	onPlay();
+	emit songSelected(songAt(m_current_row));
 }
 
 Song* SongList::songAt(int row) {
@@ -543,7 +537,7 @@ void SongList::dragEnterEvent(QDragEnterEvent* e) {
 
 void SongList::dragMoveEvent(QDragMoveEvent* e) {
 
-	QTableWidget::dragMoveEvent(e);
+	TableWidget::dragMoveEvent(e);
 	e->acceptProposedAction();
 }
 
@@ -561,7 +555,7 @@ void SongList::dropEvent(QDropEvent* e) {
 			new_row = math::max(new_row--, 0);
 
 		moveRow(m_old_row, new_row);
-
+		selectRow(math::max(new_row - 1, 0));
 	}
 
 	if (e->mimeData()->hasUrls()) {
@@ -579,26 +573,18 @@ void SongList::dropEvent(QDropEvent* e) {
 						this->addSong(Song(fp));
 		}
 	}
-	e->acceptProposedAction();
-}
 
-bool SongList::eventFilter(QObject* obj, QEvent* e) {
-
-	if (obj == viewport() && e->type() == QEvent::MouseButtonPress)
-		if (rowAt(reinterpret_cast<QMouseEvent*>(e)->pos().y()) == -1)
-			clearSelection();
-
-	return false;
+	TableWidget::dropEvent(e);
 }
 
 void SongList::mousePressEvent(QMouseEvent* e) {
-	
+
 	if (e->buttons() == Qt::RightButton) {
 		selectRow(rowAt(e->pos().y()));
 		showContextMenu(e->pos());
 	}
-	else
-		QTableWidget::mousePressEvent(e);
+
+	TableWidget::mousePressEvent(e);
 }
 
 void SongList::mouseDoubleClickEvent(QMouseEvent* e) {
@@ -1233,19 +1219,19 @@ MediaPlayerDialog::MediaPlayerDialog(QWidget* parent) : Dialog(parent) {
 	connect(m_song_list, &SongList::songSelected, this, &MediaPlayerDialog::songSelected);
 
 	auto play = [this]() {
-		int offset = m_music_player.getPlayingOffset().asMilliseconds();
-		offset = offset - offset % update_interval;
-		float seconds = offset / 1'000.0f;
+		int offset_ms = m_music_player.getPlayingOffset().asMilliseconds();
+		offset_ms = offset_ms - offset_ms % update_interval;
+		int offset_s = offset_ms / 1'000;
 
 		auto device = sf::PlaybackDevice::getAvailableDevices()[0];
 		if (sf::PlaybackDevice::getDevice().value() != device)
 			sf::PlaybackDevice::setDevice(device);
 
-		if (offset % 1'000 == 0)
-			m_progress_slider->setValue(int(seconds));
+		if (offset_ms % 1'000 == 0)
+			m_progress_slider->setValue(offset_s);
 		
-		int sample_offset = m_music_player.getChannelCount() * m_music_player.getSampleRate() * (seconds - int(seconds));
-		//not displaying properly when switching to new song
+		int sample_offset = m_music_player.getChannelCount() * m_music_player.getSampleRate() * ((offset_ms / 1'000.0f) - offset_s);
+		
 		if (m_music_player.chunk().samples)
 			m_chart->drawChart(m_music_player.chunk(), sample_offset, m_music_player.getChannelCount());
 	};
@@ -1265,8 +1251,6 @@ MediaPlayerDialog::MediaPlayerDialog(QWidget* parent) : Dialog(parent) {
 		} };
 	connect(this, &MediaPlayerDialog::stopMethod, this, stop, Qt::QueuedConnection);
 
-	connect(this, &Dialog::windowClosed, this, [this]() { m_thread_id = std::thread::id(); });
-
 	this->show();
 }
 
@@ -1285,7 +1269,7 @@ void MediaPlayerDialog::showEQDialog() {
 	}
 }
 
-void MediaPlayerDialog::songSelected(Song* song) {
+void MediaPlayerDialog::songSelected(Song* song, bool fade_in) {
 
 	m_music_player.pause();
 	m_current_song = song;
@@ -1300,7 +1284,7 @@ void MediaPlayerDialog::songSelected(Song* song) {
 		if (!m_play_pause_pb->isChecked())
 			m_play_pause_pb->setChecked(true);
 
-		onPlay();
+		onPlay(fade_in);
 	}
 
 	else {
@@ -1380,18 +1364,21 @@ void MediaPlayerDialog::addMediaButtons() {
 	connect(m_next_pb, &PushButton::released, this, [this]() { m_music_player.stop(); });
 }
 
-void MediaPlayerDialog::onPlay() {
+void MediaPlayerDialog::onPlay(bool fade_in) {
 
-	if (m_song_list->rowCount() == 0)
+	if (m_song_list->empty())
 		return m_play_pause_pb->reset();
 
 	if (m_current_song == nullptr)
-		return m_song_list->rowDoubleClicked(0);
+		return m_song_list->selectFirstSong();
 
-	m_music_player.playFadeIn();
+	if (m_music_player.getStatus() == sf::Music::Status::Playing)
+		m_music_player.pause();
+
+	(fade_in) ? m_music_player.playFadeIn() : m_music_player.play();
 	m_song_list->onPlay();
 
-	auto thread = std::thread([this]() {
+	m_thread_id = Threads::runThread([this]() {
 
 		while (m_music_player.getStatus() == sf::Music::Status::Playing) {
 
@@ -1404,11 +1391,9 @@ void MediaPlayerDialog::onPlay() {
 
 		if (m_music_player.getStatus() == sf::Music::Status::Paused)
 			emit pauseMethod();
+		
 
 		if (m_music_player.getStatus() == sf::Music::Status::Stopped)
-			emit stopMethod();
+			emit stopMethod();	
 		});
-	
-	m_thread_id = thread.get_id();
-	thread.detach();
 }

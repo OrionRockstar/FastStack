@@ -1,6 +1,7 @@
 #pragma once
 #include "Image.h"
 #include <QImage>
+#include "Histogram.h"
 
 class RawImage {
 
@@ -42,17 +43,14 @@ public:
 	uint16_t pixel(int x, int y, int ch = 0)const;
 
 	uint16_t pixelAt(int x, int y, int ch = 0)const;
-	//bool isSameShape(const RawImage& other) {
-		//return (width() == other.width() && height() == other.height() && channels() == other.channels());
-	//}
 
 	void toImage8(Image8& img)const;
 
 	void toImage16(Image16& img)const;
 
-	void toQImage(QImage& img)const;
-
 	bool empty()const { return (m_data.get() == nullptr); }
+
+	HistogramVector createHistograms()const;
 };
 
 

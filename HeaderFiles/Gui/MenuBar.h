@@ -41,7 +41,7 @@
 //morphology
 #include "GaussianFilterDialog.h"
 #include "BilateralFilterDialog.h"
-#include "EdgeDetection.h"
+#include "EdgeDetectionDialog.h"
 #include "MorphologicalTransformationDialog.h"
 #include "SharpenDialog.h"
 

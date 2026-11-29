@@ -3,6 +3,7 @@
 #include "QtConcurrent/qtconcurrentrun.h"
 
 
+
 LayerTable::LayerTable(int rows, int cols, const NoiseReduction& nr,QWidget* parent) : m_nr(&nr), QTableWidget( rows, cols, parent) {
 
 	QPalette pal(this->palette());
@@ -107,7 +108,7 @@ NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("N
 			break;
 		} 
 		m_layers->updateScale();
-		generateLayers(m_curent_source);
+		generatePreviewLayers();
 		});
 	connect(m_scale_bg, &QButtonGroup::idClicked, this, [this](int id) {
 		if (id == 1) 
@@ -116,7 +117,7 @@ NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("N
 			m_nr.setScalingMethod(Wavelet::ScalingMethod::linear);
 
 		m_layers->updateScale();
-		generateLayers(m_curent_source);
+		generatePreviewLayers();
 		});
 
 
@@ -177,13 +178,13 @@ NoiseReductionDialog::NoiseReductionDialog(Workspace* parent) : ProcessDialog("N
 		m_layers->setCurrentCell(0, 0);
 		m_layers->layerSelected(1);
 
-		generateLayers(m_curent_source);
-		applytoPreview();
+		generatePreviewLayers();
 		});
 
 	m_layers->addLayersFrom(1);
 	m_layers->setCurrentCell(0, 0);
 
+	///
 	connect(this, &NoiseReductionDialog::previewRemoved, this, [this]() { m_curent_source = nullptr; });
 
 	addDetailLayer();
@@ -243,30 +244,38 @@ void NoiseReductionDialog::addNoiseReduction() {
 	m_noise_red_cw->setChecked(false);
 }
 
-void NoiseReductionDialog::generateLayers(const Image8* img) {
+void NoiseReductionDialog::generatePreviewLayers() {
 
-	if (img == nullptr)
+	if (m_curent_source == nullptr)
 		return;
 
-	this->setDisabled(true);
+	drawArea()->setDisabled(true);
 
-	switch (img->type()) {
+	switch (m_curent_source->type()) {
 
 	case ImageType::UBYTE:
-		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<uint8_t>, m_nrp.get(), *img);
+		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<uint8_t>, m_nrp.get(), *m_curent_source);
 		break;
 
 	case ImageType::USHORT:
-		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<uint16_t>, m_nrp.get(), *reinterpret_cast<const Image16*>(img));
+		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<uint16_t>, m_nrp.get(), *reinterpret_cast<const Image16*>(m_curent_source));
 		break;
 
 	case ImageType::FLOAT:		
-		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<float>, m_nrp.get(), * reinterpret_cast<const Image32*>(img));
+		m_thread = QThread::create(&NoiseReductionPreview::generateWaveletLayers<float>, m_nrp.get(), * reinterpret_cast<const Image32*>(m_curent_source));
 		break;
 	}
 
-	connect(m_thread, &QThread::finished, this, std::bind(&QWidget::setEnabled, this, true));
+	connect(m_thread, &QThread::finished, this, [this]() { drawArea()->setEnabled(true); onAction(); });
+
 	m_thread->start();
+}
+
+void NoiseReductionDialog::onPreviewClose() {
+	if (m_thread && !m_thread->isFinished())
+		return QTimer::singleShot(100, this, &NoiseReductionDialog::onPreviewClose);
+	m_nrp.reset();
+	m_curent_source = nullptr;
 }
 
 void NoiseReductionDialog::onAction() {
@@ -328,11 +337,10 @@ void NoiseReductionDialog::showPreview() {
 
 	m_curent_source = &currentImageWindow()->source();
 
-	generateLayers(m_curent_source);
-
+	generatePreviewLayers();
 	connect(m_thread, &QThread::finished, this, [this]() {
-		ProcessDialog::showPreviewWindow();
-		connect(preview(), &PreviewWindowBase::windowClosed, this, &NoiseReductionDialog::onPreviewClose, Qt::UniqueConnection);
+		ProcessDialog::showPreview();
+		connect(preview(), &PreviewWindowBase::windowClosed, this, &NoiseReductionDialog::onPreviewClose);
 		});
 }
 
@@ -354,10 +362,6 @@ void NoiseReductionDialog::apply() {
 		currentImageWindow<float>()->applyToSource(m_nr, &NoiseReduction::apply);
 		break;
 	}
-
-	//only generate layers if source has nr preview
-	if (preview() != nullptr && preview() == currentImageWindow()->preview())
-		generateLayers(m_curent_source = &currentImageWindow()->source());
 }
 
 void NoiseReductionDialog::applyPreview() {
@@ -365,15 +369,26 @@ void NoiseReductionDialog::applyPreview() {
 	if (!isPreviewValid())
 		return;
 
-	//dynamic cast only works when derived, template types match 
-	switch (preview()->type()) {
-	case ImageType::UBYTE:
-		return preview()->updatePreview(*m_nrp.get(), generate_image);
+	auto func = [this]() {
 
-	case ImageType::USHORT:
-		return preview<uint16_t>()->updatePreview(*m_nrp.get(), generate_image);
+		switch (preview()->type()) {
+		case ImageType::UBYTE:
+			return preview()->updatePreview(*m_nrp.get());
 
-	case ImageType::FLOAT:
-		return preview<float>()->updatePreview(*m_nrp.get(), generate_image);
-	}	
+		case ImageType::USHORT:
+			return preview<uint16_t>()->updatePreview(*m_nrp.get());
+
+		case ImageType::FLOAT:
+			return preview<float>()->updatePreview(*m_nrp.get());
+		}
+		};
+
+	if (generate_image || !m_nrp->resultImage().exists()) {
+		m_thread = QThread::create(&NoiseReductionPreview::generateImage, m_nrp.get());
+		connect(m_thread, &QThread::finished, this, func);
+		m_thread->start();
+	}
+	else
+		func();
+
 }

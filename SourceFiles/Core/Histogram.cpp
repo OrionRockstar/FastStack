@@ -1,6 +1,20 @@
 #include "pch.h"
 #include "Histogram.h"
 
+Histogram::Histogram(Resolution resolution) : m_resolution(resolution) {
+	m_data = std::make_unique<uint32_t[]>(uint32_t(m_resolution));
+}
+
+Histogram::Histogram(const Histogram& other) {
+	m_resolution = other.m_resolution;
+	m_data = std::make_unique<uint32_t[]>(uint32_t(m_resolution));
+	memcpy(m_data.get(), other.m_data.get(), uint32_t(m_resolution) * 4);
+}
+
+Histogram::Histogram(Histogram&& other) {
+	m_resolution = other.m_resolution;
+	m_data = std::move(other.m_data);
+}
 
 void Histogram::fillZero() {
 
@@ -23,6 +37,22 @@ void Histogram::resample(Resolution new_resolution) {
 
 	m_resolution = new_resolution;
 	m_data = std::move(data);
+}
+
+Histogram Histogram::resampleTo(Resolution new_resolution) {
+
+	if (resolutionType() == new_resolution)
+		return *this;
+
+	double k = double(uint32_t(new_resolution) - 1) / (resolution() - 1);
+
+
+	Histogram hist(new_resolution);
+
+	for (int i = 0; i < resolution(); ++i)
+		hist[i * k] += m_data[i];
+
+	return hist;
 }
 
 float Histogram::medianf(bool clip) {

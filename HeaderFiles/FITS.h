@@ -90,8 +90,15 @@ private:
 	template<typename T>
 	void readRow(T* dst, uint32_t row, uint32_t channel);
 
+	template<typename T>
+	void readRowAsType(T* dst, uint32_t row, uint32_t channel);
+
 public:
-	void readRow_toFloat(float* dst, uint32_t row, uint32_t channel);
+	void readRowAs(uint8_t* dst, uint32_t row, uint32_t channel) { readRowAsType(dst, row, channel); }
+
+	void readRowAs(uint16_t* dst, uint32_t row, uint32_t channel) { readRowAsType(dst, row, channel); }
+
+	void readRowAs(float* dst, uint32_t row, uint32_t channel) { readRowAsType(dst, row, channel); }
 
 private:
 	template<typename T>

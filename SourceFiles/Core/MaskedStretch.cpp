@@ -30,7 +30,7 @@ void MaskedStretch::apply(Image<T>& img)const {
 	using HT = HistogramTransformation;
 	float background = computeInitalBackground(img);
 
-	Threads().run([this, &img, background](uint32_t start, uint32_t end)mutable {
+	Threads::run([this, &img, background](uint32_t start, uint32_t end)mutable {
 		for (int i = 0; i < iterations(); ++i) {
 
 			float b = background + (targetBackground() - background) / (iterations() - i);

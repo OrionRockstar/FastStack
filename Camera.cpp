@@ -122,6 +122,22 @@ void CameraBase::setControlValue(Control control, int64_t value) {
 }
 
 
+
+std::unique_ptr<FilterWheelBase> FilterWheelBase::openFilterWheel(const FilterWheelID& id) {
+
+    switch (id.type) {
+    case CFWType::qhy:
+        return std::make_unique<qhy::FilterWheel>(std::any_cast<qhy::ID>(id.id));
+    case CFWType::zwo:
+        return std::make_unique<zwo::FilterWheel>(std::any_cast<EFW_SN>(id.id));
+    default:
+        return std::unique_ptr<FilterWheelBase>(new FilterWheelBase(CFWType::generic));
+    }
+}
+
+
+
+
 bool qhy::isSameID(const ID& a, const ID& b) {
 
     for (int i = 0; i < a.size(); ++i)
@@ -193,64 +209,6 @@ bool qhy::isFilterWheelConnected(ID id) {
 }
 
 
-/*qhy::Camera::Camera(ID id) {
-
-    m_info.id = id;
-    m_camera = OpenQHYCCD(m_info.id.data());
-
-    auto str = std::string(m_info.id.data());
-    m_name = str.substr(0, str.find_first_of('-'));
-
-    if (InitQHYCCD(m_camera) != QHYCCD_SUCCESS)
-        return;
-
-    SetQHYCCDStreamMode(m_camera, 0);
-    SetQHYCCDReadMode(m_camera, 0);
-    SetQHYCCDParam(m_camera, CONTROL_USBTRAFFIC, 30);
-    SetQHYCCDParam(m_camera, CAM_IGNOREOVERSCAN_INTERFACE, 1.0);
-
-    if (IsQHYCCDControlAvailable(m_camera, CONTROL_COOLER) == QHYCCD_SUCCESS) {
-        m_info.has_cooler = true;
-        SetQHYCCDParam(m_camera, CONTROL_MANULPWM, 0.0);
-    }
-
-    if (IsQHYCCDControlAvailable(m_camera, CONTROL_ID::CAM_IS_COLOR) == QHYCCD_SUCCESS) {
-        m_info.is_color = true;
-        SetQHYCCDDebayerOnOff(m_camera, true);
-    }
-
-    auto& i = m_info;
-    GetQHYCCDChipInfo(m_camera, &i.chip_width, &i.chip_height, &i.image_width, &i.image_height, &i.pixel_width, &i.pixel_height, &i.bpp);
-}
-
-uint32_t qhy::Camera::maxBinSupported() {
-
-    for (int i = 3; i >= 0; --i)
-        if (IsQHYCCDControlAvailable(camera(), CONTROL_ID(CAM_BIN1X1MODE + i)) == QHYCCD_SUCCESS)
-            return i + 1;
-    return 1;
-}
-
-void qhy::Camera::setBinMode(uint32_t bin) {
-
-    auto& i = m_info;
-    SetQHYCCDBinMode(camera(), bin, bin);
-    SetQHYCCDResolution(camera(), 0, 0, i.image_width / bin, i.image_height / bin);
-}
-
-bool qhy::Camera::getImageData(RawImage& img) {
-
-    uint32_t ch = (m_info.is_color) ? 3 : 1;
-    auto& i = m_info;
-
-    uint32_t sx = 0, sy = 0, w = 0, h = 0;
-    GetQHYCCDCurrentROI(camera(), &sx, &sy, &w, &h);
-
-    if (img.width() != w || img.height() != h || img.channels() != ch || uint32_t(img.bitdepth()) != i.bpp)
-        img = RawImage(w, h, ch, RawImage::Bitdepth(i.bpp));
-
-    return (GetQHYCCDSingleFrame(m_camera, &w, &h, &i.bpp, &ch, img.data()) == QHYCCD_SUCCESS);
-}*/
 
 
 qhy::Camera::Camera(ID id) : m_id(id), CameraBase(CameraType::qhy) {
@@ -378,13 +336,12 @@ bool qhy::Camera::getImageData(RawImage& img) {
 
     uint32_t sx = 0, sy = 0, w = 0, h = 0;
     GetQHYCCDCurrentROI(m_camera, &sx, &sy, &w, &h);
-
+    
     if (img.width() != w || img.height() != h || img.channels() != ch || uint32_t(img.bitdepth()) != i.bpp)
         img = RawImage(w, h, ch, RawImage::Bitdepth(i.bpp));
 
     return (GetQHYCCDSingleFrame(m_camera, &w, &h, &i.bpp, &ch, img.data()) == QHYCCD_SUCCESS);
 }
-
 
 
 qhy::FilterWheel::FilterWheel(ID id) : m_id(id), FilterWheelBase(CFWType::qhy) {
@@ -394,6 +351,12 @@ qhy::FilterWheel::FilterWheel(ID id) : m_id(id), FilterWheelBase(CFWType::qhy) {
     m_name = str.substr(0, 3) + " " + QString::number(int(GetQHYCCDParam(m_camera, CONTROL_CFWSLOTSNUM))).toStdString() + " - slot";
     m_slot_count = GetQHYCCDParam(m_camera, CONTROL_CFWSLOTSNUM);
     gotoSlot(0);
+}
+
+bool qhy::FilterWheel::isSame(const FilterWheelID& fid)const {
+    if (fid.type == m_type)
+        return qhy::isSameID(m_id, std::any_cast<qhy::ID>(fid.id));
+    return false;
 }
 
 void qhy::FilterWheel::gotoSlot(int num) {
@@ -634,648 +597,37 @@ bool zwo::Camera::getImageData(RawImage& img) {
 }
 
 
-/*zwo::Camera::Camera(ASI_SN sn) : m_serial_num(sn) {
-
-    int n = ASIGetNumOfConnectedCameras();
-    ASI_SN other_sn;
-
-    for (int i = 0; i < n; ++i) {
-        ASIGetCameraProperty(&m_info, i);
-        ASIOpenCamera(m_info.CameraID);
-        ASIGetSerialNumber(m_info.CameraID, &other_sn);
-        if (isSameID(sn, other_sn)) {
-            ASIInitCamera(m_info.CameraID);
-            break;
-        }
-    }
-}
-
-void zwo::Camera::setBinMode(uint32_t bin) {
-
-    int w = 0, h = 0, b = 1;
-    ASI_IMG_TYPE type;
-    ASIGetROIFormat(camera(), &w, &h, &b, &type);
-    ASISetROIFormat(camera(), m_info.MaxWidth / bin, m_info.MaxHeight / bin, bin, type);
-}
-
-uint32_t zwo::Camera::maxBinSupported()const {
-
-    for (int i = 0; i < 16; ++i)
-        if (m_info.SupportedBins[i] == 0)
-            return i;
-    return 1;
-}
-
-bool zwo::Camera::getImageData(RawImage& img) {
-
-    uint32_t ch = (m_info.IsColorCam) ? 3 : 1;
-    auto& i = m_info;
-
-    int w = 0, h = 0, b = 1;
-    ASI_IMG_TYPE type;
-    ASIGetROIFormat(camera(), &w, &h, &b, &type);
-
-    auto bd = (type == ASI_IMG_RAW16) ? RawImage::Bitdepth::_16bit : RawImage::Bitdepth::_8bit;
-    if (img.width() != w || img.height() != h || img.channels() != ch || img.bitdepth() != bd)
-        img = RawImage(w, h, ch, bd);
-
-    return (ASIGetDataAfterExp(i.CameraID, img.data(), img.memsize()) == ASI_ERROR_CODE::ASI_SUCCESS);
-}*/
-
-
-zwo::FilterWheel::FilterWheel(EFW_SN sn) {
+zwo::FilterWheel::FilterWheel(EFW_SN sn) : m_serial_num(sn), FilterWheelBase(CFWType::zwo) {
 
     int n = EFWGetNum();
     EFW_SN other_sn;
 
     for (int i = 0; i < n; ++i) {
-        EFWGetID(i, &m_info.ID);
-        EFWOpen(m_info.ID);
-        EFWGetSerialNumber(m_info.ID, &other_sn);
+        EFWGetID(i, &m_cfw_id);
+        EFWOpen(m_cfw_id);
+        EFWGetSerialNumber(m_cfw_id, &other_sn);
 
         if (zwo::isSameID(sn, other_sn)) {
-            EFWGetProperty(m_info.ID, &m_info);
-            EFWSetPosition(m_info.ID, 0);
+            EFW_INFO info;
+            EFWGetProperty(m_cfw_id, &info);
+            m_name = info.Name;
+            m_slot_count = info.slotNum;
+            EFWSetPosition(m_cfw_id, 0);
             break;
         }
     }
 }
 
+bool zwo::FilterWheel::isSame(const FilterWheelID& fid)const {
+    if (fid.type == m_type)
+        return zwo::isSameID(m_serial_num, std::any_cast<EFW_SN>(fid.id));
+    return false;
+}
+
 int zwo::FilterWheel::currentSlot()const { 
 
     int pos = 0;
-    EFWGetPosition(m_info.ID, &pos);
+    EFWGetPosition(m_cfw_id, &pos);
     return pos;
 }
 
-
-
-
-/*Camera::Camera(const CameraID& camera_id) : m_type(camera_id.type) {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        m_qhy_camera = std::make_unique<qhy::Camera>(std::any_cast<qhy::ID>(camera_id.id));
-        break;
-    case CameraType::zwo:
-        m_zwo_camera = std::make_unique<zwo::Camera>(std::any_cast<ASI_SN>(camera_id.id));
-        break;
-    default:
-        break;
-    }
-
-    this->setExposureLength_s(1);
-}
-
-bool Camera::isConnected()const {
-
-    switch (m_type) {
-    case CameraType::qhy: 
-        return qhy::isCameraConnected(m_qhy_camera->id());
-
-    case CameraType::zwo: 
-        return zwo::isCameraConnected(m_zwo_camera->id());
-    
-    default:
-        return false;
-    }
-}
-
-bool Camera::isSame(const CameraID& cid)const {
-
-    if (type() != cid.type)
-        return false;
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return (qhy::isSameID(m_qhy_camera->info().id, std::any_cast<qhy::ID>(cid.id)));
-
-    case CameraType::zwo:
-        return (zwo::isSameID(m_zwo_camera->id(), std::any_cast<ASI_SN>(cid.id)));
-
-    default:
-        return false;
-    }
-}
-
-std::string Camera::name()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->name();
-    case CameraType::zwo:
-        return m_zwo_camera->info().Name;
-    default:
-        return "";
-    }
-}
-
-bool Camera::isColor()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->info().is_color;
-    case CameraType::zwo:
-        return m_zwo_camera->info().IsColorCam;
-    default:
-        return 0;
-    }
-}
-
-uint32_t Camera::width()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->info().image_width;
-    case CameraType::zwo:
-        return m_zwo_camera->info().MaxWidth;
-    default:
-        return 0;
-    }
-}
-
-uint32_t Camera::height()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->info().image_height;
-    case CameraType::zwo:
-        return m_zwo_camera->info().MaxHeight;
-    default:
-        return 0;
-    }
-}
-
-double Camera::pixelWidth()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->info().pixel_width;
-    case CameraType::zwo:
-        return m_zwo_camera->info().PixelSize;
-    default:
-        return 0.0;
-    }
-}
-
-double Camera::pixelHeight()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->info().pixel_height;
-    case CameraType::zwo:
-        return m_zwo_camera->info().PixelSize;
-    default:
-        return 0.0;
-    }
-}
-
-uint32_t Camera::gain()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return GetQHYCCDParam(m_qhy_camera->camera(), CONTROL_GAIN);
-    case CameraType::zwo: {
-        long gain;
-        ASI_BOOL asi_bool = ASI_BOOL::ASI_TRUE;
-        ASIGetControlValue(m_zwo_camera->camera(), ASI_GAIN, &gain, &asi_bool);
-        return gain;
-    }
-    default:
-        return 0;
-    }
-}
-
-void Camera::setGain(uint32_t gain) {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        SetQHYCCDParam(m_qhy_camera->camera(), CONTROL_GAIN, gain);
-        return;
-    case CameraType::zwo:
-        ASISetControlValue(m_zwo_camera->camera(), ASI_GAIN, gain, ASI_BOOL::ASI_TRUE);
-        return;
-    }
-}
-
-uint32_t Camera::offset()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return GetQHYCCDParam(m_qhy_camera->camera(), CONTROL_OFFSET);
-    case CameraType::zwo: {
-        long offset;
-        ASI_BOOL asi_bool = ASI_BOOL::ASI_TRUE;
-        ASIGetControlValue(m_zwo_camera->camera(), ASI_OFFSET, &offset, &asi_bool);
-        return offset;
-    }
-    default:
-        return 0;
-    }
-}
-
-void Camera::setOffset(uint32_t offset) {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        SetQHYCCDParam(m_qhy_camera->camera(), CONTROL_OFFSET, offset);
-        return;
-    case CameraType::zwo:
-        ASISetControlValue(m_zwo_camera->camera(), ASI_OFFSET, offset, ASI_BOOL::ASI_TRUE);
-        return;
-    }
-}
-
-
-Range Camera::exposureLengthRange()const {
-
-    switch (m_type) {
-    case CameraType::qhy: {
-        double min, max, step;
-        GetQHYCCDParamMinMaxStep(m_qhy_camera->camera(), CONTROL_EXPOSURE, &min, &max, &step);
-        return Range(min, max);
-    }
-    case CameraType::zwo: {
-        return Range();// m_zwo_camera->info().IsColorCam;
-    }
-    default:
-        return Range();
-    }
-
-}
-
-Range Camera::gainRange()const {
-
-    switch (m_type) {
-    case CameraType::qhy: {
-        double min, max, step;
-        GetQHYCCDParamMinMaxStep(m_qhy_camera->camera(), CONTROL_GAIN, &min, &max, &step);
-        return Range(min, max);
-    }
-    case CameraType::zwo: {
-        return Range();// m_zwo_camera->info().IsColorCam;
-    }
-    default:
-        return Range();
-    }
-}
-
-Range Camera::offsetRange()const {
-
-    switch (m_type) {
-    case CameraType::qhy: {
-        double min, max, step;
-        GetQHYCCDParamMinMaxStep(m_qhy_camera->camera(), CONTROL_OFFSET, &min, &max, &step);
-        return Range(min, max);
-    }
-    case CameraType::zwo: {
-        return Range();// m_zwo_camera->info().IsColorCam;
-    }
-    default:
-        return Range();
-    }
-}
-
-
-
-double Camera::minimumExposureLength_s()const {
-
-    switch (m_type) {
-    case CameraType::qhy: {
-        double min, max, step;
-        GetQHYCCDParamMinMaxStep(m_qhy_camera->camera(), CONTROL_EXPOSURE, &min, &max, &step);
-        return min / 1'000'000;
-    }
-    case CameraType::zwo: {
-        return 0;// m_zwo_camera->info().IsColorCam;
-    }
-    default:
-        return 0;
-    }
-}
-
-double Camera::maximumExposureLength_s()const {
-
-    switch (m_type) {
-    case CameraType::qhy: {
-        double min, max, step;
-        GetQHYCCDParamMinMaxStep(m_qhy_camera->camera(), CONTROL_EXPOSURE, &min, &max, &step);
-        return max / 1'000'000;
-    }
-    case CameraType::zwo: {
-        int n = 0;
-        ASIGetNumOfControls(m_zwo_camera->camera(), &n);
-        ASI_CONTROL_CAPS caps;
-        for (int i = 0; i < n; ++i) {
-            ASIGetControlCaps(m_zwo_camera->camera(), i, &caps);
-            if (caps.ControlType == ASI_CONTROL_TYPE::ASI_EXPOSURE)
-                std::cout << caps.MinValue << " " << caps.MaxValue << "\n";
-        }
-        return 0;// m_zwo_camera->info().IsColorCam;
-    }
-    default:
-        return 0;
-    }
-}
-
-
-uint32_t Camera::exposureLength_ms()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return GetQHYCCDParam(m_qhy_camera->camera(), CONTROL_EXPOSURE) / 1'000;
-    case CameraType::zwo: {
-        long exposure = 0;
-        ASI_BOOL asi_bool = ASI_BOOL::ASI_TRUE;
-        ASIGetControlValue(m_zwo_camera->camera(), ASI_EXPOSURE, &exposure, &asi_bool);
-        return exposure / 1'000;
-    }
-    default:
-        return 0;
-    }
-}
-
-uint32_t Camera::exposureLength_s()const {
-    return (exposureLength_ms() / 1'000);
-}
-
-void Camera::setExposureLength_ms(uint32_t msec) {
-
-    uint32_t usec = 1'000 * msec;
-    switch (m_type) {
-    case CameraType::qhy:
-        SetQHYCCDParam(m_qhy_camera->camera(), CONTROL_EXPOSURE, usec);
-        return;
-    case CameraType::zwo:
-        ASISetControlValue(m_zwo_camera->camera(), ASI_EXPOSURE, usec, ASI_BOOL::ASI_TRUE);
-        return;
-    }
-}
-
-void Camera::setExposureLength_s(uint32_t sec) {
-    
-    setExposureLength_ms(sec * 1'000);
-}
-
-bool Camera::hasCooler()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->info().has_cooler;
-    case CameraType::zwo:
-        return m_zwo_camera->info().IsCoolerCam;
-    default:
-        return false;
-    }
-}
-
-float Camera::currentCoolerPower()const {
-
-    if (!hasCooler())
-        return 0;
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return 100.0 * GetQHYCCDParam(m_qhy_camera->camera(), CONTROL_ID::CONTROL_CURPWM) / 255.0;
-    case CameraType::zwo: {
-        long value = 0;
-        ASI_BOOL b = ASI_BOOL::ASI_TRUE;
-        ASIGetControlValue(m_zwo_camera->camera(), ASI_CONTROL_TYPE::ASI_COOLER_POWER_PERC, &value, &b);
-        return value / 10.0f;
-    }
-    default:
-        return 0.0f;
-    }
-}
-
-void Camera::setCoolerPower(float percentage) {
-
-    if (!hasCooler())
-        return;
-
-    switch (m_type) {
-    case CameraType::qhy:
-        SetQHYCCDParam(m_qhy_camera->camera(), CONTROL_ID::CONTROL_MANULPWM, percentage * 255.0 / 100.0);
-        break;
-    case CameraType::zwo: 
-        ASISetControlValue(m_zwo_camera->camera(), ASI_CONTROL_TYPE::ASI_COOLER_POWER_PERC, percentage, ASI_BOOL::ASI_TRUE);
-        break;
-    
-    default:
-        0;
-        //return 0.0f;
-    }
-}
-
-float Camera::currentTemperature()const {
-
-    if (!hasCooler())
-        return 0;
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return GetQHYCCDParam(m_qhy_camera->camera(), CONTROL_ID::CONTROL_CURTEMP);
-    case CameraType::zwo: {
-        long value;
-        ASI_BOOL b = ASI_BOOL::ASI_TRUE;
-        ASIGetControlValue(m_zwo_camera->camera(), ASI_CONTROL_TYPE::ASI_TEMPERATURE, &value, &b);
-        return value / 10.0f;
-    }
-    default:
-        return 0.0f;
-    }
-
-}
-
-void Camera::setCoolerTemperature(float celsius) {
-
-    if (!hasCooler())
-        return;
-
-    switch (m_type) {
-    case CameraType::qhy:
-        SetQHYCCDParam(m_qhy_camera->camera(), CONTROL_ID::CONTROL_COOLER, celsius);
-        return;
-    case CameraType::zwo:
-        ASISetControlValue(m_zwo_camera->camera(), ASI_CONTROL_TYPE::ASI_TARGET_TEMP, celsius, ASI_BOOL::ASI_TRUE);
-        return;
-    default:
-        return;
-    }
-}
-
-void Camera::setBinMode(BinMode bin_mode) {
-
-    uint32_t bm = uint32_t(bin_mode);
-
-    switch (m_type) {
-    case CameraType::qhy:
-        m_qhy_camera->setBinMode(bm);
-        //SetQHYCCDBinMode(m_qhy_camera->camera(), bm, bm);
-        return;
-    case CameraType::zwo:
-        m_zwo_camera->setBinMode(bm);
-        //ASISetBin
-        //ASISetControlValue(m_zwo_camera->camera(), ASI_CONTROL_TYPE::ASI_HARDWARE_BIN, bm, ASI_BOOL::ASI_TRUE);
-        return;
-    default:
-        return;
-    }
-}
-
-BinMode Camera::maxBinSupported()const {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return BinMode(m_qhy_camera->maxBinSupported());
-    case CameraType::zwo:
-        return BinMode(m_zwo_camera->maxBinSupported());
-    default:
-        return BinMode::_1x1;
-    }
-}
-
-bool Camera::startExposure() {
-
-    //bool start_thread = false;
-    switch (m_type) {
-    case CameraType::qhy:
-        return (ExpQHYCCDSingleFrame(m_qhy_camera->camera()) == QHYCCD_SUCCESS);
-        //break;
-    case CameraType::zwo:
-        return (ASIStartExposure(m_zwo_camera->camera(), ASI_FALSE) == ASI_SUCCESS);
-        //break;
-    default:
-        return false;
-    }
-
-    //if (start_thread) {
-        //m_stop_exposing = false;
-        /*QThread::create([this]() {
-            uint32_t exp_length = exposureLength_ms();
-            //auto interval = std::chrono::milliseconds(math::min<uint32_t>(1'000, exp_length));
-            auto interval = std::chrono::milliseconds((exp_length >= 1'000) ? 1'000 : 1);
-            auto start = std::chrono::steady_clock::now();
-            while (true) {
-                std::this_thread::sleep_for(interval);
-                uint32_t duration = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-                //outputs in range 0 to 100? decreases from '100' to '0' 
-                emit timeElapsed(duration);
-                if (duration >= exp_length)
-                    break;
-
-                if (m_stop_exposing) 
-                    return emit exposureCancelled();      
-            }
-            emit exposureFinished();
-            })->start();*/
-
-        //return true;
-    //}
-/*}
-
-void Camera::stopExposure() {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        CancelQHYCCDExposingAndReadout(m_qhy_camera->camera());
-        return;
-    case CameraType::zwo:
-        ASIStopExposure(m_zwo_camera->camera());
-        return;
-    }
-}
-
-bool Camera::getImageData(RawImage& img) {
-
-    switch (m_type) {
-    case CameraType::qhy:
-        return m_qhy_camera->getImageData(img);
-    case CameraType::zwo:
-        return m_zwo_camera->getImageData(img);
-    default:
-        return false;
-    }
-}*/
-
-
-
-
-FilterWheel::FilterWheel(FilterWheelID fid) : m_type(fid.type) {
-
-    switch (m_type) {
-    case CFWType::qhy:
-        m_qhy_fw = std::make_unique<qhy::FilterWheel>(std::any_cast<qhy::ID>(fid.id));
-        break;
-    case CFWType::zwo: {
-        m_zwo_fw = std::make_unique<zwo::FilterWheel>(std::any_cast<EFW_SN>(fid.id));
-        break;
-    }
-    default:
-        break;
-    }
-}
-
-bool FilterWheel::isConnected() {
-
-    switch (m_type) {
-    case CFWType::qhy:
-        return qhy::isFilterWheelConnected(m_qhy_fw->id());
-
-    case CFWType::zwo:
-        return zwo::isFilterWheelConnected(m_zwo_fw->id());
-
-    default:
-        return false;
-    }
-}
-
-bool FilterWheel::isSame(const FilterWheelID& fid)const {
-
-    switch (m_type) {
-    case CFWType::qhy:
-        return (qhy::isSameID(m_qhy_fw->id(), std::any_cast<qhy::ID>(fid.id)));
-
-    case CFWType::zwo:
-        return (zwo::isSameID(m_zwo_fw->id(), std::any_cast<EFW_SN>(fid.id)));
-
-    default:
-        return false;
-    }
-}
-
-std::string FilterWheel::name()const {
-
-    switch (m_type) {
-    case CFWType::qhy:
-        return m_qhy_fw->name();
-    case CFWType::zwo:
-        return m_zwo_fw->name();
-    default:
-        return "";
-    }
-}
-
-int FilterWheel::slotCount()const {
-
-    switch (m_type) {
-    case CFWType::qhy:
-        return m_qhy_fw->slotCount();// GetQHYCCDParam(m_qhy_camera, CONTROL_CFWSLOTSNUM);
-    case CFWType::zwo:
-        return m_zwo_fw->slotCount();
-    default:
-        return 0;
-    }
-}
-
-void FilterWheel::moveToSlot(int slot_num) {
-
-    switch (m_type) {
-    case CFWType::qhy:
-        return m_qhy_fw->gotoSlot(slot_num);
-    case CFWType::zwo:
-        return m_zwo_fw->gotoSlot(slot_num);
-    default:
-        return;
-    }
-}

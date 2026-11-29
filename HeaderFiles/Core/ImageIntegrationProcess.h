@@ -2,7 +2,7 @@
 #include "StarDetector.h"
 #include "ImageStacking.h"
 #include "ImageCalibration.h"
-#include "ImageGeometry.h"
+#include "HomographyTransform.h"
 
 
 bool changeToReadOnly(const std::filesystem::path& path) {
@@ -46,26 +46,12 @@ class ImageIntegrationProcess {
 	std::unique_ptr<ProcessSignals> m_ps = std::make_unique<ProcessSignals>();
 
 	StarDetector m_sd;
-
-	HomographyTransformation m_ht;
-
+	HomographyTransform m_ht;
 	ImageStacking m_is;
 
-	ISFVector m_paths;
-
-	ImageCalibrator m_ic;
-
-	bool m_generate_rejection_maps = false;
-
-	bool isLightsSameSize();
+	SFVector getStackingFiles(const PathVector& lights);
 
 public:
-	void setPaths(const PathVector& light_paths, const std::filesystem::path& dark, const std::filesystem::path& flat);
-
-	bool generateRejectionMaps()const { return m_generate_rejection_maps; }
-
-	void setGenerateRejectionMaps(bool generate = false) { m_generate_rejection_maps = generate; }
-
 	Interpolator& interpolator() { return m_ht.interpolator(); }
 
 	StarDetector& starDetector() { return m_sd; }
@@ -75,13 +61,11 @@ public:
 	ProcessSignals* processSignals()const { return m_ps.get(); }
 
 	void reset() {
-
-		m_ic.clearPaths();
 		m_sd = StarDetector();
 		m_is.reset();
-
+		m_ht = HomographyTransform();
 	}
 
-	Status integrateImages(Image32& out);
+	Status integrateImages(const ImageFiles& files, Image32& output);
 };
 

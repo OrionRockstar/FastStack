@@ -20,7 +20,7 @@ void ImageFile::resizeBuffer(std::streamsize size) {
 	if (size == this->streamsize())
 		return;
 
-	m_size = size;
+	m_size = math::min<uint16_t>(size, std::numeric_limits<uint16_t>::max());
 	m_stream_buffer = std::make_unique<char[]>(streamsize());
 	m_stream.rdbuf()->pubsetbuf(m_stream_buffer.get(), streamsize());
 }

@@ -6,14 +6,16 @@
 
 #include "Image.h"
 #include "HistogramTransformation.h"
-
+#include "HomographyTransform.h"
 #include "AutomaticBackgroundExtraction.h"
 #include "BilateralFilter.h"
 #include "AdaptiveStretch.h"
 #include "Sharpen.h"
 #include "Wavelet.h"
 
+#include "Star.h"
 #include "Statistics.h"
+#include "UtilityDialogs.h"
 
 #include "UndoCommand.h"
 #include "Cursors.h"
@@ -142,8 +144,8 @@ protected:
 	int m_dcols = 0;
 	int m_dchannels = 0;
 
-	const int m_min_factor_poll = -10;
-	const int m_max_factor_poll = 30;
+	const int m_min_factor_poll = -50;
+	const int m_max_factor_poll = 50;
 	int m_factor_poll = -4;
 
 	double m_factor = 1.0 / abs(m_factor_poll);//0.25;
@@ -163,8 +165,8 @@ protected:
 	std::unique_ptr<HistogramDialog> m_hist_dialog;
 
 	std::unique_ptr<StatisticsDialog> m_stats_dialog;
-	Statistics::StatsVector m_sv;
-	Statistics::StatsVector m_sv_clipped;
+	StatsVector m_sv;
+	StatsVector m_sv_clipped;
 
 	std::unique_ptr<Image3DDialog> m_img3D_dialog;
 
@@ -287,6 +289,7 @@ class PreviewWindow;
 template<typename T>
 class ImageWindow : public ImageWindowBase {
 
+	//rename to image
 	Image<T> m_source;
 
 	const ImageWindow<uint8_t>* m_mask = nullptr;
@@ -395,12 +398,7 @@ public:
 	void applyToSource(const P& obj, void (P::* apply)(Image<T>&)const) {
 
 		beforeApply(QString(typeid(obj).name()).mid(6));
-		//QApplication::setOverrideCursor(Qt::WaitCursor);
-		//m_workspace->enableChildren(false);
-		//m_command->saveState(QString(typeid(obj).name()).mid(6));
-		//m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
-		//m_toolbar->undoButton()->setEnabled(true);
-		//m_toolbar->redoButton()->setDisabled(true);
+
 		auto mask_apply = [this,&obj,apply]() {
 			Image<T> mod = Image<T>(m_source);
 			(obj.*apply)(mod);
@@ -417,22 +415,18 @@ public:
 		auto t = (maskEnabled() && this->maskExists()) ? QThread::create(mask_apply) : QThread::create([this, &obj, apply]() { (obj.*apply)(m_source); });
 		QSize old_size(m_source.cols(), m_source.rows());
 		connect(t, &QThread::finished, this, [this, old_size]() { onFinished(old_size); });
-		/*connect(t, &QThread::finished, this, [this]() {
-			QApplication::restoreOverrideCursor();
-			m_workspace->enableChildren(true);
-			m_compute_stf = true;
 
-			m_workspace->activateWindow();
-			m_sw_parent->setFocus();
+		t->start();
+	}
 
-			//resizeImageLabel();
-			displayImage();
+	void applyHomographyTransform(const HomographyTransform& ht, const HomographyMatrix& h) {
 
-			updateStatisticsDialog();
-			updateHistogramDialog();
+		beforeApply(QString(typeid(ht).name()).mid(6));
+		removeMask();
 
-			emit windowUpdated();
-			});*/
+		auto t = QThread::create(&HomographyTransform::apply<T>, &ht, std::ref(m_source), h);
+		QSize old_size(m_source.cols(), m_source.rows());
+		connect(t, &QThread::finished, this, [this, old_size]() { onFinished(old_size); });
 		t->start();
 	}
 
@@ -440,36 +434,12 @@ public:
 	void applyToSource_Geometry(const P& obj, void (P::* apply)(Image<T>&)const) {
 
 		beforeApply(QString(typeid(obj).name()).mid(6));
-		//QApplication::setOverrideCursor(Qt::WaitCursor);
-		//m_workspace->enableChildren(false);
-		//m_command->saveState(QString(typeid(obj).name()).mid(6));
-		//m_toolbar->undoButton()->setToolTip("Undo: " + m_command->undoProcess());
-		//m_toolbar->undoButton()->setEnabled(true);
-		//m_toolbar->redoButton()->setDisabled(true);
+		removeMask();
+
 		auto t = QThread::create(apply, &obj, std::ref(m_source));
-		//connect(t, &QThread::finished, this, std::bind(&ImageWindow<T>::onFinished, this, QSize(m_source.cols(), m_source.rows())));
 		QSize old_size(m_source.cols(), m_source.rows());
 		connect(t, &QThread::finished, this, [this, old_size]() { onFinished(old_size); });
-		/*connect(t, &QThread::finished, this, [this]() {
-			QApplication::restoreOverrideCursor();
-			m_workspace->enableChildren(true);
-			m_compute_stf = true;
-
-			m_workspace->activateWindow();
-			m_sw_parent->setFocus();
-
-			removeMask();
-			m_zoom_window.reset();
-			enableZoomWindowMode(m_enable_zoom_win);
-			zoom(0, 0);
-
-			updateStatisticsDialog();
-			updateHistogramDialog();
-
-			//for faststack toolbar(displays rows/cols/etc.)
-			emit m_workspace->subWindowActivated(m_sw_parent);
-			emit windowUpdated();
-			});*/
+		
 		t->start();
 	}
 
@@ -688,6 +658,44 @@ private:
 
 
 
+class ThreadStack : public QObject {
+	Q_OBJECT
+
+	std::vector<QThread*> m_stack;
+
+	void onThreadFinished() {
+
+		for (int i = 0; i < m_stack.size() - 1; ++i)
+			m_stack[i] = m_stack[i + 1];
+
+		m_stack.pop_back();
+		emit threadFinished();
+
+		if (m_stack.size() > 0)
+			m_stack[0]->start();
+	}
+
+public:
+	ThreadStack(QObject* parent = nullptr) : QObject(parent) {}
+
+	bool isEmpty()const { return m_stack.empty(); }
+
+signals:
+	void threadFinished();
+
+public:
+	template<typename Function, typename... Args>
+	void addThread(Function&& func, Args&&...args) {
+
+		auto t = QThread::create(func, args...);
+		m_stack.push_back(t);
+		connect(t, &QThread::finished, this, &ThreadStack::onThreadFinished);
+		if (m_stack.size() == 1)
+			t->start();
+	}
+};
+
+
 
 class PreviewWindowBase : public QWidget {
 	Q_OBJECT
@@ -720,6 +728,7 @@ protected:
 	QString m_process_type = "";
 
 	bool m_ingore_zoom_window = false;
+
 	QThread* m_thread = nullptr;
 
 public:
@@ -781,6 +790,7 @@ template<typename T>
 class PreviewWindow : public PreviewWindowBase {
 
 	const ImageWindow<T>* m_image_window = nullptr;
+	//rename to m_image?
 	Image<T> m_source;
 
 public:
@@ -858,10 +868,6 @@ public:
 
 		updateSource();
 		startThread(apply, obj, std::ref(m_source));
-		//lifetime issues when passing object as ref/ptr
-		//m_thread = QThread::create(apply, obj, std::ref(m_source));
-		//connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);
-		//m_thread->start();
 	}
 
 	void updatePreview(AdaptiveStretch as, AdaptiveStretch::CDFCurve& cdf);
@@ -870,7 +876,7 @@ public:
 
 	void updatePreview(BilateralFilter bf);
 
-	void updatePreview(NoiseReductionPreview& nrp, bool generate_result);
+	void updatePreview(NoiseReductionPreview& nrp);
 
 protected:
 	void displayImage();
@@ -880,9 +886,6 @@ private:
 
 	template<typename Function, typename... Args>
 	void startThread(Function&& function, Args&&...args) {
-
-		//if (m_thread)
-			//return QTimer::singleShot(100, [this, function = std::forward<Function>(function), ...args = std::forward<Args>(args)]() { startThread(function, args...); });
 
 		m_thread = QThread::create(function, args...);
 		connect(m_thread, &QThread::finished, this, &PreviewWindow<T>::onThreadFinished);

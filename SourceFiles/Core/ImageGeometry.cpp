@@ -32,7 +32,7 @@ void Rotation::apply(Image<T>& src)const {
 				double x_s = ((x - hc) * c - yx) + offsetx;
 				double y_s = ((x - hc) * s + yy) + offsety;
 
-				temp(x, y, ch) = Interpolator(m_interpolate).interpolatePixel(src, { x_s, y_s, ch });
+				temp(x, y, ch) = Interpolator(m_interpolate).interpolatePixel(src, { x_s, y_s }, ch);
 
 			}
 		}
@@ -365,7 +365,7 @@ void Resize::apply(Image<T>& src)const {
 			for (int x = 0; x < temp.cols(); ++x) {
 				double x_s = x * rx;
 
-				temp(x, y, ch) = Interpolator(m_type).interpolatePixel(src, { x_s, y_s, ch });
+				temp(x, y, ch) = Interpolator(m_type).interpolatePixel(src, { x_s, y_s }, ch);
 			}
 		}
 	}
@@ -393,50 +393,3 @@ void Crop::apply(Image<T>& src)const {
 template void Crop::apply(Image8&)const;
 template void Crop::apply(Image16&)const;
 template void Crop::apply(Image32&)const;
-
-
-void HomographyTransformation::transformCoord(double& x, double& y, const HomographyMatrix& h, Interpolator interp) {
-
-	double yx = y * h(0, 1);
-	double yy = y * h(1, 1);
-	double yz = y * h(2, 1);
-
-	double x_s = x * h(0, 0) + yx + h(0, 2);
-	double y_s = x * h(1, 0) + yy + h(1, 2);
-	double zed = x * h(2, 0) + yz + h(2, 2);
-
-	x = x_s / zed;
-	y = y_s / zed;
-}
-
-template<typename T>
-void HomographyTransformation::apply(Image<T>& src)const {
-
-	Image<T> temp(src.rows(), src.cols(), src.channels());
-
-	Matrix inverse = m_homography.inverse();
-
-	for (uint32_t ch = 0; ch < src.channels(); ++ch) {
-#pragma omp parallel for
-		for (int y = 0; y < src.rows(); ++y) {
-
-			double yx = y * m_homography(0, 1) + m_homography(0, 2);
-			double yy = y * m_homography(1, 1) + m_homography(1, 2);
-			double yz = y * m_homography(2, 1) + m_homography(2, 2);
-
-			for (int x = 0; x < src.cols(); ++x) {
-				double x_s = x * m_homography(0, 0) + yx;
-				double y_s = x * m_homography(1, 0) + yy;
-				double z = x * m_homography(2, 0) + yz;
-
-				temp(x, y, ch) = m_interpolator.interpolatePixel(src, { x_s / z, y_s / z, ch });
-			}
-		}
-	}
-
-	temp.moveTo(src);
-}
-template void HomographyTransformation::apply(Image8&)const;
-template void HomographyTransformation::apply(Image16&)const;
-template void HomographyTransformation::apply(Image32&)const;
-

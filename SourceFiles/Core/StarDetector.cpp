@@ -58,6 +58,38 @@ T localMean(const Image<T>& img, const Star& star, bool circular, int im, int om
 }
 
 template<typename T>
+float localMean(const Image<T>& img, const Star& star, int im, int om) {
+
+    float xc = star.xc;
+    float yc = star.yc;
+
+    double sum = 0;
+    int c = 0;
+
+    int rix = im * star.radius_x;
+    int riy = im * star.radius_y;
+    int rox = om * star.radius_x;
+    int roy = om * star.radius_y;
+
+    int ilx = 2 * rix + 1;
+    int ily = 2 * riy + 1;
+
+    QRect rect(xc - rix, yc - riy, ilx, ily);
+
+    for (int y = yc - roy; y <= int(yc + roy); ++y) {
+        for (int x = xc - rox; x <= int(xc + rox); ++x) {
+            if (!rect.contains({ x,y }) && img.isInBounds(x, y)) {
+                sum += img(x, y);
+                c++;
+            }
+        }
+    }
+   
+
+    return (sum / c) / Pixel<T>::max();
+}
+
+template<typename T>
 std::vector<T> localBackground(const Image<T>& img, const Star& star, bool circular, int im, int om = 3) {
 
     float xc = star.xc;
@@ -138,7 +170,7 @@ T starMean(const Image<T>& img, const Star& star) {
 }
 
 template<typename T>
-T starStdDev(const Image<T>& img, const Star& star) {
+float starStdDev(const Image<T>& img, const Star& star) {
 
     int xc = star.xc;
     int yc = star.yc;
@@ -157,7 +189,7 @@ T starStdDev(const Image<T>& img, const Star& star) {
         }
     }
 
-    float mean = Pixel<float>::toType(T(sum / c));
+    float mean = (sum / c) / Pixel<T>::max();
 
     double d, var = 0;
     for (int y = yc - ry; y <= int(yc + ry); ++y) {
@@ -169,7 +201,7 @@ T starStdDev(const Image<T>& img, const Star& star) {
         }
     }
 
-    return Pixel<T>::toType(sqrt(var / c));
+    return sqrtf(var / c);
 }
 
 
@@ -304,7 +336,7 @@ bool StarDetector::moffatFit(const Image<T>& orig, const Image<T>& conv, const S
     if (c[4] < e || c[5] < e)
         return false;
 
-    psf = PSF(std::array<double, 6>({ c[0],c[1],c[2],c[3],c[4],c[5] }), orig, b, PSF::Type::moffat, m_beta);
+    psf = PSF({ c[0],c[1],c[2],c[3],c[4],c[5] }, orig, b, PSF::Type::moffat, m_beta);
 
     return psf.isValid();
 }
@@ -317,8 +349,8 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
 
     for (int i = 0; i < 5; ++i) {
 
-        //make background range 1 to 4?
-        std::vector<T> bg = localBackground(orig, star, false, 1, 4);
+        std::vector<T> bg = localBackground(orig, star, true, 1, 4);
+
         if (bg.size() < 13)
             return false;
 
@@ -326,10 +358,7 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
         T s = 1.4826 * math::mad(bg, b); 
         T t = Pixel<T>::toType(math::clip(Pixel<float>::toType(b) + Pixel<float>::toType(s)));
 
-        if (i == 0 && starMean(orig, star) < 0.7 * Pixel<T>::max())
-            star.radius_x = star.radius_y = 2;
-
-        PSF _psf = psf;
+        PSF _psf;// = psf;
         switch (m_psf_type) {
         case PSF::Type::gaussian:
             if (!gaussianFit(orig, conv, star, _psf, b, t))
@@ -343,24 +372,31 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
             return false;
         }
 
-        //lower threshold can lead to by inital centroid guess
         //unstable fitting filtering
         float d = (i > 2) ? 2.0 : 4.0;
         if (i > 1 && (abs(star.xc - _psf.xc) > d || abs(star.yc - _psf.yc) > d))
             return false;
 
-        if (std::isnan(_psf.rmse) || std::isinf(_psf.rmse))
-            return false;
+        //test?!
+        //if (i > 3 && _psf.hfd > psf.hfd)
+            //return false;
 
-        if (_psf.rmse < old_rmse) {
-            star = Star(psf = _psf);
+        //if (_psf.roundness < 0.1)
+            //return false;
+        star = Star(_psf);
+
+        if (_psf.rmse < psf.rmse) {
+            psf = _psf;
+            //star = Star(psf = _psf);
             sigma = Pixel<float>::toType(s);
         }
-
-        if (i > 2 && abs(old_rmse - _psf.rmse) < 0.005)
+        else 
             break;
 
-        old_rmse = _psf.rmse;
+        //if (i > 2 && abs(old_rmse - _psf.rmse) < 0.005)
+            //break;
+
+        //old_rmse = _psf.rmse;
     }
 
     if (psf.roundness <= roundness())
@@ -372,24 +408,34 @@ bool StarDetector::psfFit(const Image<T>& orig, const Image<T>& conv, Star& star
     if (psf.rmse > 0.35)
         return false;
     
-    int v = (m_psf_type == PSF::Type::gaussian) ? 4 : 4;
-    if (star.avgRadius() > v && psf.sharpness() < 0.2)
+    //int v = (m_psf_type == PSF::Type::gaussian) ? 4 : 4;
+    //if (star.avgRadius() > 5 && psf.sharpness() < 0.25)
+        //return false;
+    //
+
+    float s = psf.sharpness();
+    if (0.0 <= s && s <= 1.0)
+        0;
+    else if (s > 1 && psf.fwhm() > 2)
+        0;
+    else
+        return false;
+        
+    if (star.maxRadius() > 9 && s < 0.25)
         return false;
 
-    //float fwhm = math::max(psf.fwhmx, psf.fwhmy);
-    //if (psf.peak < 0.7 && fwhm > 4 && psf.peak / fwhm < 0.015)
+    //if (!(0.0 <= s && s <= 1.0))
+        //return false;
+
+    //if (star.avgRadius() > 5 && s < 0.25)
         //return false;
 
     if (psf.mean() < psf.B + sigma)
         return false;
 
-    if (psf.peak < psf.B + 3 * sigma || psf.A < psf.B - sigma)
+    if (psf.peak < psf.B + 3 * sigma || psf.A < psf.B + 3 * sigma)
         return false;
 
-    float s = psf.sharpness();
-    if (!(0.0 <= s && s <= 1.0))
-        return false;
-    
     return true;
 }
 
@@ -425,6 +471,8 @@ PSF computeMeanPSF(const PSFVector& stars) {
     return mean;
 }
 
+
+//missing obvious stars on qual test images
 template<typename T>
 void StarDetector::detectStars(const Image<T>& gray, StarVector& star_vector, PSFVector& psf_vector) {
 
@@ -439,57 +487,60 @@ void StarDetector::detectStars(const Image<T>& gray, StarVector& star_vector, PS
 
     GaussianFilter(m_sigma).apply(conv);
 
-    Threads threads;
-    threads.run([&, t, sigma](int start, int end) {
+    std::mutex mutex;
+    
+    Threads::run([&, t, sigma](uint32_t start, uint32_t end) {
 
         float ks = m_K * Pixel<float>::toType(sigma);
         int sr = 2;//search_radius
         int star_rad = 3;//7px diameter
         StarVector sv;
-        sv.reserve(math::max(int(star_vector.capacity() / threads.threadCount()), 200));
+        sv.reserve(math::max(int(star_vector.capacity() / std::thread::hardware_concurrency()), 200));
         Point old_max_pos;
 
         for (int y = start; y < end; ++y) {
             for (int x = 0; x < conv.cols(); ++x) {
 
                 if (gray(x, y) > t) {
+                    Star star(x, y, star_rad);
                     T max = t;
                     Point max_pos(x, y);
-                    Star star(x, y, star_rad);
 
-                    for (int iter = 0; iter < 2; ++iter) {
-                        for (int j = y - sr; j <= y + sr; ++j) {
-                            for (int i = x - sr; i <= x + sr; ++i) {
-                                if (gray.isInBounds(i, j)) {
-                                    if (gray(i, j) > max) {
-                                        max = conv(i, j);
-                                        max_pos = { i, j };
-                                        star = Star(i, j, star_rad);
-                                    }
+                    //for (int iter = 0; iter < 2; ++iter) {
+                    for (int j = y - sr; j <= y + sr; ++j) {
+                        for (int i = x - sr; i <= x + sr; ++i) {
+                            if (gray.isInBounds(i, j)) {
+                                if (gray(i, j) > max) {
+                                    max = gray(i, j);
+                                    max_pos = { i, j };
+                                    star = Star(i, j, star_rad);
                                 }
-                                else
-                                    goto newstar;
                             }
+                            else
+                                goto newstar;
                         }
                     }
+                    //}
 
                     if (max_pos == old_max_pos)
                         goto newstar;
 
                     old_max_pos = max_pos;
-
+                    
                     for (const auto& s : sv)
                         if (math::distancef(s.xc, s.yc, star.xc, star.yc) < s.avgRadius())
                             goto newstar;
 
                     //ensures max is suffeciently above local background(incase local background is above threshold)
-                    //may not need //orig smult was 3 & 5
                     //change to 1 & 3?
-                    if (Pixel<float>::toType(max) < math::clipf(Pixel<float>::toType(localMean(gray, star,false, 2, 4)) + ks))
+                    //if (Pixel<float>::toType(max) < math::clipf(Pixel<float>::toType(localMean(gray, star,false, 2, 4)) + ks))
+                    if (Pixel<float>::toType(max) < math::clipf(localMean(gray, star, 2, 4) + ks))
                         goto newstar;
 
-                    //filters out "large", flat regions above t 
-                    if (Pixel<float>::toType(starStdDev(gray, star)) < 0.005f)
+                    //filters out "large", flat regions above t
+                    //has the potenial to filter out low profile stars
+                    //if (Pixel<float>::toType(starStdDev(gray, star)) < 0.005f)
+                    if (starStdDev(gray, star) < 0.0005f)
                         goto newstar;
 
                     PSF psf;
@@ -498,15 +549,19 @@ void StarDetector::detectStars(const Image<T>& gray, StarVector& star_vector, PS
 
                     float ar = star.avgRadius();
                     for (const auto& s : sv)
-                        if (math::distancef(s.xc, s.yc, star.xc, star.yc) < math::max(s.avgRadius(), ar))
-                            goto newstar;
+                        if (math::distancef(s.xc, s.yc, star.xc, star.yc) < math::max(s.avgRadius(), ar)) {
+                            if (star.rmse < s.rmse)
+                                break;
+                            else
+                                goto newstar;
+                        }
 
                     sv.emplace_back(star);
 
-                    threads.mutex.lock();
+                    mutex.lock();
                     star_vector.emplace_back(star);
                     psf_vector.emplace_back(psf);
-                    threads.mutex.unlock();
+                    mutex.unlock();
                 }
                 newstar : 0;
             }
@@ -520,18 +575,28 @@ void StarDetector::detectStars(const Image<T>& gray, StarVector& star_vector, PS
     };
 
     //removes duplicate stars
+    //auto tp = getTimePoint();
     for (int i = 0; i < star_vector.size(); ++i) {
         auto& cs = star_vector[i];
         float csr = cs.avgRadius();
         for (int j = i + 1; j < star_vector.size(); ++j) {
             auto& s = star_vector[j];
             if (math::distancef(cs.xc, cs.yc, s.xc, s.yc) < math::max(s.avgRadius(), csr)) {
-                erase_element(star_vector, j);
-                erase_element(psf_vector, j);
+                if (s.rmse >= cs.rmse) {
+                    erase_element(star_vector, j);
+                    erase_element(psf_vector, j);
+                }
+                else {
+                    erase_element(star_vector, i);
+                    erase_element(psf_vector, i);
+                }
+                i--;
                 break;
             }
         }
     }
+    //displayTimeDuration(tp);
+
 
     star_vector.shrink_to_fit();
     psf_vector.shrink_to_fit();

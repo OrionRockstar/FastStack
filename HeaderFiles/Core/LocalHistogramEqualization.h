@@ -1,11 +1,11 @@
 #pragma once
 #include "Image.h"
 #include "Histogram.h"
-#include "ProcessDialog.h"
+#include "ProcessSignals.h"
 
 class LocalHistogramEqualization {
 
-	std::unique_ptr<ProgressSignals> m_ps =  std::make_unique<ProgressSignals>();
+	std::unique_ptr<ProcessSignals> m_ps =  std::make_unique<ProcessSignals>();
 
 	int m_kernel_radius = 64;
 	float m_contrast_limit = 2.0;
@@ -71,11 +71,11 @@ private:
 	};
 
 public:
-	ProgressSignals* progressSignals()const { return m_ps.get(); }
+	ProcessSignals* processSignals()const { return m_ps.get(); }
 
 	int kernelRadius()const { return m_kernel_radius; }
 
-	void setKernelRadius(int kernel_radius) { m_kernel_radius = kernel_radius; }
+	void setKernelRadius(int kernel_radius) { math::max(m_kernel_radius = kernel_radius, 1); }
 
 	float contrastLimit()const { return m_contrast_limit; }
 

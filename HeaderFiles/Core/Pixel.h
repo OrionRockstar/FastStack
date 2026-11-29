@@ -1,6 +1,8 @@
 #pragma once
+
 template<typename T>
 class Pixel {
+	Pixel() = delete;
 };
 
 template<>

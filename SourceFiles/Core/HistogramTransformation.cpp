@@ -97,7 +97,7 @@ float HT::transformPixel(Component component, float pixel)const {
 	return (*this)[component].transformPixel(pixel);
 }
 
-Histogram HT::transformHistogram(Component component, const Histogram& histogram) {
+Histogram HT::transformHistogram(Component component, const Histogram& histogram)const {
 
 	if ((*this)[component].isIdentity())
 		return histogram;

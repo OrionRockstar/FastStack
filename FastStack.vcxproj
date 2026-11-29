@@ -30,13 +30,13 @@
     <Import Project="$(QtMsBuild)\qt_defaults.props" />
   </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
-    <QtModules>core;gui;widgets;charts;datavisualization</QtModules>
-    <QtInstall>6.9.1_msvc2022_64</QtInstall>
+    <QtModules>core;gui;widgets;svg;charts;datavisualization</QtModules>
+    <QtInstall>6.11.3_msvc2022_64</QtInstall>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
-    <QtModules>core;gui;widgets;charts;datavisualization</QtModules>
+    <QtModules>core;gui;widgets;svg;charts;datavisualization</QtModules>
     <QMakeCodeLines>$(QMakeCodeLines)</QMakeCodeLines>
-    <QtInstall>6.9.1_msvc2022_64</QtInstall>
+    <QtInstall>6.11.2_msvc2022_64</QtInstall>
   </PropertyGroup>
   <Target Name="QtMsBuildNotFound" BeforeTargets="CustomBuild;ClCompile" Condition="!Exists('$(QtMsBuild)\qt.targets') or !Exists('$(QtMsBuild)\qt.props')">
     <Message Importance="High" Text="QtMsBuild: could not locate qt.targets, qt.props; project may not build correctly." />
@@ -122,6 +122,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="SourceFiles\Core\HomographyTransform.cpp" />
+    <ClCompile Include="SourceFiles\Gui\EdgeDetectionDialog.cpp" />
+    <ClCompile Include="SourceFiles\Gui\CurveScene.cpp" />
     <ClCompile Include="ImageCaptureDialog.cpp" />
     <ClCompile Include="SourceFiles\Core\RawImage.cpp" />
     <ClCompile Include="SourceFiles\Gui\MainWindow.cpp" />
@@ -146,7 +149,7 @@
     <ClCompile Include="SourceFiles\Gui\SCNRDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\LRGBCombinationDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\ChannelCombinationDialog.cpp" />
-    <ClCompile Include="ImageWindowMenu.cpp" />
+    <ClCompile Include="SourceFiles\Gui\ImageWindowMenu.cpp" />
     <ClCompile Include="SourceFiles\Gui\RangeMaskDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\GaussianFilterDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\ColorSaturationDialog.cpp" />
@@ -175,7 +178,6 @@
       <DynamicSource Condition="'$(Configuration)|$(Platform)'=='Release|x64'">input</DynamicSource>
       <QtMocFileName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">%(Filename).moc</QtMocFileName>
     </ClCompile>
-    <ClCompile Include="SourceFiles\CurveInterpolation.cpp" />
     <ClCompile Include="SourceFiles\Core\CurvesTransformation.cpp" />
     <ClCompile Include="SourceFiles\Core\Drizzle.cpp" />
     <ClCompile Include="SourceFiles\Gui\ToolBar.cpp" />
@@ -184,7 +186,7 @@
     <ClCompile Include="SourceFiles\ImageFileReader.cpp" />
     <ClCompile Include="SourceFiles\Core\ImageGeometry.cpp" />
     <ClCompile Include="SourceFiles\Gui\ImageGeometryDialogs.cpp" />
-    <ClCompile Include="SourceFiles\ImageIntegrationProcess.cpp" />
+    <ClCompile Include="SourceFiles\Core\ImageIntegrationProcess.cpp" />
     <ClCompile Include="SourceFiles\Core\ImageStacking.cpp" />
     <ClCompile Include="SourceFiles\Gui\ImageStackingDialog.cpp" />
     <ClCompile Include="SourceFiles\Core\LocalHistogramEqualization.cpp">
@@ -199,7 +201,7 @@
     <ClCompile Include="SourceFiles\Core\HistogramTransformation.cpp" />
     <ClCompile Include="SourceFiles\Core\Homography.cpp" />
     <ClCompile Include="SourceFiles\Core\Image.cpp" />
-    <ClCompile Include="SourceFiles\ImageWindow.cpp" />
+    <ClCompile Include="SourceFiles\Gui\ImageWindow.cpp" />
     <ClCompile Include="SourceFiles\Core\Matrix.cpp" />
     <ClCompile Include="SourceFiles\Core\MorphologicalTransformation.cpp" />
     <ClCompile Include="pch.cpp">
@@ -212,7 +214,7 @@
     <ClCompile Include="SourceFiles\Core\StarDetector.cpp" />
     <ClCompile Include="SourceFiles\Core\StarMask.cpp" />
     <ClCompile Include="SourceFiles\Core\StarMatching.cpp" />
-    <ClCompile Include="SourceFiles\Gui\Statistics.cpp" />
+    <ClCompile Include="SourceFiles\Core\Statistics.cpp" />
     <ClCompile Include="SourceFiles\TIFF.cpp" />
     <ClCompile Include="ProcessDialog.cpp" />
     <ClCompile Include="SourceFiles\Core\Wavelet.cpp" />
@@ -220,10 +222,15 @@
     <ClCompile Include="SourceFiles\Gui\StarMaskDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\WaveletLayersDialog.cpp" />
     <ClCompile Include="SourceFiles\Gui\SpecializedWidgets.cpp" />
+    <ClCompile Include="SourceFiles\Gui\UtilityDialogs.cpp" />
+    <QtMoc Include="HeaderFiles\Gui\UtilityDialogs.h" />
     <QtRcc Include="FastStack.qrc" />
     <QtUic Include="FastStack.ui" />
     <ClInclude Include="Camera.h" />
-    <ClInclude Include="Cursors.h" />
+    <ClInclude Include="HeaderFiles\Core\Utilities.h" />
+    <ClInclude Include="HeaderFiles\Gui\EdgeDetectionDialog.h" />
+    <ClInclude Include="HeaderFiles\Gui\Cursors.h" />
+    <QtMoc Include="HeaderFiles\Gui\CurveScene.h" />
     <ClInclude Include="FastStack.h" />
     <ClCompile Include="FastStack.cpp" />
     <ClCompile Include="main.cpp" />
@@ -251,6 +258,7 @@
     <ClInclude Include="HeaderFiles\Core\Pixel.h" />
     <QtMoc Include="HeaderFiles\Gui\MainWindow.h" />
     <ClInclude Include="HeaderFiles\Core\RawImage.h" />
+    <ClInclude Include="HeaderFiles\Core\HomographyTransform.h" />
     <ClInclude Include="resource.h" />
     <QtMoc Include="HeaderFiles\Gui\RangeMaskDialog.h" />
     <QtMoc Include="HeaderFiles\Gui\Workspace.h" />
@@ -272,7 +280,6 @@
     <ClInclude Include="HeaderFiles\Bitmap.h" />
     <ClInclude Include="HeaderFiles\Core\ChannelCombination.h" />
     <ClInclude Include="HeaderFiles\Core\ColorSaturation.h" />
-    <QtMoc Include="HeaderFiles\CurveInterpolation.h" />
     <ClInclude Include="HeaderFiles\Core\CurvesTransformation.h" />
     <ClInclude Include="HeaderFiles\Core\Drizzle.h" />
     <QtMoc Include="HeaderFiles\Gui\MenuBar.h" />
@@ -298,8 +305,8 @@
     <ClInclude Include="HeaderFiles\ImageFileReader.h" />
     <ClInclude Include="HeaderFiles\Core\ImageGeometry.h" />
     <ClInclude Include="HeaderFiles\Gui\ImageGeometryDialogs.h" />
-    <ClInclude Include="HeaderFiles\ImageIntegrationProcess.h" />
-    <QtMoc Include="HeaderFiles\ImageWindow.h" />
+    <ClInclude Include="HeaderFiles\Core\ImageIntegrationProcess.h" />
+    <QtMoc Include="HeaderFiles\Gui\ImageWindow.h" />
     <ClInclude Include="HeaderFiles\Core\ImageStacking.h" />
     <QtMoc Include="HeaderFiles\Gui\ImageStackingDialog.h" />
     <ClInclude Include="HeaderFiles\Core\Interpolator.h" />
@@ -312,7 +319,7 @@
     <QtMoc Include="HeaderFiles\Gui\HistogramTransformationDialog.h" />
     <ClInclude Include="HeaderFiles\Gui\MorphologicalTransformationDialog.h" />
     <QtMoc Include="HeaderFiles\Gui\LocalHistogramEqualizationDialog.h" />
-    <QtMoc Include="ImageWindowMenu.h" />
+    <QtMoc Include="HeaderFiles\Gui\ImageWindowMenu.h" />
     <ClInclude Include="HeaderFiles\Gui\LRGBCombinationDialog.h" />
     <QtMoc Include="HeaderFiles\MediaPlayerDialog.h" />
     <QtMoc Include="HeaderFiles\Gui\HistogramView.h" />
@@ -327,7 +334,7 @@
     <ClInclude Include="HeaderFiles\Core\StarDetector.h" />
     <ClInclude Include="HeaderFiles\Core\StarMask.h" />
     <ClInclude Include="HeaderFiles\Core\StarMatching.h" />
-    <QtMoc Include="HeaderFiles\Gui\Statistics.h" />
+    <ClInclude Include="HeaderFiles\Core\Statistics.h" />
     <ClInclude Include="HeaderFiles\TIFF.h" />
     <QtMoc Include="ProcessDialog.h" />
     <ClInclude Include="HeaderFiles\Core\Wavelet.h" />

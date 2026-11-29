@@ -2,6 +2,7 @@
 #include <vector>
 #include <iostream>
 #include <assert.h>
+#include "Maths.h"
 
 class Matrix {
 
@@ -188,10 +189,7 @@ public:
         if (row >= rows())
             return;
 
-        int size = (list.size() < cols()) ? list.size() : cols();
-
-        for (int i = 0; i < size; ++i)
-            (*this)(row, i) = *(list.begin() + i);
+        memcpy(&(*this)(row, 0), list.data(), sizeof(double) * math::min<int>(list.size(), cols()));
     }
 
 private:

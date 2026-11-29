@@ -139,15 +139,16 @@ private:
 
 		return w;
 	}
-
+	
+	//static float nearestNeighbor(const Image<T>& img, const PointF& p, int ch)
 	template <typename T>
-	static float nearestNeighbor(const Image<T>& img, const ImagePointD& p) {
+	static float nearestNeighbor(const Image<T>& img, const PointF& p, int ch) {
 
-		return img.at(p.x() + 0.5, p.y() + 0.5, p.channel());
+		return img.at(p.x() + 0.5, p.y() + 0.5, ch);
 	}
 
 	template <typename T>
-	static float Bilinear(const Image<T>& img, const ImagePointD& p) {
+	static float Bilinear(const Image<T>& img, const PointF& p, int ch) {
 
 		int x_f = (int)floor(p.x());
 		float dx = p.x() - x_f;
@@ -157,17 +158,17 @@ private:
 		if (!isBetween(x_f, 0, img.cols() - 1) || !isBetween(y_f, 0, img.rows() - 1)) {
 			x_f += dx + .5;
 			y_f += dy + .5;
-			return img.at(x_f, y_f, p.channel());
+			return img.at(x_f, y_f, ch);
 		}
 
-		float r1 = img(x_f, y_f, p.channel()) * (1 - dx) + img(x_f + 1, y_f, p.channel()) * dx;
-		float r2 = img(x_f, y_f + 1, p.channel()) * (1 - dx) + img(x_f + 1, y_f + 1, p.channel()) * dx;
+		float r1 = img(x_f, y_f, ch) * (1 - dx) + img(x_f + 1, y_f, ch) * dx;
+		float r2 = img(x_f, y_f + 1, ch) * (1 - dx) + img(x_f + 1, y_f + 1, ch) * dx;
 
 		return r1 * (1 - dy) + r2 * dy;
 	}
 
 	template <typename T>
-	float bicubicSpline(const Image<T>& img, const ImagePointD& p)const {
+	float bicubicSpline(const Image<T>& img, const PointF& p, int ch)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -177,7 +178,7 @@ private:
 		if (!isBetween(x_f, 0, img.cols() - 2) || !isBetween(y_f, 0, img.rows() - 2)) {
 			x_f += dx + .5;
 			y_f += dy + .5;
-			return img.at(x_f, y_f, p.channel());
+			return img.at(x_f, y_f, ch);
 		}
 
 		std::array<float, 4> vecx;
@@ -204,19 +205,19 @@ private:
 		std::array<float, 4> resxv;
 
 		y_f--;
-		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 
 		return interpolatePixel(resxv, vecy);
 	}
 
 	template <typename T>
-	float bicubicBSpline(const Image<T>& img, const ImagePointD& p)const {
+	float bicubicBSpline(const Image<T>& img, const PointF& p, int ch)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -226,7 +227,7 @@ private:
 		if (!isBetween(x_f, 0, img.cols() - 2) || !isBetween(y_f, 0, img.rows() - 2)) {
 			x_f += dx + .5;
 			y_f += dy + .5;
-			return img.at(x_f, y_f, p.channel());
+			return img.at(x_f, y_f, ch);
 		}
 
 		double rdxm1 = R(-1 - dx);
@@ -239,29 +240,29 @@ private:
 		double rdyp1 = R(1 - dy);
 		double rdyp2 = R(2 - dy);
 
-		return img(x_f - 1, y_f - 1) * rdxm1 * rdym1 +
-			img(x_f, y_f - 1) * rdx * rdym1 +
-			img(x_f + 1, y_f - 1) * rdxp1 * rdym1 +
-			img(x_f + 2, y_f - 1) * rdxp2 * rdym1 +
+		return img(x_f - 1, y_f - 1, ch) * rdxm1 * rdym1 +
+			img(x_f, y_f - 1, ch) * rdx * rdym1 +
+			img(x_f + 1, y_f - 1, ch) * rdxp1 * rdym1 +
+			img(x_f + 2, y_f - 1, ch) * rdxp2 * rdym1 +
 
-			img(x_f - 1, y_f) * rdxm1 * rdy +
-			img(x_f, y_f) * rdx * rdy +
-			img(x_f + 1, y_f) * rdxp1 * rdy +
-			img(x_f + 2, y_f) * rdxp2 * rdy +
+			img(x_f - 1, y_f, ch) * rdxm1 * rdy +
+			img(x_f, y_f, ch) * rdx * rdy +
+			img(x_f + 1, y_f, ch) * rdxp1 * rdy +
+			img(x_f + 2, y_f, ch) * rdxp2 * rdy +
 
-			img(x_f - 1, y_f + 1) * rdxm1 * rdyp1 +
-			img(x_f, y_f + 1) * rdx * rdyp1 +
-			img(x_f + 1, y_f + 1) * rdxp1 * rdyp1 +
-			img(x_f + 2, y_f + 1) * rdxp2 * rdyp1 +
+			img(x_f - 1, y_f + 1, ch) * rdxm1 * rdyp1 +
+			img(x_f, y_f + 1, ch) * rdx * rdyp1 +
+			img(x_f + 1, y_f + 1, ch) * rdxp1 * rdyp1 +
+			img(x_f + 2, y_f + 1, ch) * rdxp2 * rdyp1 +
 
-			img(x_f - 1, y_f + 2) * rdxm1 * rdyp2 +
-			img(x_f, y_f + 2) * rdx * rdyp2 +
-			img(x_f + 1, y_f + 2) * rdxp1 * rdyp2 +
-			img(x_f + 2, y_f + 2) * rdxp2 * rdyp2;
+			img(x_f - 1, y_f + 2, ch) * rdxm1 * rdyp2 +
+			img(x_f, y_f + 2, ch) * rdx * rdyp2 +
+			img(x_f + 1, y_f + 2, ch) * rdxp1 * rdyp2 +
+			img(x_f + 2, y_f + 2, ch) * rdxp2 * rdyp2;
 	}
 
 	template <typename T>
-	float cubicBSpline(const Image<T>& img, const ImagePointD& p)const {
+	float cubicBSpline(const Image<T>& img, const PointF& p, int ch)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -271,7 +272,7 @@ private:
 		if (!isBetween(x_f, 0, img.cols() - 2) || !isBetween(y_f, 0, img.rows() - 2)) {
 			x_f += dx + .5;
 			y_f += dy + .5;
-			return img.at(x_f, y_f, p.channel());
+			return img.at(x_f, y_f, ch);
 		}
 
 		std::array<float, 4> vecx;
@@ -298,19 +299,19 @@ private:
 		std::array<float, 4> resxv;
 
 		y_f--;
-		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 
 		return interpolatePixel(resxv, vecy);
 	}
 
 	template <typename T>
-	float catmullRom(const Image<T>& img, const ImagePointD& p)const {
+	float catmullRom(const Image<T>& img, const PointF& p, int ch)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -320,7 +321,7 @@ private:
 		if (!isBetween(x_f, 0, img.cols() - 2) || !isBetween(y_f, 0, img.rows() - 2)) {
 			x_f += dx + .5;
 			y_f += dy + .5;
-			return img.at(x_f, y_f, p.channel());
+			return img.at(x_f, y_f, ch);
 		}
 
 		std::array<float, 4> vecx;
@@ -347,19 +348,19 @@ private:
 		std::array<float, 4> resxv;
 
 		y_f--;
-		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[0] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[1] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[2] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, p.channel()), vecx);
+		resxv[3] = interpolatePixel(getKernelRow(img, x_f, y_f, ch), vecx);
 
 		return interpolatePixel(resxv, vecy);
 	}
 
 	template <typename T>
-	float Lanczos3(const Image<T>& img, const ImagePointD& p)const {
+	float Lanczos3(const Image<T>& img, const PointF& p, int ch)const {
 
 		int x_f = (int)floor(p.x());
 		double dx = p.x() - x_f;
@@ -369,7 +370,7 @@ private:
 		if (!isBetween(x_f, 1, img.cols() - 3) || !isBetween(y_f, 1, img.rows() - 3)) {
 			x_f += dx + .5;
 			y_f += dy + .5;
-			return img.at(x_f, y_f, p.channel());
+			return img.at(x_f, y_f, ch);
 		}
 
 		std::array<float, 6> vecx;
@@ -405,17 +406,17 @@ private:
 		std::array<float, 6> resxv;
 
 		y_f -= 2;
-		resxv[0] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		resxv[0] = interpolatePixel(getKernelRow6(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[1] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		resxv[1] = interpolatePixel(getKernelRow6(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[2] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		resxv[2] = interpolatePixel(getKernelRow6(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[3] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		resxv[3] = interpolatePixel(getKernelRow6(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[4] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		resxv[4] = interpolatePixel(getKernelRow6(img, x_f, y_f, ch), vecx);
 		y_f++;
-		resxv[5] = interpolatePixel(getKernelRow6(img, x_f, y_f, p.channel()), vecx);
+		resxv[5] = interpolatePixel(getKernelRow6(img, x_f, y_f, ch), vecx);
 		y_f++;
 
 		return interpolatePixel(resxv, vecy) / getWeight(vecx, vecy);
@@ -443,7 +444,7 @@ public:
 	void setClampThreshold(float thresh) { m_clamp_thresh = thresh; }
 
 	template <typename T>
-	T interpolatePixel(const Image<T>& img, const ImagePointD& p)const {
+	T interpolatePixel(const Image<T>& img, const PointF& p, int ch)const {
 		using enum Type;
 		
 		float min = Pixel<T>::min();
@@ -451,28 +452,28 @@ public:
 
 		switch (m_type) {
 		case nearest_neighbor:
-			return nearestNeighbor(img, p);
+			return nearestNeighbor(img, p, ch);
 
 		case bilinear:
-			return Bilinear(img, p);
+			return Bilinear(img, p, ch);
 
 		case bicubic_spline:
-			return math::clip(bicubicSpline(img, p), min, max);
+			return math::clip(bicubicSpline(img, p, ch), min, max);
 
 		case bicubic_b_spline:
-			return math::clip(bicubicBSpline(img, p), min, max);
+			return math::clip(bicubicBSpline(img, p, ch), min, max);
 
 		case cubic_b_spline:
-			return math::clip(cubicBSpline(img, p), min, max);
+			return math::clip(cubicBSpline(img, p, ch), min, max);
 
 		case catmull_rom:
-			return math::clip(catmullRom(img, p), min, max);
+			return math::clip(catmullRom(img, p, ch), min, max);
 
 		case lanczos3:
-			return math::clip(Lanczos3(img, p), min, max);
+			return math::clip(Lanczos3(img, p, ch), min, max);
 
 		default:
-			return math::clip(bicubicSpline(img, p), min, max);
+			return math::clip(bicubicSpline(img, p, ch), min, max);
 		}
 	}
 };

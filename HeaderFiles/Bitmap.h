@@ -85,6 +85,8 @@ private:
 	void Write8bitCompression(const Image<T>& src);
 
 public:
+	template<typename T>
+	static size_t estimateCompressionSize(const Image<T>& img);
 
 	bool isBitmap(std::filesystem::path path);
 

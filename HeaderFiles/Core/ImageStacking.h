@@ -46,33 +46,11 @@ public:
 
 protected:
 	typedef std::vector<float> Pixelstack;
-	typedef std::vector<std::unique_ptr<ImageFile>> IFPVector;
 
-	class PixelRows {
-
-		std::vector<float> m_pixels;
-		int m_width = 0; //size of row
-		int m_num_imgs = 0; //number of rows/images
-		int m_size = 0;
-
-		int m_max_threads = (omp_get_max_threads() < 4) ? omp_get_max_threads() : 4;
-
-	public:
-		PixelRows(int num_imgs, int width);
-
-		float& operator() (int x, int img_num) { return m_pixels[img_num * m_width + x]; }
-
-		float operator() (int x, int img_num)const { return m_pixels[img_num * m_width + x]; }
-
-		int count()const { return m_num_imgs; }
-
-		void fill(const IFPVector& vec, int y, int ch);
-
-		void fillPixelStack(Pixelstack& pixelstack, int x, int ch)const;
+	struct Estimators {
+		std::vector<std::array<float, 3>> location;
+		std::vector<std::array<float, 3>> scale;
 	};
-
-	std::vector<std::array<float, 3>> m_lev; //location estimator
-	std::vector<std::array<float, 3>> m_sfv; //scale factors
 
 	RejectionNormalization m_rej_norm = RejectionNormalization::scaling_zero_offset;
 	Rejection m_rejection = Rejection::none;
@@ -91,7 +69,32 @@ protected:
 	float m_liner_low = 5.0f;
 	float m_linear_high = 4.0f;
 
+	bool m_weight_maps = false;
+
+	ImageStacking& operator=(const ImageStacking& other) {
+
+		if (this != &other) {
+			m_rej_norm = other.rejectionNormalizationMethod();
+			m_rejection = other.rejectionMethod();
+			m_out_norm = other.outputNormalizationMethod();
+			m_integration = other.integrationMethod();
+
+			m_minmax_low = other.minMaxLow();
+			m_minmax_high = other.minMaxHigh();
+			m_perc_low = other.percentileLow();
+			m_perc_high = other.percentileHigh();
+			m_sigma_low = other.sigmaLow();
+			m_sigma_high = other.sigmaHigh();
+			m_liner_low = other.linearFitLow();
+			m_linear_high = other.linearFitHigh();
+			m_weight_maps = other.weightMapsEnabled();
+		}
+		return *this;
+	}
+
 public:
+	ImageStacking() = default;
+
 	ProcessSignals* processSignals()const { return m_ps.get(); }
 
 	Rejection rejectionMethod()const { return m_rejection; }
@@ -102,13 +105,17 @@ public:
 
 	void setIntegrationMethod(Integration method) { m_integration = method; }
 
-	RejectionNormalization rejectionNormalization()const { return m_rej_norm; }
+	RejectionNormalization rejectionNormalizationMethod()const { return m_rej_norm; }
 
-	void setRejectionNormalization(RejectionNormalization rej_norm) { m_rej_norm = rej_norm; }
+	void setRejectionNormalizationMethod(RejectionNormalization rej_norm) { m_rej_norm = rej_norm; }
 
-	OutputNormalization outputNormalization()const { return m_out_norm; }
+	OutputNormalization outputNormalizationMethod()const { return m_out_norm; }
 
-	void setOutputNormalization(OutputNormalization out_norm) { m_out_norm = out_norm; }
+	void setOutputNormalizationMethod(OutputNormalization out_norm) { m_out_norm = out_norm; }
+
+	bool weightMapsEnabled()const { return m_weight_maps; }
+
+	void createWeightMaps(bool create) { m_weight_maps = create; }
 
 	int minMaxLow()const { return m_minmax_low; }
 
@@ -143,42 +150,19 @@ public:
 	void setLinearFitHigh(float linear_high) { m_linear_high = linear_high; }
 
 	void reset() {
-
-		m_lev.clear();
-		m_sfv.clear();
-
-		//m_normalization = Normalization::none;
-		m_integration = Integration::average;
-		m_rejection = Rejection::none;
-		m_rej_norm = RejectionNormalization::scaling_zero_offset;
-
-		m_sigma_low = 4.0;
-		m_sigma_high = 3.0;
-
-		m_perc_low = 0.1f;
-		m_perc_high = 0.2f;
+		*this = ImageStacking();
 	}
 
-protected:
-	void computeScaleEstimators(const IFPVector& files);
-
-	void fetchScaleEstimators(const ISFVector& files);
-
-	static bool areImagesSameShape(const ISFVector& files);
-
-	static IFPVector openFiles(const ISFVector& files);
+	static bool areImagesSameShape(const SFVector& files);
 
 private:
+	static Estimators fetchEstimators(const SFVector& files);
+
 	static float mean(const Pixelstack& pixelstack);
 
 	static float standardDeviation(const Pixelstack& pixelstack);
 
 	static float median(Pixelstack& pixelstack);
-
-	static float min(const Pixelstack& pixelstack);
-
-	static float max(const Pixelstack& pixelstack);
-
 
 	void minMaxClipping(Pixelstack& pixelstack)const;
 
@@ -194,19 +178,6 @@ private:
 
 	void linearFitClipping(Pixelstack& pixelstack)const;
 
-
-	void applyRejectionNormalization(Pixelstack& pixelstack, int ch);
-
-	void pixelRejection(Pixelstack& pixelstack);
-
-	void applyOutputNormalization(Pixelstack& pixelstack, int ch);
-
-	float pixelIntegration(Pixelstack& pixelstack);
-
-public:
-	Status stackImages(const std::vector<ImageStackingFiles>& files, Image32& output);
-
-private:
 	struct Pixel_t {
 		float value = 0;
 		uint32_t img_num = 0;
@@ -217,10 +188,57 @@ private:
 
 	typedef std::vector<Pixel_t> Pixelstack_t;
 
-	struct PixelRows_t : public PixelRows {
-		PixelRows_t(int num_imgs, int cols) : PixelRows(num_imgs, cols) {}
+	class PixelRows_t {
 
-		void fillPixelStack(Pixelstack_t& pixelstack, int x, int ch)const;
+		std::vector<float> m_pixels;
+		int m_width = 0; //size of row
+		int m_num_imgs = 0;
+		int m_size = 0;
+
+	public:
+		PixelRows_t(int num_imgs, int width);
+
+		float& operator() (int x, int img_num) { return m_pixels[img_num * m_width + x]; }
+
+		float operator() (int x, int img_num)const { return m_pixels[img_num * m_width + x]; }
+
+		int count()const { return m_num_imgs; }
+
+		void fillPixelStack(Pixelstack_t& pixelstack, int x)const;
+	};
+
+	class FITSReader {
+		std::mutex m_mutex;
+		std::vector<std::unique_ptr<FITS>> m_data;
+
+	public:
+		FITSReader(SFVector& files) {
+			m_data.reserve(files.size());
+
+			for (auto it = files.begin(); it != files.end(); ) {
+				if (FITS::isFITS(it->light)) {
+					m_data.push_back(std::make_unique<FITS>(it->light));
+					it++;
+				}
+				else
+					it = files.erase(it);
+			}
+		}
+
+		size_t count()const { return m_data.size(); }
+
+		int rows(int index = 0)const { return m_data.at(index)->rows(); }
+
+		int cols(int index = 0)const { return m_data.at(index)->cols(); }
+
+		int channels(int index = 0)const { return m_data.at(index)->channels(); }
+
+		void fillPixelRows(PixelRows_t& pr, int y, int ch) {
+			m_mutex.lock();
+			for (int i = 0; i < m_data.size(); ++i)
+				m_data[i]->readRowAs(&pr(0, i), y, ch);
+			m_mutex.unlock();
+		}
 	};
 
 	static float mean(const Pixelstack_t& pixelstack);
@@ -236,22 +254,30 @@ private:
 	static float max(const Pixelstack_t& pixelstack);
 
 
+	void minMaxClipping(Pixelstack_t& pixelstack)const;
+
+	void percintileClipping(Pixelstack_t& pixelstack)const;
+
 	void sigmaClip(Pixelstack_t& pixelstack, float med, float sigma)const;
 
 	void sigmaClipping(Pixelstack_t& pixelstack)const;
 
 	void winsorizedSigmaClipping(Pixelstack_t& pixelstack)const;
 
+	void averagedSigmaClipping(Pixelstack_t& pixelstack)const;
 
-	void applyRejectionNormalization(Pixelstack_t& pixelstack, int ch);
+	void linearFitClipping(Pixelstack_t& pixelstack)const;
+
+
+	void rejectionNormalization(Pixelstack_t& pixelstack, const Estimators& estimators, int ch)const;
 
 	void pixelRejection(Pixelstack_t& pixelstack);
 
-	void outputNormalization(Pixelstack_t& pixelstack, int ch);
+	void outputNormalization(Pixelstack_t& pixelstack, const Estimators& estimators, int ch)const;
 
 	float pixelIntegration(Pixelstack_t& pixelstack);
 
 public:
-	Status stackImages_RejectionMap(const ISFVector& files, Image32& output);
+	Status stackImages(SFVector files, Image32& output);
 };
 

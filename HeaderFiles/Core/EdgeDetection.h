@@ -48,16 +48,16 @@ private:
 	Operator m_operator = Operator::sobel;
 
 	template<typename T>
-	Gradient Sobel(const Image<T>& img, const ImagePoint& p);
+	Gradient Sobel(const Image<T>& img, const Point& p);
 
 	template<typename T>
-	Gradient Scharr(const Image<T>& img, const ImagePoint& p);
+	Gradient Scharr(const Image<T>& img, const Point& p);
 
 	template<typename T>
-	Gradient Roberts_Cross(const Image<T>& img, const ImagePoint& p);
+	Gradient Roberts_Cross(const Image<T>& img, const Point& p);
 
 	template<typename T>
-	Gradient Prewitt(const Image<T>& img, const ImagePoint& p);
+	Gradient Prewitt(const Image<T>& img, const Point& p);
 
 public:
 	void setOperator(Operator op) { m_operator = op; }
@@ -67,26 +67,4 @@ public:
 public:
 	template<typename T>
 	Image32 apply(const Image<T>& img);
-};
-
-
-
-
-
-class EdgeDetectionDialog : public ProcessDialog {
-
-	EdgeDetection m_ed;
-	QButtonGroup* m_operator_bg;
-
-public:
-	EdgeDetectionDialog(Workspace* paerent);
-
-	void resetDialog() {
-		m_ed.setOperator(EdgeDetection::Operator::sobel);
-		m_operator_bg->button(int(EdgeDetection::Operator::sobel))->setChecked(true);
-	}
-
-	void showPreview() {}
-
-	void apply();
 };

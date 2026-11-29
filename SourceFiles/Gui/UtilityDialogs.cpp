@@ -1,8 +1,5 @@
 #include "pch.h"
-#include "Statistics.h"
-#include "FastStack.h"
-#include "Maths.h"
-#include "RGBColorSpace.h"
+#include "UtilityDialogs.h"
 
 PSFTable::PSFTable(QWidget* parent) : QTableWidget(0, m_columns, parent) {
 
@@ -43,20 +40,20 @@ void PSFTable::addRow(const PSF& psf) {
 	this->insertRow(row);
 	this->setRowHeight(row, 30);
 
-	setItem(row, 0, new QTableWidgetItem(QString::number(psf.B, 'f')));
+	setItem(row, 0, new TableWidgetItem(psf.B));
 	item(row, 0)->setData(Qt::UserRole, QVariant::fromValue(&psf));
-	setItem(row, 1, new QTableWidgetItem(QString::number(psf.A, 'f')));
-	setItem(row, 2, new QTableWidgetItem(QString::number(psf.xc, 'f', 2)));
-	setItem(row, 3, new QTableWidgetItem(QString::number(psf.yc, 'f', 2)));
-	setItem(row, 4, new QTableWidgetItem(QString::number(psf.sx, 'f', 2)));
-	setItem(row, 5, new QTableWidgetItem(QString::number(psf.sy, 'f', 2)));
-	setItem(row, 6, new QTableWidgetItem(QString::number(psf.fwhmx, 'f', 2) + "px"));
-	setItem(row, 7, new QTableWidgetItem(QString::number(psf.fwhmy, 'f', 2) + "px"));
-	setItem(row, 8, new QTableWidgetItem(QString::number(psf.flux)));
-	setItem(row, 9, new QTableWidgetItem(QString::number(psf.magnitude, 'f', 2)));
-	setItem(row, 10, new QTableWidgetItem(QString::number(psf.roundness, 'f')));
-	setItem(row, 11, new QTableWidgetItem(QString::number(math::radiansToDegrees(psf.theta), 'f', 2)));
-	setItem(row, 12, new QTableWidgetItem(QString::number(psf.rmse,'f')));
+	setItem(row, 1, new TableWidgetItem(psf.A));
+	setItem(row, 2, new TableWidgetItem(psf.xc, 2));
+	setItem(row, 3, new TableWidgetItem(psf.yc, 2));
+	setItem(row, 4, new TableWidgetItem(psf.sx, 2));
+	setItem(row, 5, new TableWidgetItem(psf.sy, 2));
+	setItem(row, 6, new TableWidgetItem(psf.fwhmx, 2, "px"));
+	setItem(row, 7, new TableWidgetItem(psf.fwhmy, 2, "px"));
+	setItem(row, 8, new TableWidgetItem(psf.flux, 2));
+	setItem(row, 9, new TableWidgetItem(psf.magnitude, 2));
+	setItem(row, 10, new TableWidgetItem(psf.roundness));
+	setItem(row, 11, new TableWidgetItem(math::radiansToDegrees(psf.theta), 2));
+	setItem(row, 12, new TableWidgetItem(psf.rmse));
 
 	for (int i = 0; i < m_columns; ++i)
 		this->item(row, i)->setTextAlignment(Qt::AlignCenter);
@@ -146,7 +143,7 @@ void PSFUtilityDialog::addStarDetctionInputs() {
 	m_sigmaK_input = new DoubleInput("Star signal threshold:   ", m_sd.K(), new DoubleValidator(0.1, 5.0, 2), drawArea(), 20);
 	m_sigmaK_input->move(225, 460);
 	m_sigmaK_input->setSliderWidth(200);
-	m_sigmaK_input->setToolTip(txt);
+	m_sigmaK_input->lineEdit()->setToolTip(txt);
 
 	auto funca = [this]() { m_sd.setK(m_sigmaK_input->valuef()); };
 	connect(m_sigmaK_input, &InputBase::actionTriggered, this, funca);
@@ -184,7 +181,7 @@ void PSFUtilityDialog::addStarDetctionInputs() {
 			m_beta_sb->setEnabled(true);
 		else
 			m_beta_sb->setDisabled(true);
-	};
+		};
 
 	connect(m_psf_combo, &QComboBox::activated, this, activate);
 	activate();
@@ -196,7 +193,7 @@ void PSFUtilityDialog::addButtons() {
 	const int bs = 40;
 
 	m_run_psf_pb = new PushButton(QIcon("./Icons//star-icon2.png"), "", drawArea());
-	m_run_psf_pb->setIconSize({30,30});
+	m_run_psf_pb->setIconSize({ 30,30 });
 	m_run_psf_pb->setGeometry(15, 545, bs, bs);
 
 	connect(m_run_psf_pb, &PushButton::released, this, &PSFUtilityDialog::runPSFDetection);
@@ -216,7 +213,7 @@ void PSFUtilityDialog::addButtons() {
 
 	m_reset_pb = new PushButton("Reset", drawArea());
 	m_reset_pb->setGeometry(575, 545, bs, bs);
-	
+
 	connect(m_reset_pb, &PushButton::released, this, [this]() {
 		m_sd = StarDetector();
 		m_sigmaK_input->reset();
@@ -233,48 +230,61 @@ void PSFUtilityDialog::runPSFDetection() {
 
 	if (m_psf_vector.size() != 0)
 		return;
+	
+	drawArea()->setDisabled(true);
 
-	switch (m_img->type()) {
-	case ImageType::UBYTE:
-		m_psf_vector = m_sd.daofind_psf(*m_img);
-		break;
-	case ImageType::USHORT:
-		m_psf_vector = m_sd.daofind_psf(*reinterpret_cast<const Image<uint16_t>*>(m_img));
-		break;
-	case ImageType::FLOAT:
-		m_psf_vector = m_sd.daofind_psf(*reinterpret_cast<const Image<float>*>(m_img));
-		break;
-	}
+	m_thread = QThread::create([this]() {
+		switch (m_img->type()) {
+		case ImageType::UBYTE:
+			m_psf_vector = m_sd.daofind_psf(*m_img);
+			break;
+		case ImageType::USHORT:
+			m_psf_vector = m_sd.daofind_psf(*reinterpret_cast<const Image<uint16_t>*>(m_img));
+			break;
+		case ImageType::FLOAT:
+			m_psf_vector = m_sd.daofind_psf(*reinterpret_cast<const Image<float>*>(m_img));
+			break;
+		}
+		});
 
-	double avgx = 0;
-	double avgy = 0;
+	connect(m_thread, &QThread::finished, this, [this]() {
+		m_thread = nullptr;
+		drawArea()->setDisabled(false);
+		double avgx = 0;
+		double avgy = 0;
 
-	for (const PSF& psf : m_psf_vector) {
-		m_psf_table->addRow(psf);
-		avgx += psf.fwhmx;
-		avgy += psf.fwhmy;
-	}
+		for (const PSF& psf : m_psf_vector) {
+			m_psf_table->addRow(psf);
+			avgx += psf.fwhmx;
+			avgy += psf.fwhmy;
+		}
 
-	avgx /= m_psf_vector.size();
-	avgy /= m_psf_vector.size();
+		avgx /= m_psf_vector.size();
+		avgy /= m_psf_vector.size();
 
-	m_stars_detected->setText(m_stars_detected->text() + QString::number(m_psf_vector.size()));
-	m_stars_detected->adjustSize();
+		m_stars_detected->setText(m_stars_detected->text() + QString::number(m_psf_vector.size()));
+		m_stars_detected->adjustSize();
 
-	float fwhm = (avgx + avgy) / 2.0;
-	if (std::isnan(fwhm) || std::isinf(fwhm))
-		fwhm = 0.0f;
+		float fwhm = (avgx + avgy) / 2.0;
+		if (std::isnan(fwhm) || std::isinf(fwhm))
+			fwhm = 0.0f;
 
-	m_average_FWHM->setText(m_average_FWHM->text() + QString::number(fwhm, 'f', 2));
-	m_average_FWHM->adjustSize();
+		m_average_FWHM->setText(m_average_FWHM->text() + QString::number(fwhm, 'f', 2));
+		m_average_FWHM->adjustSize();
 
-	m_psf_table->setSortingEnabled(true);
-	m_psf_table->sortItems(1, Qt::DescendingOrder);
-	emit onDetection(&m_psf_vector);
+		m_psf_table->setSortingEnabled(true);
+		m_psf_table->sortItems(1, Qt::DescendingOrder);
+		emit onDetection(&m_psf_vector);
+		});
+	m_thread->start();
 }
 
 void PSFUtilityDialog::closeEvent(QCloseEvent* e) {
 
+	//avoid closing when thread is running
+	if (m_thread && !m_thread->isFinished())
+		return e->ignore();
+	
 	emit psfCleared();
 	Dialog::closeEvent(e);
 }
@@ -283,61 +293,7 @@ void PSFUtilityDialog::closeEvent(QCloseEvent* e) {
 
 
 
-template<typename T>
-Statistics::StatsVector  Statistics::computeStatistics(const Image<T>& img, bool clip) {
-
-	StatsVector  statsvector;
-	statsvector.reserve(img.channels());
-
-	for (int ch = 0; ch < img.channels(); ++ch) {
-		Statistics stats;
-		stats.type = img.type();
-		stats.pixel_count = (clip) ?  img.computeClippedPxCount(ch) : img.pxCount();
-		stats.min = img.computeMin(ch, clip);
-		stats.max = img.computeMax(ch, clip);
-		stats.mean = img.computeMean(ch, clip);
-		stats.median = img.computeMedian(ch, clip);
-		stats.stdDev = img.computeStdDev(ch, stats.mean, clip);
-		stats.avgDev = img.computeAvgDev(ch, T(stats.median), clip);
-		stats.MAD = img.computeMAD(ch, T(stats.median), clip);
-
-		statsvector.emplace_back(stats);
-	}
-
-	return statsvector;
-}
-template Statistics::StatsVector  Statistics::computeStatistics(const Image8& img, bool clip);
-template Statistics::StatsVector  Statistics::computeStatistics(const Image16& img, bool clip);
-template Statistics::StatsVector  Statistics::computeStatistics(const Image32& img, bool clip);
-
-Statistics Statistics::toBitDepth(BitDepth bitdepth)const {
-
-	Statistics s;
-
-	s.pixel_count = pixel_count;
-
-	switch (type) {
-	case ImageType::UBYTE:
-		normalizedFromType<uint8_t>(s);
-		break;
-	case ImageType::USHORT:
-		normalizedFromType<uint16_t>(s);
-		break;
-	case ImageType::FLOAT:
-		normalizedFromType<float>(s);
-		break;
-	}
-
-	s *= bitdepth;
-
-	return s;
-}
-
-
-
-
-
-StatisticsDialog::StatisticsDialog(const QString& img_name, const Statistics::StatsVector& statsvector, QWidget* parent) : m_stats_vector(&statsvector), Dialog(parent) {
+StatisticsDialog::StatisticsDialog(const QString& img_name, const StatsVector& statsvector, QWidget* parent) : m_stats_vector(&statsvector), Dialog(parent) {
 
 	this->setTitle(img_name + " Statistics");
 	this->resizeDialog(530, 340);
@@ -350,11 +306,11 @@ StatisticsDialog::StatisticsDialog(const QString& img_name, const Statistics::St
 
 	addStatsTable();
 	addBitDepthCombo();
-
+	updateStats(statsvector);
 	this->show();
 }
 
-void StatisticsDialog::updateStats(const Statistics::StatsVector& statsvector) {
+void StatisticsDialog::updateStats(const StatsVector& statsvector) {
 
 	m_stats_vector = &statsvector;
 
@@ -449,34 +405,18 @@ void StatisticsDialog::addBitDepthCombo() {
 	m_bit_depth_combo->addItem("16-bit       [0...65535]", QVariant::fromValue<BitDepth>(BitDepth::_16bit));
 
 	connect(m_bit_depth_combo, &QComboBox::currentIndexChanged, this, [this](int) { this->updateStats(*m_stats_vector); });
-
-	switch ((*m_stats_vector)[0].type) {
-	case ImageType::UBYTE: {
-		m_bit_depth_combo->currentIndexChanged(1);
-		break;
-	}
-	case ImageType::USHORT: {
-		m_bit_depth_combo->currentIndexChanged(2);
-		break;
-	}
-	case ImageType::FLOAT: {
-		m_bit_depth_combo->currentIndexChanged(0);
-		break;
-	}
-	}
+	m_bit_depth_combo->setCurrentIndex(m_bit_depth_combo->findData((*m_stats_vector)[0].bitdepth));
 }
 
 
 
 
-
-
 template<typename T>
-HistogramDialog::HistogramDialog(const QString& img_name, const Image<T>& img, QWidget* parent) : Dialog(parent,true) {
+HistogramDialog::HistogramDialog(const QString& img_name, const Image<T>& img, QWidget* parent) : Dialog(parent, true) {
 
 	this->setTitle(img_name + " Histogram");
 	this->setDefaultSize({ 630, 400 });
-	this->setMinimumSize(630,400);
+	this->setMinimumSize(630, 400);
 	this->setFocus();
 
 	m_img = reinterpret_cast<const Image8*>(&img);
@@ -507,10 +447,10 @@ HistogramDialog::HistogramDialog(const QString& img_name, const Image<T>& img, Q
 		data += QString::number(pixel_count);
 		m_hist_data->setText(data);
 		m_hist_data->adjustSize();
-	};
+		};
 
-	connect(m_hist_view, &HistogramView::histogramValue, this, setLabel);
-	connect(m_hist_view->histogramScene(), &GraphicsScene::cursorLeave, this, [this]() { m_hist_data->setText(""); });
+	connect(m_hist_view->histogramScene(), &HistogramScene::histogramValue, this, setLabel);
+	//connect(m_hist_view->histogramScene(), &GraphicsScene::cursorLeave, this, [this]() { m_hist_data->setText(""); });
 
 	addResolutionCombo();
 	addGraphStyleCombo();
@@ -534,7 +474,7 @@ void HistogramDialog::addResolutionCombo() {
 	int index = (m_img->type() == ImageType::UBYTE) ? 0 : 4;
 	m_resolution_combo->setCurrentIndex(index);
 
-	
+
 	auto activation = [this](int index) {
 		auto hr = Histogram::Resolution(m_resolution_combo->itemData(index).toInt());
 		switch (m_img->type()) {
@@ -547,7 +487,7 @@ void HistogramDialog::addResolutionCombo() {
 		case ImageType::FLOAT:
 			return m_hist_view->histogramScene()->setHistogram(*reinterpret_cast<const Image32*>(m_img), hr);
 		}
-	};
+		};
 	connect(m_resolution_combo, &QComboBox::activated, this, activation);
 	activation(index);
 }
@@ -565,7 +505,7 @@ void HistogramDialog::addGraphStyleCombo() {
 	m_gstyle_combo->addItem("Bars", QVariant::fromValue(GS::bars));
 	m_gstyle_combo->addItem("Dots", QVariant::fromValue(GS::dots));
 
-	connect(m_gstyle_combo, &QComboBox::activated, this, [this](int index)  {m_hist_view->histogramScene()->setGraphStyle(m_gstyle_combo->itemData(index).value<GS>()); });
+	connect(m_gstyle_combo, &QComboBox::activated, this, [this](int index) {m_hist_view->histogramScene()->setGraphStyle(m_gstyle_combo->itemData(index).value<GS>()); });
 }
 
 void HistogramDialog::resizeEvent(QResizeEvent* e) {
@@ -580,6 +520,10 @@ void HistogramDialog::resizeEvent(QResizeEvent* e) {
 }
 
 
+
+
+
+
 SideWidget::SideWidget(QWidget* parent) : QWidget(parent) {
 
 	this->setMinimumWidth(25);
@@ -592,7 +536,7 @@ SideWidget::SideWidget(QWidget* parent) : QWidget(parent) {
 	this->raise();
 
 
-	m_resize_pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekForward),"", this);
+	m_resize_pb = new PushButton(style()->standardIcon(QStyle::SP_MediaSeekForward), "", this);
 	m_resize_pb->setGeometry(5, 5, 15, 15);
 
 	connect(m_resize_pb, &PushButton::released, this, &SideWidget::onPress);
@@ -628,6 +572,7 @@ void SideWidget::onPress() {
 
 
 
+
 template<typename T>
 Image3DDialog::Image3DDialog(const QString& img_name, const Image<T>& img, QWidget* parent) : QWidget(parent) {
 
@@ -643,7 +588,7 @@ Image3DDialog::Image3DDialog(const QString& img_name, const Image<T>& img, QWidg
 	activeTheme->setType(Q3DTheme::ThemeArmyBlue);
 	activeTheme->setGridEnabled(false);
 	activeTheme->setBackgroundColor(QColor(0, 0, 0, 0));
-	activeTheme->setLabelTextColor(QColor(0,0,0,0));
+	activeTheme->setLabelTextColor(QColor(0, 0, 0, 0));
 	activeTheme->setLabelBackgroundEnabled(false);
 	activeTheme->setWindowColor(this->palette().color(QPalette::Window));
 
@@ -653,7 +598,7 @@ Image3DDialog::Image3DDialog(const QString& img_name, const Image<T>& img, QWidg
 
 	m_img_proxy = new QSurfaceDataProxy();
 	m_img_series = new QSurface3DSeries(m_img_proxy);
-	
+
 	m_img_series->setBaseGradient(m_gradient);
 	m_img_series->setDrawMode(QSurface3DSeries::DrawSurface);
 	m_img_series->setColorStyle(Q3DTheme::ColorStyleRangeGradient);
@@ -667,7 +612,7 @@ Image3DDialog::Image3DDialog(const QString& img_name, const Image<T>& img, QWidg
 	m_graph->axisX()->setRange(0, w);
 	m_graph->axisY()->setRange(0, 1.0);
 	m_graph->axisZ()->setRange(0, h);
-	m_graph->setAspectRatio(w/100);
+	m_graph->setAspectRatio(w / 100);
 
 	m_graph->addSeries(m_img_series);
 	m_container->resize(w, h);
@@ -754,9 +699,9 @@ float Image3DDialog::lumValue(const Image<T>& img, int x, int y) {
 	case 1:
 		return Pixel<float>::toType(img(x, y));
 
-	case 3: 
+	case 3:
 		return ColorSpace::CIEL(img.color<double>(x, y));
-	
+
 	default: {
 		float max = 0;
 		for (int ch = 0; ch < img.channels(); ++ch)

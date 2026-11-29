@@ -108,6 +108,14 @@ public:
 	NoiseReductionDialog(Workspace* parent = nullptr);
 
 private:
+	void closeEvent(QCloseEvent* e)override {
+
+		if (m_thread && !m_thread->isFinished())
+			return e->ignore();
+
+		ProcessDialog::closeEvent(e);
+	}
+
 	void updateParameter() {
 		m_layers->updateParameter(currentLayer());
 	}
@@ -123,9 +131,9 @@ private:
 
 	void addNoiseReduction();
 
-	void generateLayers(const Image8* img);
+	void generatePreviewLayers();
 
-	void onPreviewClose() { m_nrp.reset(); m_curent_source = nullptr; }
+	void onPreviewClose();
 
 	void onAction();
 
@@ -135,6 +143,8 @@ private:
 
 	void onZoomWindowClosed()override;
 
+	void onImageWindowUpdated()override { generatePreviewLayers(); }
+
 	void resetDialog()override;
 
 	void showPreview()override;
@@ -142,5 +152,6 @@ private:
 	void apply()override;
 
 	void applyPreview()override;
+
 };
 

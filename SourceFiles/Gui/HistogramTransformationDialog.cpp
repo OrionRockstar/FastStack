@@ -79,7 +79,7 @@ void HistogramSlider::setSliderPosition_highlight(int value) {
 void HistogramSlider::mousePressEvent(QMouseEvent* event) {
 
 	if (event->buttons() == Qt::LeftButton) {
-		for (auto& handle : m_handles.data) {
+		for (auto& handle : m_handles.data | std::views::reverse) {
 			if (handle.rect.contains(event->pos())) {
 				handle.state |= QStyle::State_Sunken;
 				update();
@@ -223,7 +223,7 @@ void HistogramTransformationScene::drawMTFCurve() {
 
 	for (auto item : items())
 		if (item == m_mtf_curve || item == m_highlight_dash || item == m_midtone_dash)
-			removeItem(item);
+			deleteItem(item);
 
 	int w = width();
 	int h = height();
@@ -339,14 +339,11 @@ void HTD::onClick(int id) {
 	m_histogram_slider->setSliderPosition(Tone::midtone, toPos(midtone));
 	m_histogram_slider->setSliderPosition(Tone::highlight, toPos(highlight));
 
-	m_htv->histogramScene()->drawHistogram();
-	m_hv->histogramScene()->clearHistogram();
-	transformHistogram();
+	transform_resampleHistograms();
 }
 
 void HTD::drawHistograms() {
 
-	//update histogram on image update
 	auto img = m_image_sel->currentImage();
 	if (img) {
 		m_current_histogram.resize(img->channels());
@@ -365,8 +362,8 @@ void HTD::drawHistograms() {
 				break;
 			}
 		}
-		m_htv->histogramScene()->setHistogram(m_current_histogram);
-		return transformHistogram();
+
+		return transform_resampleHistograms();
 	}
 
 	m_current_histogram.clear();
@@ -374,37 +371,33 @@ void HTD::drawHistograms() {
 	m_htv->histogramScene()->clearHistogram();
 }
 
-void HTD::onResolutionSelection() {
-
-	auto hr = Histogram::Resolution(m_hist_res_combo->currentData().toInt());
-
-	if (m_current_histogram.size() > 0) {
-		auto histograms = m_current_histogram;
-		for (auto& hist : histograms)
-			hist.resample(hr);
-		m_htv->histogramScene()->setHistogram(histograms);
-		transformHistogram();
-	}
-}
-
-void HTD::transformHistogram() {
+void HTD::transform_resampleHistograms() {
 
 	if (m_current_histogram.size() == 0)
 		return;
+
 	auto hr = Histogram::Resolution(m_hist_res_combo->currentData().toInt());
 	HistogramVector transformed(m_current_histogram.size());
+	HistogramVector resampled(m_current_histogram.size());
 
 	if (m_current_comp == Component::rgb_k) {
 		for (int ch = 0; ch < transformed.size(); ++ch) {
 			transformed[ch] = m_ht.transformHistogram(Component::rgb_k, m_current_histogram[ch]);
 			transformed[ch].resample(hr);
+			resampled[ch] = m_current_histogram[ch].resampleTo(hr);
 		}
+		m_htv->histogramScene()->setHistogram(resampled);
 		m_hv->histogramScene()->setHistogram(transformed);
+
 	}
+
 	else if (m_current_histogram.size() == 3) {
 		transformed[uint32_t(m_current_comp)] = m_ht.transformHistogram(m_current_comp, m_current_histogram[uint32_t(m_current_comp)]);
 		transformed[uint32_t(m_current_comp)].resample(hr);
 		m_hv->histogramScene()->setHistogram(transformed);
+
+		resampled[uint32_t(m_current_comp)] = m_current_histogram[uint32_t(m_current_comp)].resampleTo(hr);
+		m_htv->histogramScene()->setHistogram(resampled);
 	}
 }
 
@@ -419,7 +412,7 @@ void HTD::addHistogramSlider() {
 		m_shadow_le->setValue(s);
 		m_ht.setShadow(m_current_comp, s);
 		m_htv->drawMTFCurve();
-		transformHistogram();
+		transform_resampleHistograms();
 		startTimer();
 	};
 
@@ -430,7 +423,7 @@ void HTD::addHistogramSlider() {
 		m_midtone_le->setValue(m);
 		m_ht.setMidtone(m_current_comp, m);
 		m_htv->drawMTFCurve();
-		transformHistogram();
+		transform_resampleHistograms();
 		startTimer();
 	};
 
@@ -439,7 +432,7 @@ void HTD::addHistogramSlider() {
 		m_highlight_le->setValue(h);
 		m_ht.setHighlight(m_current_comp, h);
 		m_htv->drawMTFCurve();
-		transformHistogram();
+		transform_resampleHistograms();
 		startTimer();
 	};
 
@@ -497,7 +490,7 @@ void HTD::addLineEdits() {
 		m_histogram_slider->setSliderPosition(Tone::shadow, toPos(s));
 		m_ht.setShadow(m_current_comp, s);
 		m_htv->drawMTFCurve();
-		transformHistogram();
+		transform_resampleHistograms();
 		applytoPreview();
 	};
 
@@ -506,7 +499,7 @@ void HTD::addLineEdits() {
 		m_histogram_slider->setSliderPosition(Tone::midtone, toPos(m));
 		m_ht.setMidtone(m_current_comp, m);
 		m_htv->drawMTFCurve();
-		transformHistogram();
+		transform_resampleHistograms();
 		applytoPreview();
 	};
 
@@ -515,7 +508,7 @@ void HTD::addLineEdits() {
 		m_histogram_slider->setSliderPosition(Tone::highlight, toPos(h));
 		m_ht.setHighlight(m_current_comp, h);
 		m_htv->drawMTFCurve();
-		transformHistogram();
+		transform_resampleHistograms();
 		applytoPreview();
 	};
 
@@ -539,7 +532,6 @@ void HTD::addImageSelectionCombo() {
 		if (m_image_sel->imageWindowAt(index))
 			m_connection = connect(m_image_sel->imageWindowAt(index), &ImageWindowBase::windowUpdated, this, &HTD::drawHistograms);
 		});
-	//connect(m_image_sel, &QComboBox::currentIndexChanged, this, &HTD::drawHistograms);
 }
 
 void HTD::addMTFPushButton() {
@@ -561,7 +553,7 @@ void HTD::addResolutionCombo() {
 
 	m_hist_res_combo->setCurrentIndex(4);
 	m_hist_res_combo->move(253, 560);
-	connect(m_hist_res_combo, &QComboBox::currentIndexChanged, this, &HTD::onResolutionSelection);
+	connect(m_hist_res_combo, &QComboBox::currentIndexChanged, this, &HTD::transform_resampleHistograms);
 
 	addLabel(m_hist_res_combo, new QLabel("Histogram Resolution:", drawArea()));
 }
@@ -577,7 +569,7 @@ void HTD::resetDialog() {
 	m_mtf_curve_pb->toggled(true);
 	m_mtf_curve_pb->setChecked(true);
 
-	transformHistogram();
+	transform_resampleHistograms();
 
 	applytoPreview();
 }
@@ -586,8 +578,6 @@ void HTD::apply() {
 
 	if (!workspace()->hasSubWindows())
 		return;
-
-	//connect(currentImageWindow(), &ImageWindowBase::windowUpdated, this, &HistogramTransformationDialog::onImageSelection, Qt::UniqueConnection);
 
 	switch (currentImageType()) 
 	case ImageType::UBYTE: {
@@ -602,9 +592,6 @@ void HTD::apply() {
 		currentImageWindow<float>()->applyToSource(m_ht, &HistogramTransformation::apply);
 		break;
 	}
-
-	//only do on windowUpdated
-	//onImageSelection();
 }
 
 void HTD::applyPreview() {

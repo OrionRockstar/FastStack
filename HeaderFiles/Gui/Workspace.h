@@ -35,7 +35,7 @@ signals:
 
     void imageActivated(const Image8* img);
 
-public:
+private:
     void dragEnterEvent(QDragEnterEvent* event);
 
     void dropEvent(QDropEvent* event);

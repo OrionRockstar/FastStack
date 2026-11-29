@@ -158,6 +158,39 @@ void Bitmap::Read8bitCompression(Image8& dst) {
 }
 
 
+template<typename T>
+static size_t Bitmap::estimateCompressionSize(const Image<T>& img) {
+
+	std::vector<rle8> compress;
+	compress.reserve(img.cols());
+	int file_size = 0;
+
+	for (int y = 0; y < img.rows(); y += 8) {
+		compress.emplace_back(rle8(1, Pixel<uint8_t>::toType(img(0, y))));
+		for (int x = 1, xb = 0; x < img.cols(); ++x) {
+			uint8_t val = Pixel<uint8_t>::toType(img(x, y));
+
+			if (val == compress[xb].index) {
+				if (compress[xb].count == 255)
+					goto newcount;
+				else
+					compress[xb].count++;
+			}
+
+			else {
+			newcount:
+				compress.emplace_back(rle8(1, val));
+				xb++;
+			}
+		}
+
+		file_size += (compress.size() + 1) * sizeof(rle8);
+		compress.clear();
+	}
+
+	return file_size * 8;
+}
+
 bool Bitmap::isBitmap(std::filesystem::path path) {
 
 	char sig[2];

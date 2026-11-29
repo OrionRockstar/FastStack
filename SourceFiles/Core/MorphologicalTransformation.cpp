@@ -262,7 +262,7 @@ void MT::erosion(Image<T>& img)const {
 
 	Image<T> temp(img);
 
-	m_ps->emitText("Erosion...");
+	m_ps->text("Erosion...");
 	int sum = 0, total = img.channels() * img.rows();
 
 	MorphologicalKernel<T> kernel(img, *this);
@@ -286,11 +286,11 @@ void MT::erosion(Image<T>& img)const {
 			++sum;
 
 			if (omp_get_thread_num() == 0)
-				m_ps->emitProgress((sum * 100) / total);
+				m_ps->progress((sum * 100) / total);
 		}
 	}
 
-	m_ps->emitProgress(100);
+	m_ps->progress(100);
 
 	temp.moveTo(img);
 
@@ -304,7 +304,7 @@ void MT::dialation(Image<T>& img)const {
 
 	Image<T> temp(img);
 
-	m_ps->emitText("Dialation...");
+	m_ps->text("Dialation...");
 	int sum = 0, total = img.channels() * img.rows();
 
 	MorphologicalKernel<T> kernel(img, *this);
@@ -327,11 +327,11 @@ void MT::dialation(Image<T>& img)const {
 			++sum;
 
 			if (omp_get_thread_num() == 0)
-				m_ps->emitProgress((sum * 100) / total);
+				m_ps->progress((sum * 100) / total);
 		}
 	}
 
-	m_ps->emitProgress(100);
+	m_ps->progress(100);
 
 	temp.moveTo(img);
 }
@@ -364,7 +364,7 @@ void MT::selection(Image<T>& img)const {
 
 	Image<T> temp(img);
 
-	m_ps->emitText("Selection...");
+	m_ps->text("Selection...");
 	int sum = 0, total = img.channels() * img.rows();
 
 	int pivot = (m_selection == 1.0) ? maskCount() - 1 : maskCount() * m_selection;
@@ -390,11 +390,11 @@ void MT::selection(Image<T>& img)const {
 			++sum;
 
 			if (omp_get_thread_num() == 0)
-				m_ps->emitProgress((sum * 100) / total);
+				m_ps->progress((sum * 100) / total);
 		}
 	}
 
-	m_ps->emitProgress(100);
+	m_ps->progress(100);
 
 	temp.moveTo(img);
 }
@@ -410,7 +410,7 @@ void MT::median(Image<T>& img)const {
 
 	Image<T> temp(img);
 
-	m_ps->emitText("Median...");
+	m_ps->text("Median...");
 	int sum = 0, total = img.channels() * img.rows();
 
 	MorphologicalKernel<T> kernel(img, *this);
@@ -433,11 +433,11 @@ void MT::median(Image<T>& img)const {
 			++sum;
 
 			if (omp_get_thread_num() == 0)
-				m_ps->emitProgress((sum * 100) / total);
+				m_ps->progress((sum * 100) / total);
 		}
 	}
 
-	m_ps->emitProgress(100);
+	m_ps->progress(100);
 
 	temp.moveTo(img);
 }
@@ -450,7 +450,7 @@ void MT::midpoint(Image<T>& img)const {
 
 	Image<T> temp(img);
 
-	m_ps->emitText("Selection...");
+	m_ps->text("Selection...");
 	int sum = 0, total = img.channels() * img.rows();
 
 	MorphologicalKernel<T> kernel(img, *this);
@@ -473,11 +473,11 @@ void MT::midpoint(Image<T>& img)const {
 			++sum;
 
 			if (omp_get_thread_num() == 0)
-				m_ps->emitProgress((sum * 100) / total);
+				m_ps->progress((sum * 100) / total);
 		}
 	}
 
-	m_ps->emitProgress(100);
+	m_ps->progress(100);
 
 	temp.moveTo(img);
 }
@@ -636,11 +636,11 @@ void MT::fastMedian9x9(Image<T>& img)const {
 			++sum;
 
 			if (omp_get_thread_num() == 0)
-				m_ps->emitProgress((sum * 100) / total);
+				m_ps->progress((sum * 100) / total);
 		}
 	}
 
-	m_ps->emitProgress(100);
+	m_ps->progress(100);
 
 	temp.moveTo(img);
 }
@@ -653,7 +653,7 @@ void MT::fastMedian(Image<T>& img, int kernel_dim)const {
 	if (kernel_dim > 9 || kernel_dim % 2 == 0)
 		return;
 
-	m_ps->emitText("Fast Median...");
+	m_ps->text("Fast Median...");
 
 	switch (kernel_dim) {
 	case 3:

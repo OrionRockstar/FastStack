@@ -148,6 +148,7 @@ static void applyBias(Image32& img, float bias) {
 }
 
 NoiseReduction::WaveletHist::WaveletHist(const Image32& img, int channel) {
+
 	m_data.resize(max16 * 2 + 1, 0);
 
 	for (float pix : img.channel(channel))
@@ -157,6 +158,7 @@ NoiseReduction::WaveletHist::WaveletHist(const Image32& img, int channel) {
 }
 
 NoiseReduction::WaveletHist::WaveletHist(const Image32& img, int channel, float median) {
+
 	m_data.resize(max16 + 1, 0);
 
 	for (float pix : img.channel(channel))
@@ -312,11 +314,14 @@ void NoiseReductionPreview::generateWaveletLayers(const Image<T>& img) {
 		std::vector<float> sigmas;
 		for (int ch = 0; ch < w.channels(); ++ch)
 			sigmas.push_back(NoiseReduction::computeSigma(w, ch));
+
 		m_sigmas.push_back(sigmas);
 		m_wavelets.push_back(w);
 	}
 
 	images.convolved.copyTo(m_residual);
+
+	generateImage();
 }
 template void NoiseReductionPreview::generateWaveletLayers(const Image8&);
 template void NoiseReductionPreview::generateWaveletLayers(const Image16&);
@@ -346,10 +351,28 @@ void NoiseReductionPreview::generateImage() {
 				float amount = params.amount;
 				float _amount = 1 - amount;
 
-				for (int iter = 0; iter < params.iterations; ++iter) {
+				if (params.iterations > 1) {
+
+					Image32 temp;
+					w.copyTo(temp);
+
+					for (int iter = 0; iter < params.iterations; ++iter) {
+						for (int ch = 0; ch < w.channels(); ++ch) {
+							float t = params.threshold * ((iter == 0) ? m_sigmas[i][ch] : NoiseReduction::computeSigma(temp, ch));
+							int end = (ch + 1) * w.pxCount();
+							for (int el = ch * w.pxCount(); el < end; ++el)
+								temp[el] = m * (amount * softThreshold(t, temp[el]) + _amount * temp[el]);
+						}
+					}
+
+					for (int el = 0; el < w.totalPxCount(); ++el)
+						m_result[el] += m * temp[el];
+				}
+				else {
 					for (int ch = 0; ch < w.channels(); ++ch) {
 						float t = params.threshold * m_sigmas[i][ch];
-						for (int el = ch * w.pxCount(); el < (ch + 1) * w.pxCount(); ++el)
+						int end = (ch + 1) * w.pxCount();
+						for (int el = ch * w.pxCount(); el < end; ++el)
 							m_result[el] += m * (amount * softThreshold(t, w[el]) + _amount * w[el]);
 					}
 				}

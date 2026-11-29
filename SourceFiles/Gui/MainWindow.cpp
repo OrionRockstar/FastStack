@@ -8,8 +8,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     //this->setAcceptDrops(true);
 
     QApplication::setWindowIcon(QIcon("./Icons\\fast_stack_icon.png"));
-
-    InitQHYCCDResource();
+    //QApplication::setDoubleClickInterval(250);
 
 
     this->setWindowTitle("FastStack");
@@ -28,8 +27,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_toolbar = new ToolBar(this);
     this->addToolBar(Qt::ToolBarArea::BottomToolBarArea, m_toolbar);
 
-    ImageCaptureDialog* icd = new ImageCaptureDialog(m_workspace);
-    icd->show();
+    //ImageCaptureDialog* icd = new ImageCaptureDialog(m_workspace);
+    //icd->show();
 
+    //SequenceItemWidget* siw = new SequenceItemWidget(SequenceItem(), m_workspace);
     connect(m_workspace, &Workspace::imageActivated, m_toolbar->imageInformationLabel(), &ImageInformationLabel::displayText);
 }

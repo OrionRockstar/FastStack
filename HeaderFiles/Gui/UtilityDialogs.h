@@ -1,16 +1,30 @@
 #pragma once
-#include "Image.h"
-#include "Histogram.h"
+#include "StarDetector.h"
 #include "CustomWidgets.h"
+#include "HistogramView.h"
 #include <QtDataVisualization/Q3DSurface>
 #include <QtDataVisualization/Q3DScatter>
-#include "HistogramView.h"
-#include "StarDetector.h"
 
 class PSFTable : public QTableWidget {
 	Q_OBJECT
 private:
 	static const int m_columns = 13;
+
+	class TableWidgetItem : public QTableWidgetItem {
+
+		float m_value = 0.0;
+
+	public:
+		TableWidgetItem(float value, int precision = 6, const QString& suffix = "") : m_value(value), QTableWidgetItem() {
+			this->setText(QString::number(value, 'f', precision) + suffix);
+		}
+
+		bool operator<(const QTableWidgetItem& other)const override {
+			return (m_value < reinterpret_cast<const TableWidgetItem*>(&other)->m_value);
+		}
+	};
+
+	using QTableWidget::setItem;
 
 public:
 	PSFTable(QWidget* parent = nullptr);
@@ -58,6 +72,7 @@ private:
 	PushButton* m_run_psf_pb = nullptr;
 	PushButton* m_clear_pb = nullptr; //clears psf_list/table
 	PushButton* m_reset_pb = nullptr; //resets star_detector and respective controls
+	QThread* m_thread = nullptr;;
 
 public:
 	PSFUtilityDialog(QWidget* parent = nullptr);
@@ -87,94 +102,32 @@ private:
 
 
 
-struct Statistics {
-
-	enum class BitDepth {
-		_float = 1,
-		_8bit = 255,
-		_10bit = 1023,
-		_12bit = 4095,
-		_14bit = 16383,
-		_16bit = 65535
-	};
-
-	ImageType type;
-
-	uint32_t pixel_count;
-	float mean = 0.0;
-	float median = 0;
-	float stdDev = 0.0;
-	float avgDev = 0.0;
-	float MAD = 0;
-	//float sqrtBWMV = 0.0;
-	float min = 0;
-	float max = 1;
-
-	typedef std::vector<Statistics> StatsVector;
-
-private:
-	Statistics& operator*=(BitDepth bitdepth) {
-		mean *= int(bitdepth);
-		median *= int(bitdepth);
-		stdDev *= int(bitdepth);
-		avgDev *= int(bitdepth);
-		MAD *= int(bitdepth);
-		min *= int(bitdepth);
-		max *= int(bitdepth);
-
-		return *this;
-	}
-
-public:
-	template<typename T>
-	static StatsVector computeStatistics(const Image<T>& img, bool clip = false);
-
-private:
-	template<typename T>
-	void normalizedFromType(Statistics& s)const {
-
-		s.mean = mean / Pixel<T>::max();
-		s.median = Pixel<float>::toType(T(median));
-		s.stdDev = stdDev / Pixel<T>::max();
-		s.avgDev = avgDev / Pixel<T>::max();
-		s.MAD = Pixel<float>::toType(T(MAD));
-		s.min = Pixel<float>::toType(T(min));
-		s.max = Pixel<float>::toType(T(max));
-	}
-
-public:
-	Statistics toBitDepth(BitDepth bitdepth)const;
-};
-
-
-
 
 
 class StatisticsDialog : public Dialog {
 	Q_OBJECT
 
-	class Label : public QLabel {
+		struct Label : QLabel {
 
-	public:
-		Label(const QString& txt, QWidget* parent = nullptr) : QLabel(txt, parent) {
-			this->setAlignment(Qt::AlignCenter);
-		}
+			Label(const QString& txt, QWidget* parent = nullptr) : QLabel(txt, parent) {
+				this->setAlignment(Qt::AlignCenter);
+			}
 	};
 
-	const Statistics::StatsVector* m_stats_vector = nullptr;
+	const StatsVector* m_stats_vector = nullptr;
 
 	ComboBox* m_bit_depth_combo = nullptr;
 
 	CheckBox* m_clip_cb;
 
 	QTableWidget* m_stats_table;
-	
+
 	const QStringList m_stat_labels = { "Px Count","Mean","Median","StdDev","AvgDev","MAD","Minimum","Maximum","","" };
 
 public:
-	StatisticsDialog(const QString& img_name, const Statistics::StatsVector& statsvector, QWidget* parent = nullptr);
+	StatisticsDialog(const QString& img_name, const StatsVector& statsvector, QWidget* parent = nullptr);
 
-	void updateStats(const Statistics::StatsVector& statsvector);
+	void updateStats(const StatsVector& statsvector);
 
 	bool isChecked()const { return m_clip_cb->isChecked(); }
 signals:
@@ -185,8 +138,6 @@ private:
 
 	void addBitDepthCombo();
 };
-
-
 
 
 
@@ -221,15 +172,14 @@ private:
 
 
 
-
 class SideWidget : public QWidget {
 	Q_OBJECT
 
-	enum class State : uint8_t {
+		enum class State : uint8_t {
 		expanded,
 		collapsed
 	};
-	
+
 	//Dialog* m_dialog;
 	State m_state = State::collapsed;
 	const int m_collapsed_width = 25;
@@ -248,12 +198,15 @@ private:
 };
 
 
+
+
+
 class Image3DDialog : public QWidget {
 	Q_OBJECT
 
-	Q3DSurface* m_graph = nullptr;
+		Q3DSurface* m_graph = nullptr;
 	QWidget* m_container = nullptr;
-	
+
 	QLinearGradient m_gradient = defaultGradient();
 	QSurfaceDataProxy* m_img_proxy = nullptr;
 	QSurface3DSeries* m_img_series = nullptr;

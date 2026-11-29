@@ -45,11 +45,11 @@ LHED::LocalHistogramEqualizationDialog(Workspace* parent) : ProcessDialog("Local
 void LHED::addKernelRadiusInputs() {
 
 	m_kr_input = new IntegerInput("Kernel Radius:   ", m_lhe.kernelRadius(), new IntValidator(16, 256), drawArea());
-	m_kr_input->setSliderToLineEdit([this](int) {m_kr_input->setLineEditValue((m_kr_input->sliderValue() >> 1) << 1); });
-	m_kr_input->setLineEditToSlider([this]() {m_kr_input->setSliderValue((m_kr_input->value() >> 1) << 1); });
+	m_kr_input->setSliderToLineEdit([this](int) {m_kr_input->lineEdit()->setValue((m_kr_input->sliderValue() >> 1) << 1); });
+	m_kr_input->setLineEditToSlider([this]() {m_kr_input->slider()->setValue((m_kr_input->value() >> 1) << 1); });
 	m_kr_input->move(125, 15);
 	m_kr_input->setLineEditWidth(65);
-	m_kr_input->setMaxLength(3);
+	m_kr_input->lineEdit()->setMaxLength(3);
 	m_kr_input->setSliderWidth(250);
 	m_kr_input->setSliderAttributes(16, 256, 2);
 
@@ -73,19 +73,19 @@ void LHED::addContrastLimitInputs() {
 
 	m_contrast_input->setSliderToLineEdit([this](int) {
 		float c = m_contrast_input->sliderValue();
-		m_contrast_input->setLineEditValue((c < 20) ? c / 2 : c - 10);
+		m_contrast_input->lineEdit()->setValue((c < 20) ? c / 2 : c - 10);
 		});
 	m_contrast_input->setLineEditToSlider([this]() {
 		float c = m_contrast_input->valuef();
-		m_contrast_input->setSliderValue((c < 10.0f) ? c * 2 : c + 10);
+		m_contrast_input->slider()->setValue((c < 10.0f) ? c * 2 : c + 10);
 		});
 
 	m_contrast_input->setLineEditWidth(65);
 	m_contrast_input->move(125, 55);
 
-	m_contrast_input->setMaxLength(3);
+	m_contrast_input->lineEdit()->setMaxLength(3);
 	m_contrast_input->setSliderAttributes(2, 74, 1, 4);
-	m_contrast_input->setSliderValue(2 * m_lhe.contrastLimit());
+	m_contrast_input->setValue(m_lhe.contrastLimit());
 	m_contrast_input->setSliderWidth(250);
 
 	auto action = [this](int) {
@@ -140,7 +140,7 @@ void LHED::apply() {
 	if (!workspace()->hasSubWindows())
 		return;
 
-	ProgressDialog* pd = new ProgressDialog(m_lhe.progressSignals(), this);
+	ProgressDialog* pd = new ProgressDialog(m_lhe.processSignals(), this);
 
 	auto iwptr = imageRecast(workspace()->currentSubWindow()->widget());
 

@@ -1,24 +1,16 @@
 #pragma once
 //#include"Matrix.h"
+#include "Utilities.h"
 #include "RGBColorSpace.h"
 #include "Maths.h"
 #include "Pixel.h"
+#include <concepts>
 
 enum class ImageType : uint8_t {
 	UBYTE,
 	USHORT,
 	FLOAT
 };
-
-template<typename T>
-constexpr static ImageType getImageType() {
-	if (std::is_same < T, uint8_t>::value)
-		return ImageType::UBYTE;
-	else if (std::is_same < T, uint16_t>::value)
-		return ImageType::USHORT;
-	else if (std::is_same < T, float>::value)
-		return ImageType::FLOAT;
-}
 
 constexpr static size_t typeSize(ImageType type) {
 	switch (type) {
@@ -33,178 +25,33 @@ constexpr static size_t typeSize(ImageType type) {
 	}
 }
 
-/*template<typename T>
-class Pixel {
-};
 
-template<>
-class Pixel<double> {
-public:
-	static constexpr double max()noexcept { return 1.0f; }
+template< typename T >
+concept IType = std::is_same_v< T, uint8_t > || std::is_same_v< T, uint16_t > || std::is_same_v< T, float >;
 
-	static constexpr double min()noexcept { return 0.0f; }
-
-	static double toType(uint8_t pixel) {
-		return pixel / 255.0;
-	}
-
-	static double toType(uint16_t pixel) {
-		return pixel / 65535.0;
-	}
-
-	static double toType(float pixel) {
-		return double(pixel);
-	}
-
-	static double toType(double pixel) {
-		return pixel;
-	}
-
-	static void fromType(double a, uint8_t& pixel) {
-		pixel = a * 255;
-	}
-
-	static void fromType(double a, uint16_t& pixel) {
-		pixel = a * 65535;
-	}
-
-	static void fromType(double a, float& pixel) {
-		pixel = float(a);
-	}
-
-	static void fromType(double a, double& pixel) {
-		pixel = a;
-	}
-};
-
-template<>
-class Pixel<float> {
-public:
-	static constexpr float max()noexcept { return 1.0f; }
-
-	static constexpr float min()noexcept { return 0.0f; }
-
-	static float toType(uint8_t pixel) {
-		return pixel / 255.0;
-	}
-
-	static float toType(uint16_t pixel) {
-		return pixel / 65535.0;
-	}
-
-	static float toType(float pixel) {
-		return pixel;
-	}
-
-	static float toType(double pixel) {
-		return float(pixel);
-	}
-
-	static void fromType(float a, uint8_t& pixel) {
-		pixel = a * 255;
-	}
-
-	static void fromType(float a, uint16_t& pixel) {
-		pixel = a * 65535;
-	}
-
-	static void fromType(float a, float& pixel) {
-		pixel = a;
-	}
-
-	static void fromType(float a, double& pixel) {
-		pixel = double(a);
-	}
-};
-
-template<>
-class Pixel<uint16_t> {
-public:
-	static constexpr uint16_t max()noexcept { return 65535; }
-
-	static constexpr uint16_t min() { return 0; }
-
-	static uint16_t toType(uint8_t pixel) {
-		return pixel * 257;
-	}
-
-	static uint16_t toType(uint16_t pixel) {
-		return pixel;
-	}
-
-	static uint16_t toType(float pixel) {
-		return pixel * 65535;
-	}
-
-	static uint16_t toType(double pixel) {
-		return pixel * 65535;
-	}
-
-	static void fromType(uint16_t a, uint8_t& pixel) {
-		pixel = a / 257;
-	}
-
-	static void fromType(uint16_t a, uint16_t& pixel) {
-		pixel = a;
-	}
-
-	static void fromType(uint16_t a, float& pixel) {
-		pixel = a / 65535.0f;
-	}
-
-	static void fromType(uint16_t a, double& pixel) {
-		pixel = a / 65535.0;
-	}
-};
-
-template<>
-class Pixel<uint8_t> {
-public:
-	static constexpr uint8_t max()noexcept { return 255; }
-
-	static constexpr uint8_t min()noexcept { return 0; }
-
-	static uint8_t toType(uint8_t pixel) {
-		return pixel;
-	}
-
-	static uint8_t toType(uint16_t pixel) {
-		return pixel / 257;
-	}
-
-	static uint8_t toType(float pixel) {
-		return pixel * 255.0f;
-	}
-
-	static uint8_t toType(double pixel) {
-		return pixel * 255.0;
-	}
-
-	static void fromType(uint8_t a, uint8_t& pixel) {
-		pixel = a;
-	}
-
-	static void fromType(uint8_t a, uint16_t& pixel) {
-		pixel = a * 257;
-	}
-
-	static void fromType(uint8_t a, float& pixel) {
-		pixel = a / 255.0f;
-	}
-
-	static void fromType(uint8_t a, double& pixel) {
-		pixel = a / 255.0;
-	}
+/*template <IType T>
+struct TypeTest {
+	//using T = IType;
+	T kari;
 };*/
 
-
-template <typename T = uint8_t>
+template <IType T>
 class Image {
+
+	ImageType getImageType()const {
+
+		if (std::is_same < T, uint16_t>::value)
+			return ImageType::USHORT;
+		else if (std::is_same < T, float>::value)
+			return ImageType::FLOAT;
+
+		return ImageType::UBYTE;
+	}
 
 	int m_rows = 0;
 	int m_cols = 0;
 	int m_channels = 0;
-	ImageType m_type = getImageType<T>();
+	ImageType m_type = getImageType();
 
 	uint32_t m_pixel_count = m_rows * m_cols;
 	uint32_t m_total_pixel_count = m_pixel_count * m_channels;
@@ -224,7 +71,6 @@ public:
 
 	Image(Image&& other)noexcept;
 
-	~Image() {}
 
 	struct Iterator {
 		using iterator_category = std::random_access_iterator_tag;
@@ -563,10 +409,11 @@ public:
 	}
 
 	template<typename P = T>
-	void setPixel(T pixel, int x, int y, int ch) {
+	void setPixel(P pixel, int x, int y, int ch) {
 		(*this)(x, y, ch) = Pixel<T>::toType(pixel);
 	}
 
+	//
 private:
 	template<typename P = T>
 	Color<P> color(int el)const {
@@ -604,9 +451,15 @@ public:
 	Color<P> color(int x, int y)const {
 
 		int el = y * cols() + x;
+
+		//P r = Pixel<P>::toType(m_colors[Channel::red][el]);
+		//P r = Pixel<P>::toType(m_colors_channels.red[el]);
+
+		//if (m_format == ImageFormat::rgba)
 		P r = Pixel<P>::toType(m_red[el]);
 		P g = Pixel<P>::toType(m_green[el]);
 		P b = Pixel<P>::toType(m_blue[el]);
+		//P a = (m_format == ImageFormat::rgba) ? Pixel<P>::toType(m_blue[el + pxCount()]) : Pixel<P>::max();
 
 		return { r,g,b };
 	}
@@ -637,7 +490,7 @@ public:
 		m_green[el] = Pixel<T>::toType(color.green);
 		m_blue[el] = Pixel<T>::toType(color.blue);
 	}
-
+	//
 	void toGrayscale() {
 
 		if (m_channels == 1)
@@ -884,7 +737,3 @@ template<typename T>
 constexpr static bool isFloatImage(const Image<T>& img) {
 	return (img.type() == ImageType::FLOAT);
 }
-
-
-typedef std::vector<std::filesystem::path> FileVector;
-typedef std::vector<std::filesystem::path> PathVector;

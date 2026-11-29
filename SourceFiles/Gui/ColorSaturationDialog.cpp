@@ -4,7 +4,7 @@
 #include "ImageWindow.h"
 
 
-ColorSaturationCurveItem::ColorSaturationCurveItem(Curve& curve, QGraphicsScene& scene) : CurveItem(curve,{ 178,102,255 }, scene, 0.5, 0.5) {
+ColorSaturationCurveItem::ColorSaturationCurveItem(Curve& curve, GraphicsScene& scene) : CurveItem(curve,{ 178,102,255 }, scene, 0.5, 0.5) {
 	this->setLinkEnds(true);
 }
 
@@ -12,7 +12,7 @@ void ColorSaturationCurveItem::render() {
 
 	CurveItem::render();
 
-	std::vector<QPointF> a(m_item_list.size());
+	std::vector<PointF> a(m_item_list.size());
 
 	for (int i = 0; i < a.size(); ++i) {
 		auto p = itemCenterNormalized(m_item_list[i]);
@@ -282,7 +282,8 @@ void ColorSaturationDialog::addHueSaturation() {
 	auto moved = [this](QPointF p) {
 		m_hue_le->setValue(p.x());
 		m_saturation_le->setValue(m_cs.scale() * p.y());
-		startTimer(); };
+		//startTimer(); 
+		};
 
 	connect(m_curve_scene, &CurveScene::itemSelected, this, selected);
 	connect(m_curve_scene, &CurveScene::itemMoved, this, moved);

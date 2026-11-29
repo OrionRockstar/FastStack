@@ -92,13 +92,11 @@ void TIFF::getStripVectors() {
 
     m_stream.read((char*)m_strip_offsets.data(), m_strip_offsets.size() * 4);
 
-
     //strip byte counts
     offset = tiffValueOffset(TIFFTAG::StripByteCounts);
     m_stream.seekg(offset);
 
     m_strip_byte_counts.resize(tiffCount(TIFFTAG::StripByteCounts));
-
     if (tiffType(TIFFTAG::StripByteCounts) == FieldType::SHORT) {
         std::vector<uint16_t> buffer(m_strip_byte_counts.size());
         m_stream.read((char*)buffer.data(), buffer.size() * 2);
@@ -235,9 +233,7 @@ void TIFF::open(std::filesystem::path path) {
 
     m_stream.seekg(header.offset);
     ifd.Read(m_stream, byteswap);
-
     //std::cout << tiffValue(TIFFTAG::Compression) << '\n';
-
 
     m_rows = tiffValue(TIFFTAG::ImageLength);
     m_cols = tiffValue(TIFFTAG::ImageWidth);
@@ -251,8 +247,6 @@ void TIFF::open(std::filesystem::path path) {
     m_px_count = m_rows * m_cols;
 
     getStripVectors();
-    //std::cout << stripByteCounts().size() << "\n";
-    //SetBuffer();
     resizeBuffer(m_strip_byte_counts[0]);
 }
 
@@ -322,11 +316,10 @@ void TIFF::read(Image<T>& dst) {
 
     dst = Image<T>(rows(), cols(), channels());
 
-    //std::cout << stripOffsets()[0] << '\n';
-
     if (channels() == 1 || planarConfig() == PlanarConfig::Seperate) {
+
         if (stripByteCounts().size() == 1) 
-            m_stream.read((char*)&dst(0,0), stripByteCounts()[0]);
+            m_stream.read((char*)&dst(0,0), rows() * cols() * channels() * sizeof(T));
         
         else {
             for (int ch = 0; ch < dst.channels(); ++ch) {
@@ -341,7 +334,7 @@ void TIFF::read(Image<T>& dst) {
         std::vector<T> buffer(cols() * channels());
         for (int row = 0; row < rows(); ++row) {
             readScanLine(buffer.data(), row);
-            for (int c = 0, i = 0; c < m_cols; ++c) {
+            for (int c = 0, i = 0; c < cols(); ++c) {
                 dst(c, row, 0) = buffer[i++];
                 dst(c, row, 1) = buffer[i++];
                 dst(c, row, 2) = buffer[i++];

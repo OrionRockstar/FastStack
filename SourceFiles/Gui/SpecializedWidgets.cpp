@@ -7,7 +7,7 @@ StarInputs::Threshold::Threshold(StarDetector& sd, QWidget* parent) : DoubleInpu
 
 	this->setSliderWidth(200);
 	QString txt = "Sets K value of star threshold, defined as median + K * avg deviation.";
-	this->setToolTip(txt);
+	this->lineEdit()->setToolTip(txt);
 
 	auto func = [this, &sd]() { sd.setK(valuef()); };
 	connect(this, &InputBase::actionTriggered, this, func);
@@ -232,10 +232,10 @@ void StackingCollapsable::setWidth(int w)  {
 
 void StackingCollapsable::reset() {
 
-	//m_is->reset();
 	m_integration_combo->setCurrentIndex(0);
 	m_rejection_combo->setCurrentIndex(0);
 	m_rejnorm_combo->setCurrentIndex(1);
+	m_out_norm_combo->setCurrentIndex(0);
 
 	m_perc_low_inp->reset();
 	m_perc_high_inp->reset();
@@ -260,7 +260,7 @@ void StackingCollapsable::addIntegrationCombo() {
 	m_integration_combo->addItem("Min", QVariant::fromValue(ISI::min));
 	m_integration_combo->addItem("Max", QVariant::fromValue(ISI::max));
 
-	connect(m_integration_combo, &QComboBox::activated, this, [this]() { m_is->setIntegrationMethod(m_integration_combo->currentData().value<ISI>()); });
+	connect(m_integration_combo, &QComboBox::currentIndexChanged, this, [this]() { m_is->setIntegrationMethod(m_integration_combo->currentData().value<ISI>()); });
 }
 
 void StackingCollapsable::addRejectionCombo() {
@@ -279,8 +279,11 @@ void StackingCollapsable::addRejectionCombo() {
 	m_rejection_combo->addItem("Averaged Sigma Clipping", QVariant::fromValue(ISR::averaged));
 	m_rejection_combo->addItem("Linear Fit Clipping", QVariant::fromValue(ISR::linear_fit));
 
-	connect(m_rejection_combo, &QComboBox::activated, this, [this]() { m_is->setRejectionMethod(m_rejection_combo->currentData().value<ISR>()); });
-	connect(m_rejection_combo, &QComboBox::currentIndexChanged, this, [this](int index) { emit rejectionSelected(m_rejection_combo->currentData().value<ISR>() != ISR::none); });
+	connect(m_rejection_combo, &QComboBox::currentIndexChanged, this, [this](int index) {
+		auto v = m_rejection_combo->itemData(index).value<ISR>();
+		m_is->setRejectionMethod(v);
+		emit rejectionEnabled(v != ISR::none);
+		});
 }
 
 void StackingCollapsable::addRejectionNormCombo() {
@@ -296,7 +299,7 @@ void StackingCollapsable::addRejectionNormCombo() {
 	m_rejnorm_combo->addItem("Flux Equalization", QVariant::fromValue(ISRN::flux_equalization));
 	m_rejnorm_combo->setCurrentIndex(1);
 	m_rejnorm_combo->setDisabled(true);
-	connect(m_rejnorm_combo, &QComboBox::activated, this, [this]() { m_is->setRejectionNormalization(m_rejnorm_combo->currentData().value<ISRN>()); });
+	connect(m_rejnorm_combo, &QComboBox::currentIndexChanged, this, [this]() { m_is->setRejectionNormalizationMethod(m_rejnorm_combo->currentData().value<ISRN>()); });
 }
 
 void StackingCollapsable::addOutputNormCombo() {
@@ -313,7 +316,7 @@ void StackingCollapsable::addOutputNormCombo() {
 	m_out_norm_combo->addItem("Additive + Scaling", QVariant::fromValue(ISON::additive_scaling));
 	m_out_norm_combo->addItem("Multiplicative + Scaling", QVariant::fromValue(ISON::multiplicative_scaling));
 	m_out_norm_combo->setDisabled(true);
-	connect(m_out_norm_combo, &QComboBox::activated, this, [this]() { m_is->setOutputNormalization(m_out_norm_combo->currentData().value<ISON>()); });
+	connect(m_out_norm_combo, &QComboBox::currentIndexChanged, this, [this]() { m_is->setOutputNormalizationMethod(m_out_norm_combo->currentData().value<ISON>()); });
 }
 
 void StackingCollapsable::addInputs() {
@@ -379,11 +382,12 @@ void StackingCollapsable::addInputs() {
 	m_linearfit_high_inp->setSliderWidth(200);
 	m_linearfit_high_inp->setEnabled(false);
 
-	auto activation = [this](int) {
+	auto onIndexChanged = [this](int) {
 
 		auto v = m_rejection_combo->currentData().value<ISR>();
 
 		m_rejnorm_combo->setEnabled(v != ISR::none);
+		m_out_norm_combo->setEnabled(v != ISR::none);
 
 		m_minmax_low_sb->setEnabled(v == ISR::min_max);
 		m_minmax_high_sb->setEnabled(v == ISR::min_max);
@@ -398,5 +402,6 @@ void StackingCollapsable::addInputs() {
 		m_linearfit_low_inp->setEnabled(v == ISR::linear_fit);
 		m_linearfit_high_inp->setEnabled(v == ISR::linear_fit);
 		};
-	connect(m_rejection_combo, &ComboBox::activated, this, activation);
+
+	connect(m_rejection_combo, &ComboBox::currentIndexChanged, this, onIndexChanged);
 }

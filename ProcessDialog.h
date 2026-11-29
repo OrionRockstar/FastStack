@@ -4,6 +4,7 @@
 #include "Workspace.h"
 #include "CustomWidgets.h"
 #include "ImageWindow.h"
+#include "ProcessSignals.h"
 
 
 class DialogToolbar : public QWidget {
@@ -87,7 +88,7 @@ public:
 
 //rename to ProgressBar
 //not really needed if using new process signals
-class ProgressSignals: public QObject {
+/*class ProgressSignals : public QObject {
 	Q_OBJECT
 
 public:
@@ -97,7 +98,7 @@ signals:
 	void emitText(const QString& text);
 
 	void finished();
-};
+};*/
 
 
 
@@ -107,7 +108,7 @@ class ProgressDialog : public QProgressDialog {
 public:
 	//ProgressDialog(QWidget* parent = nullptr);
 
-	ProgressDialog(ProgressSignals* signal_object, QWidget* parent = nullptr);
+	ProgressDialog(ProcessSignals* signal_object, QWidget* parent = nullptr);
 };
 
 
@@ -176,8 +177,9 @@ private:
 	Workspace* m_workspace;
 	PreviewWindowBase* m_preview = nullptr;
 
-
 protected:
+	bool isPreviewProcessRunning()const { return !m_finished; }
+
 	template<typename T = uint8_t>
 	PreviewWindow<T>* preview()const { return previewRecast<T>(m_preview); }
 	
@@ -230,7 +232,10 @@ protected:
 
 	void applytoPreview();
 
-	void startTimer() { m_timer.start(); }
+	void startTimer() { 
+		if (isPreviewValid())
+			m_timer.start(); 
+	}
 
 	void setTimerInterval(int msec) {
 		m_timer.setInterval(msec);
@@ -241,6 +246,8 @@ protected:
 	virtual void onImageWindowCreated() {}
 
 	virtual void onImageWindowClosed() {}
+
+	virtual void onImageWindowUpdated() { applytoPreview(); }
 
 	virtual void closeEvent(QCloseEvent* close);
 

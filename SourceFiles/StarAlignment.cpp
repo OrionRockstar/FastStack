@@ -125,17 +125,15 @@ void StarAlignment::apply() {
 				if (isnan(h(0, 0)))
 					continue; //use to pass over bad frame
 
-				m_ht.setHomography(h);
-
 				switch (img->type()) {
 
 				case ImageType::UBYTE: {
 					auto iw8 = p.image_window;
 					if (m_overwrite)
-						iw8->applyToSource_Geometry(m_ht, &HomographyTransformation::apply);
+						iw8->applyHomographyTransform(m_ht, h);
 					else {
 						Image8 copy(iw8->source());
-						m_ht.apply(copy);
+						m_ht.apply(copy, h);
 						ImageWindow8* iw = new ImageWindow8(std::move(copy), iw8->name() + "_aligned", iw8->workspace());
 					}
 					break;
@@ -143,10 +141,10 @@ void StarAlignment::apply() {
 				case ImageType::USHORT: {
 					auto iw16 = reinterpret_cast<ImageWindow16*>(p.image_window);
 					if (m_overwrite)
-						iw16->applyToSource_Geometry(m_ht, &HomographyTransformation::apply);
+						iw16->applyHomographyTransform(m_ht, h);
 					else {
 						Image16 copy(iw16->source());
-						m_ht.apply(copy);
+						m_ht.apply(copy, h);
 						ImageWindow16* iw = new ImageWindow16(std::move(copy), iw16->name() + "_aligned", iw16->workspace());
 					}
 					break;
@@ -154,10 +152,10 @@ void StarAlignment::apply() {
 				case ImageType::FLOAT: {
 					auto iw32 = reinterpret_cast<ImageWindow32*>(p.image_window);
 					if (m_overwrite)
-						iw32->applyToSource_Geometry(m_ht, &HomographyTransformation::apply);
+						iw32->applyHomographyTransform(m_ht, h);
 					else {
 						Image32 copy(iw32->source());
-						m_ht.apply(copy);
+						m_ht.apply(copy, h);
 						ImageWindow32* iw = new ImageWindow32(std::move(copy), iw32->name() + "_aligned", iw32->workspace());
 					}
 					break;

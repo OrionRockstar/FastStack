@@ -2,13 +2,21 @@
 #include <filesystem>
 #include <regex>
 
-struct ImageStackingFiles {
+struct StackingFiles {
 
 	std::filesystem::path light;
 	std::filesystem::path alignment;
 	std::filesystem::path rejection_map;
+	//std::filesystem::path temp;
 };
-typedef std::vector<ImageStackingFiles> ISFVector;
+typedef std::vector<StackingFiles> SFVector;
+
+
+struct ImageFiles {
+	PathVector data;
+	Path dark;
+	Path flat;
+};
 
 
 

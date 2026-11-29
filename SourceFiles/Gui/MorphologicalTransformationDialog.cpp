@@ -267,7 +267,7 @@ void MTD::apply() {
 
 	std::unique_ptr<ProgressDialog> pd;
 	if (m_mt.kernelDimension() >= 9 || m_mt.morphologicalFilter() == MT::Type::selection)
-		pd = std::make_unique<ProgressDialog>(m_mt.progressSignals());
+		pd = std::make_unique<ProgressDialog>(m_mt.processSignals());
 
 	switch (iwptr->type()) {
 	case ImageType::UBYTE: {

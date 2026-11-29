@@ -15,19 +15,15 @@ private:
 	std::unique_ptr<uint32_t[]> m_data;
 	Resolution m_resolution = Resolution::_8bit;
 
+
 public:
 	Histogram() { m_data = std::make_unique<uint32_t[]>(uint32_t(m_resolution)); };
 
-	Histogram(Resolution resolution) : m_resolution(resolution) {
-		m_data = std::make_unique<uint32_t[]>(uint32_t(m_resolution));
-	}
+	Histogram(Resolution resolution);
 
-	Histogram(const Histogram& histogram) {
+	Histogram(const Histogram& other);
 
-		m_resolution = histogram.m_resolution;
-		m_data = std::make_unique<uint32_t[]>(uint32_t(m_resolution));
-		memcpy(m_data.get(), histogram.m_data.get(), uint32_t(m_resolution) * 4);
-	}
+	Histogram(Histogram&& other);
 
 	Histogram& operator=(const Histogram & other) {
 
@@ -37,6 +33,17 @@ public:
 		}
 
 		memcpy(m_data.get(), other.m_data.get(), resolutionValue(m_resolution) * sizeof(uint32_t));
+		return *this;
+	}
+
+	Histogram& operator=(Histogram&& other) {
+
+		if (this == &other)
+			return *this;
+
+		m_resolution = other.m_resolution;
+		m_data = std::move(other.m_data);
+		
 		return *this;
 	}
 
@@ -155,6 +162,10 @@ public:
 	}
 
 	void resample(Resolution new_resolution);
+
+	Histogram resampleTo(Resolution new_resolution);
+
+	//Histogram resampleTo(Resolution new_resolution);
 
 	float medianf(bool clip = false);
 

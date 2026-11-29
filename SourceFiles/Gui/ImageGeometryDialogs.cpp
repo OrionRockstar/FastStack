@@ -487,6 +487,14 @@ CropDialog::CropDialog(Workspace* parent) : ProcessDialog("Crop Image", QSize(22
 	show();
 }
 
+void CropDialog::closeEvent(QCloseEvent* e) {
+
+	if (preview())
+		preview()->close();
+
+	ProcessDialog::closeEvent(e);
+}
+
 void CropDialog::onImageWindowCreated() {
 
 	m_image_sel->addImage(imageRecast(workspace()->subWindowList().last()->widget()));
@@ -947,7 +955,7 @@ HomographyTransformationDialog::HomographyTransformationDialog(Workspace* parent
 		for (int i = 0; i < 3; ++i) {
 			QString str = (i == j) ? "1.000000" : "0.000000";
 			m_le_array[j * 3 + i] = new DoubleLineEdit(str.toDouble(), new DoubleValidator(-std::numeric_limits<double>::max(), std::numeric_limits<double>::max(), 6), this);
-			connect(m_le_array[j * 3 + i], &DoubleLineEdit::editingFinished, this, &HomographyTransformationDialog::onEditingFinished);
+			//connect(m_le_array[j * 3 + i], &DoubleLineEdit::editingFinished, this, &HomographyTransformationDialog::onEditingFinished);
 			m_layout->addWidget(m_le_array[j * 3 + i], j, i);
 			if (i == 2 && j == 2)
 				m_le_array[8]->setDisabled(true);
@@ -956,17 +964,32 @@ HomographyTransformationDialog::HomographyTransformationDialog(Workspace* parent
 	show();
 }
 
+HomographyMatrix HomographyTransformationDialog::getHomography()const {
+
+	HomographyMatrix h;
+	for (int el = 0; el < h.count(); ++el)
+		h[el] = m_le_array[el]->text().toDouble();
+
+	//for (int j = 0; j < h.rows(); ++j)
+		//for (int i = 0; i < h.cols(); ++i)
+			//h(j, i) = m_le_array[j * 3 + i]->text().toDouble();
+
+	return h;
+}
+
 void HomographyTransformationDialog::onEditingFinished() {
+
 	HomographyMatrix h;
 	for (int j = 0; j < h.rows(); ++j) {
 		for (int i = 0; i < h.cols(); ++i) {
 			h(j, i) = m_le_array[j * 3 + i]->text().toDouble();
 		}
 	}
-	m_transformation.setHomography(h);
+	//m_transformation.setHomography(h);
 }
 
 void HomographyTransformationDialog::resetDialog() {
+
 	for (int j = 0; j < 3; ++j) {
 		for (int i = 0; i < 3; ++i) {
 			QString str = (i == j) ? "1.000000" : "0.000000";
@@ -985,17 +1008,17 @@ void HomographyTransformationDialog::apply() {
 
 	switch (iwptr->type()) {
 	case ImageType::UBYTE: {
-		iwptr->applyToSource_Geometry(m_transformation, &HomographyTransformation::apply);
+		iwptr->applyHomographyTransform(m_transformation, getHomography());
 		break;
 	}
 	case ImageType::USHORT: {
 		auto iw16 = imageRecast<uint16_t>(iwptr);
-		iw16->applyToSource_Geometry(m_transformation, &HomographyTransformation::apply);
+		iw16->applyHomographyTransform(m_transformation, getHomography());
 		break;
 	}
 	case ImageType::FLOAT: {
 		auto iw32 = imageRecast<float>(iwptr);
-		iw32->applyToSource_Geometry(m_transformation, &HomographyTransformation::apply);
+		iw32->applyHomographyTransform(m_transformation, getHomography());
 		break;
 	}
 	}

@@ -168,5 +168,5 @@ void CCD::apply() {
 	}
 
 	else
-		QMessageBox::information(this, "", status.m_message);
+		QMessageBox::information(this, "", status.message);
 }

@@ -5,7 +5,7 @@
 SubWindow::SubWindow(QWidget* widget) : QMdiSubWindow() {
 
     this->setWidget(widget);
-    //this->setMinimumSize(200, 200);
+    this->setMinimumSize(275, 275);
     this->setWindowFlags(Qt::SubWindow | Qt::WindowShadeButtonHint);
 
     this->setAutoFillBackground(false);

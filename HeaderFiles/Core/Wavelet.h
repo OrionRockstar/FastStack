@@ -179,14 +179,16 @@ public:
 	std::vector<Image32> m_wavelets;
 	std::vector<std::vector<float>> m_sigmas;
 	Image32 m_residual;
-	const NoiseReduction* m_nr;
 
+	const NoiseReduction* m_nr;
+	bool m_generating = false;
 	Image32 m_result;
 public:
 	class NoiseReductionPreview(const NoiseReduction& nr) : m_nr(&nr) {}
 
 	const Image32& resultImage()const { return m_result; }
 
+	//automatically generates resulatant image
 	template<typename T>
 	void generateWaveletLayers(const Image<T>& src);
 

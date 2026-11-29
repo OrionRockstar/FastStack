@@ -5,7 +5,7 @@
 using GF = GaussianFilter;
 
 template<typename T>
-void GF::PW::populateRowWindow(const Image<T>& img, const ImagePoint& p) {
+void GF::PW::populateRowWindow(const Image<T>& img, const Point& p, int ch) {
 
 	for (int j = 0; j < m_size; ++j) {
 		int xx = j - m_radius;
@@ -16,15 +16,15 @@ void GF::PW::populateRowWindow(const Image<T>& img, const ImagePoint& p) {
 			xx = 2 * img.cols() - (xx + 1);
 
 
-		data[j] = Pixel<float>::toType(img.at(xx, p.y(), p.channel()));
+		data[j] = Pixel<float>::toType(img.at(xx, p.y(), ch));
 	}
 }
-template void GF::PW::populateRowWindow(const Image8&, const ImagePoint&);
-template void GF::PW::populateRowWindow(const Image16&, const ImagePoint&);
-template void GF::PW::populateRowWindow(const Image32&, const ImagePoint&);
+template void GF::PW::populateRowWindow(const Image8&, const Point& p, int ch);
+template void GF::PW::populateRowWindow(const Image16&, const Point& p, int ch);
+template void GF::PW::populateRowWindow(const Image32&, const Point& p, int ch);
 
 template<typename T>
-void GF::PW::updateRowWindow(const Image<T>& img, const ImagePoint& p) {
+void GF::PW::updateRowWindow(const Image<T>& img, const Point& p, int ch) {
 
 	data.erase(data.begin());
 
@@ -33,14 +33,14 @@ void GF::PW::updateRowWindow(const Image<T>& img, const ImagePoint& p) {
 	if (xx >= img.cols())
 		xx = 2 * img.cols() - (xx + 1);
 
-	data.emplace_back(Pixel<float>::toType(img.at(xx, p.y(), p.channel())));
+	data.emplace_back(Pixel<float>::toType(img.at(xx, p.y(), ch)));
 }
-template void GF::PW::updateRowWindow(const Image8&, const ImagePoint&);
-template void GF::PW::updateRowWindow(const Image16&, const ImagePoint&);
-template void GF::PW::updateRowWindow(const Image32&, const ImagePoint&);
+template void GF::PW::updateRowWindow(const Image8&, const Point& p, int ch);
+template void GF::PW::updateRowWindow(const Image16&, const Point& p, int ch);
+template void GF::PW::updateRowWindow(const Image32&, const Point& p, int ch);
 
 template<typename T>
-void GF::PW::populateColWindow(const Image<T>& img, const ImagePoint& p) {
+void GF::PW::populateColWindow(const Image<T>& img, const Point& p, int ch) {
 
 	for (int j = 0; j < m_size; ++j) {
 		int yy = j - m_radius;
@@ -51,15 +51,15 @@ void GF::PW::populateColWindow(const Image<T>& img, const ImagePoint& p) {
 		else if (yy >= img.rows())
 			yy = 2 * img.rows() - (yy + 1);
 
-		data[j] = Pixel<float>::toType(img.at(p.x(), yy, p.channel()));
+		data[j] = Pixel<float>::toType(img.at(p.x(), yy, ch));
 	}
 }
-template void GF::PW::populateColWindow(const Image8&, const ImagePoint&);
-template void GF::PW::populateColWindow(const Image16&, const ImagePoint&);
-template void GF::PW::populateColWindow(const Image32&, const ImagePoint&);
+template void GF::PW::populateColWindow(const Image8&, const Point& p, int ch);
+template void GF::PW::populateColWindow(const Image16&, const Point& p, int ch);
+template void GF::PW::populateColWindow(const Image32&, const Point& p, int ch);
 
 template<typename T>
-void GF::PW::updateColWindow(const Image<T>& img, const ImagePoint& p) {
+void GF::PW::updateColWindow(const Image<T>& img, const Point& p, int ch) {
 
 	data.erase(data.begin());
 
@@ -68,11 +68,11 @@ void GF::PW::updateColWindow(const Image<T>& img, const ImagePoint& p) {
 	if (yy >= img.rows())
 		yy = 2 * img.rows() - (yy + 1);
 
-	data.emplace_back(Pixel<float>::toType(img.at(p.x(), yy, p.channel())));
+	data.emplace_back(Pixel<float>::toType(img.at(p.x(), yy, ch)));
 }
-template void GF::PW::updateColWindow(const Image8&, const ImagePoint&);
-template void GF::PW::updateColWindow(const Image16&, const ImagePoint&);
-template void GF::PW::updateColWindow(const Image32&, const ImagePoint&);
+template void GF::PW::updateColWindow(const Image8&, const Point& p, int ch);
+template void GF::PW::updateColWindow(const Image16&, const Point& p, int ch);
+template void GF::PW::updateColWindow(const Image32&, const Point& p, int ch);
 
 GaussianFilter::GaussianFilter(float sigma) : m_sigma(sigma) {
 	int k_rad = (3.0348 * m_sigma) + 0.5;
@@ -123,11 +123,11 @@ void GaussianFilter::apply(Image<T>& img)const {
 
 #pragma omp parallel for firstprivate(window)
 		for (int y = 0; y < img.rows(); ++y) {
-			window.populateRowWindow(img, { 0,y,ch });
+			window.populateRowWindow(img, { 0,y }, ch);
 			for (int x = 0; x < img.cols(); ++x) {
 
 				if (x != 0)
-					window.updateRowWindow(img, { x,y,ch });
+					window.updateRowWindow(img, { x,y }, ch);
 
 				float sum = 0.0f;
 
@@ -141,11 +141,11 @@ void GaussianFilter::apply(Image<T>& img)const {
 
 #pragma omp parallel for firstprivate(window)
 		for (int x = 0; x < img.cols(); ++x) {
-			window.populateColWindow(temp, { x,0,ch });
+			window.populateColWindow(temp, { x,0 }, ch);
 			for (int y = 0; y < img.rows(); ++y) {
 
 				if (y != 0)
-					window.updateColWindow(temp, { x,y,ch });
+					window.updateColWindow(temp, { x,y }, ch);
 
 				float sum = 0.0f;
 

@@ -1,82 +1,6 @@
 #pragma once
-#include "pch.h"
-#include "RGBColorSpace.h"
-#include "Maths.h"
-
-
-class Curve {
-public:
-	enum class Type : uint8_t {
-		akima_spline,
-		cubic_spline,
-		linear
-	};
-
-private:
-	template<typename T, int Offset>
-	struct MyVector {
-		std::unique_ptr<T[]> data;
-		int m_offset = Offset;
-		int m_size = 0;
-
-		MyVector(int size) : m_size(size) {
-			data = std::make_unique<T[]>(size);
-		}
-		MyVector() = default;
-		~MyVector() {};
-
-		T& operator[](int index) {
-			return data[index + m_offset];
-		}
-
-		int size()const { return m_size; }
-	};
-
-	typedef std::vector < std::array<double, 4>> SplineCoefs;
-
-	std::vector<QPointF> m_points = { QPointF(0,0), QPointF(1, 1) };
-	SplineCoefs m_splc;
-	Type m_type = Type::akima_spline;
-
-	static bool comapare(const QPointF& a, const QPointF& b) { return (a.x() < b.x()); }
-
-public:
-	Curve() = default;
-
-	Curve(const QPointF& a, const QPointF& b);
-
-	void setInterpolation(Type type);
-
-	void setDataPoints(const std::vector<QPointF>& pts);
-
-	bool isIdentity()const;
-
-private:
-	bool validPoints()const;
-
-	void computeCoeffecients();
-
-	void cubicSplineCurve();
-
-	void akimaSplineCurve();
-
-	void linearCurve();
-
-public:
-
-	double interpolate(double pixel)const;
-
-private:
-	double akimaInterpolator(double pixel)const;
-
-	double cubicInterpolator(double pixel)const;
-
-	double linearInterpolator(double pixel)const;
-};
-
-
-
-
+#include "CurvesTransformation.h"
+#include "CustomWidgets.h"
 
 class CurveTypeButtonGroup : public QWidget {
 	Q_OBJECT
@@ -97,20 +21,20 @@ signals:
 
 
 //emit signal whenevever item(point) is activated/added/changed
-class CurveItem : public QObject{
+class CurveItem : public QObject {
 	Q_OBJECT
 
 protected:
 
 	Curve& m_curve;
-	QGraphicsScene* m_scene = nullptr;
+	GraphicsScene* m_scene = nullptr;
 
 	QPen m_pen;
 	QBrush m_brush;
 
 	QGraphicsItem* m_current = nullptr;
 
-	QPointF m_left_default = {0.0,0.0};
+	QPointF m_left_default = { 0.0,0.0 };
 	QGraphicsItem* m_left = nullptr;
 	QPointF m_right_default = { 1.0,0.0 };
 	QGraphicsItem* m_right = nullptr;
@@ -126,9 +50,9 @@ protected:
 
 	QGraphicsItem* right()const { return m_right; }
 
-	CurveItem(Curve& curve, const QColor& color, QGraphicsScene& scene, float left_y, float right_y);
+	CurveItem(Curve& curve, const QColor& color, GraphicsScene& scene, float left_y, float right_y);
 public:
-	CurveItem(Curve& curve, const QColor& color, QGraphicsScene& scene);
+	CurveItem(Curve& curve, const QColor& color, GraphicsScene& scene);
 
 	void setColor(const QColor& color);
 
@@ -144,9 +68,9 @@ public:
 
 	bool collidesRight(QGraphicsItem* item) { return item->collidesWithItem(right()); }
 
-	bool isEnd(const QGraphicsItem* item)const { 
+	bool isEnd(const QGraphicsItem* item)const {
 		if (item == left() || item == right())
-			return true; 
+			return true;
 		return false;
 	}
 
@@ -158,7 +82,7 @@ public:
 
 	void moveItem(QGraphicsItem* item, QPointF pos);
 
-	void removeItem(QPointF point);
+	void removeItemAt(QPointF point);
 
 	void setCurveVisibility(bool visible);
 
@@ -305,9 +229,9 @@ public slots:
 protected:
 	virtual QPointF currentValue()const;
 
-private:
-	void drawBackground(QPainter* painter,const QRectF& rect) override;
+	virtual void drawBackground(QPainter* painter, const QRectF& rect) override;
 
+private:
 	void mousePressEvent(QGraphicsSceneMouseEvent* event);
 
 	void mouseMoveEvent(QGraphicsSceneMouseEvent* event);

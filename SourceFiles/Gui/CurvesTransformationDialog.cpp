@@ -15,6 +15,8 @@ CurveTransformScene::CurveTransformScene(CurveTransform* ctp, QRect rect, QWidge
 
 	curve()->setCurveVisibility(true);
 	m_current = curve()->currentItem();
+	
+	loadAxis();
 }
 
 void CurveTransformScene::onCurveTypeChange(int id) {
@@ -25,6 +27,7 @@ void CurveTransformScene::onCurveTypeChange(int id) {
 
 void CurveTransformScene::changeComponent(int id) {
 
+	invalidate(sceneRect(), QGraphicsScene::BackgroundLayer);
 	curve()->setCurveVisibility(false);
 	m_comp = ColorComponent(id);
 	curve()->setCurveVisibility(true);
@@ -50,23 +53,15 @@ void CurveTransformScene::resetScene() {
 	emit itemSelected(currentValue());
 }
 
+void CurveTransformScene::drawBackground(QPainter* painter, const QRectF& rect) {
 
+	CurveScene::drawBackground(painter, rect);
 
-
-CurveGraphicsView::CurveGraphicsView(CurveTransformScene* scene, QWidget* parent) : QGraphicsView(scene, parent) {
-
-	this->setCacheMode(QGraphicsView::CacheBackground);
-	this->setRenderHints(QPainter::Antialiasing);
-	this->scale(1, -1);
-	this->setGeometry(9, 9, 382, 382);
-	this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-	this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-	this->setMouseTracking(true);
-	this->setCursor(Qt::BlankCursor);
-	loadAxis();
+	painter->drawImage(0, 0, m_color_axis[int(m_comp)].x_axis);
+	painter->drawImage(0, 0, m_color_axis[int(m_comp)].y_axis);
 }
 
-void CurveGraphicsView::loadAxis() {
+void CurveTransformScene::loadAxis() {
 
 	m_color_axis[0].x_axis.load("./Icons//horizontal_red.png");
 	m_color_axis[0].y_axis.load("./Icons//vertical_red.png");
@@ -98,17 +93,7 @@ void CurveGraphicsView::loadAxis() {
 	m_color_axis[9].y_axis.load("./Icons//vertical_saturation.png");
 }
 
-void CurveGraphicsView::drawBackground(QPainter* painter, const QRectF& rect) {
 
-	if (scene() == nullptr)
-		return;
-
-	QGraphicsView::drawBackground(painter, rect);
-
-	int cc = int(static_cast<CurveTransformScene*>(scene())->currentComponent());
-	painter->drawImage(0, 0, m_color_axis[cc].x_axis);// , QRect(150, 0, 50, 8));
-	painter->drawImage(0, 0, m_color_axis[cc].y_axis);
-}
 
 
 
@@ -119,9 +104,15 @@ CTD::CurvesTransformationDialog(Workspace* parent) : ProcessDialog("CurveTransfo
 	setTimerInterval(250);
 
 	m_curve_scene = new CurveTransformScene(&m_ct, QRect(0, 0, 380, 380), drawArea());
-
-	m_gv = new CurveGraphicsView(m_curve_scene, drawArea());
-
+	m_gv = new QGraphicsView(m_curve_scene, drawArea());
+	m_gv->setCacheMode(QGraphicsView::CacheBackground);
+	m_gv->setRenderHints(QPainter::Antialiasing);
+	m_gv->scale(1, -1);
+	m_gv->setGeometry(9, 9, 382, 382);
+	m_gv->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	m_gv->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	m_gv->setMouseTracking(true);
+	m_gv->setCursor(Qt::BlankCursor);
 
 	addComponentSelection();
 	addPointLineEdits();
@@ -190,7 +181,6 @@ void CTD::addComponentSelection() {
 	}
 
 	connect(m_component_bg, &QButtonGroup::idClicked, m_curve_scene, &CurveTransformScene::changeComponent);
-
 }
 
 void CTD::addPointLineEdits() {

@@ -65,7 +65,7 @@ void Workspace::dropEvent(QDropEvent* event) {
         std::filesystem::path path = url.toLocalFile().toStdString();
         Status status = ImageFileReader(this).read(path);
         if (!status)
-            QMessageBox().information(this, "", status.m_message);
+            QMessageBox().information(this, "", status.message);
     }
 }
 

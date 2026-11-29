@@ -14,7 +14,7 @@ void ET::apply(Image<T>& img)const {
         m_gf.apply(mask);
     }
 
-    Threads(2).run([&, this](uint32_t start, uint32_t end) {
+    Threads::run([&, this](uint32_t start, uint32_t end) {
         //auto id = std::this_thread::get_id();
         //std::hash<std::thread::id> hasher;
 
@@ -56,7 +56,7 @@ void ET::apply(Image<T>& img)const {
                 }
             }
         }
-        }, img.rows());
+        }, img.rows(), 2);
 }
 template void ET::apply(Image8&)const;
 template void ET::apply(Image16&)const;

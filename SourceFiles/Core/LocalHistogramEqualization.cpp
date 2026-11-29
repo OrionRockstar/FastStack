@@ -139,7 +139,7 @@ void LHE::apply(Image<T>& img)const {
 	Image<T> temp;
 
 	if (img.channels() == 3) {
-		m_ps->emitText("Getting CIE Luminance...");
+		m_ps->text("Getting CIE Luminance...");
 		img.RGBtoCIELab();
 		img.copyTo(temp);
 	}
@@ -147,9 +147,9 @@ void LHE::apply(Image<T>& img)const {
 		temp = Image<T>(img);
 
 	std::atomic_uint32_t psum = 0;
-	m_ps->emitText("CLAHE...");
+	m_ps->text("CLAHE...");
 
-	Threads().run([&](uint32_t start, uint32_t end, uint32_t num) {
+	Threads::run([&](uint32_t start, uint32_t end, uint32_t num) {
 
 		KernelHistogram k_hist(histogramResolution(), kernelRadius(), isCircular());
 		float original_amount = 1.0 - amount();
@@ -179,16 +179,16 @@ void LHE::apply(Image<T>& img)const {
 			psum++;
 
 			if (num == 0)
-				m_ps->emitProgress((psum * 100) / img.rows());
+				m_ps->progress((psum * 100) / img.rows());
 		}
 	}, img.rows());
 
-	m_ps->emitProgress(100);
+	m_ps->progress(100);
 
 	temp.moveTo(img);
 
 	if (img.channels() == 3) {
-		m_ps->emitText("CIE Lab to RGB...");
+		m_ps->text("CIE Lab to RGB...");
 		img.CIELabtoRGB();
 	}
 

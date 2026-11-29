@@ -98,6 +98,8 @@ private:
 	uint32_t m_exp_length = 5'000'000;//us
 	uint32_t m_usb_limit = 30;
 	BinMode m_bin_mode = BinMode::_1x1;
+	bool m_is_exposing = false;
+	std::atomic<bool> m_stop = false;
 
 protected:
 	Info m_info;
@@ -120,9 +122,11 @@ public:
 
 	virtual void setBinMode(BinMode bin_mode) { m_bin_mode = bin_mode; }
 
-	virtual bool startExposure() { return true; }
+	virtual bool startExposure() { return false; }
 
 	virtual void stopExposure() {}
+
+	virtual bool isExposing()const { return m_is_exposing; }
 
 	//load from image file?!
 	virtual bool getImageData(RawImage& img) { img = RawImage(100,100,1, RawImage::Bitdepth::_8bit); return true; }
@@ -138,19 +142,22 @@ protected:
 	std::string m_name = "Generic Filter Wheel";
 	int m_slot_count = 7;
 
-
 	FilterWheelBase(CFWType type) : m_type(type) {}
 
 public:
+	static std::unique_ptr<FilterWheelBase> openFilterWheel(const FilterWheelID& id);
+
 	std::string name()const { return m_name; }
 
 	virtual bool isConnected()const { return true; }
 
+	virtual bool isSame(const FilterWheelID& fid)const { return (m_type == CFWType::generic); }
+
 	int slotCount()const { return m_slot_count; }
 
-	virtual void gotoSlot(int slot_num) {}
+	virtual void gotoSlot(int slot_num) { m_current_slot = slot_num; }
 
-	virtual int currentSlot()const { return 0; }
+	virtual int currentSlot()const { return m_current_slot; }
 };
 
 
@@ -169,46 +176,6 @@ namespace qhy {
 
 	bool isFilterWheelConnected(ID id);
 
-
-	/*class Camera {
-
-	public:
-		struct Info {
-			ID id = { 0 };
-			double chip_width = 0;
-			double chip_height = 0;
-			uint32_t image_width = 0;
-			uint32_t image_height = 0;
-			double pixel_width = 0;
-			double pixel_height = 0;
-			uint32_t bpp = 8;
-			bool is_color = false;
-			bool has_cooler = false;
-		};
-
-	private:
-		qhyccd_handle* m_camera = nullptr;
-		std::string m_name;
-		Info m_info;
-
-	public:
-		Camera(ID id);
-
-		qhyccd_handle* camera()const { return m_camera; }
-
-		ID id()const { return m_info.id; }
-
-		const Info& info()const { return m_info; }
-
-		std::string name()const { return m_name; }
-
-		uint32_t maxBinSupported();
-
-		void setBinMode(uint32_t bin);
-
-		bool getImageData(RawImage& img);
-	};*/
-
 	class Camera : public CameraBase {
 
 		qhyccd_handle* m_camera = nullptr;
@@ -225,12 +192,13 @@ namespace qhy {
 
 		void setControlValue(Control control, int64_t value)override;
 
-		//go to const
 		void setBinMode(BinMode bin_mode)override;
 
 		bool startExposure()override { return (ExpQHYCCDSingleFrame(m_camera) == QHYCCD_SUCCESS); }
 
 		void stopExposure()override { CancelQHYCCDExposingAndReadout(m_camera); }
+
+		bool isExposing()const override { return (GetQHYCCDExposureRemaining(m_camera) == 100); }
 
 		bool getImageData(RawImage& img)override;
 	};
@@ -244,6 +212,8 @@ namespace qhy {
 		FilterWheel(ID id);
 
 		bool isConnected()const override { return qhy::isFilterWheelConnected(m_id); }
+
+		bool isSame(const FilterWheelID& fid)const override;
 
 		ID id()const { return m_id; }
 
@@ -270,28 +240,6 @@ namespace zwo {
 
 	bool isFilterWheelConnected(EFW_SN id);
 
-
-	/*class Camera {
-
-		ASI_CAMERA_INFO m_info;
-		ASI_SN m_serial_num = { 0 };
-
-	public:
-		Camera(ASI_SN sn);
-
-		int camera()const { return m_info.CameraID; }
-
-		const ASI_CAMERA_INFO& info()const { return m_info; }
-
-		ASI_SN id()const { return m_serial_num; }
-
-		void setBinMode(uint32_t bin);
-
-		uint32_t maxBinSupported()const;
-
-		bool getImageData(RawImage& img);
-	};*/
-
 	class Camera : public CameraBase {
 
 		int m_camera = -1;
@@ -313,147 +261,31 @@ namespace zwo {
 
 		void stopExposure()override { ASIStopExposure(m_camera); }
 
+		bool isExposing()const override {
+			ASI_EXPOSURE_STATUS s;
+			ASIGetExpStatus(m_camera, &s);
+			return (s == ASI_EXPOSURE_STATUS::ASI_EXP_WORKING);
+		}
+
 		bool getImageData(RawImage& img)override;
 	};
 
-	class FilterWheel {
+	class FilterWheel : public FilterWheelBase {
 
-		EFW_INFO m_info;
+		int m_cfw_id = -1;
 		EFW_SN m_serial_num = { 0 };
 
 	public:
 		FilterWheel(EFW_SN sn);
 
+		bool isConnected()const override { return zwo::isFilterWheelConnected(m_serial_num); }
+
+		bool isSame(const FilterWheelID& fid)const override;
+
 		EFW_SN id()const { return m_serial_num; }
 
-		std::string name()const { return m_info.Name; }
-
-		int slotCount()const { return m_info.slotNum; }
-
-		void gotoSlot(int slot_num) { EFWSetPosition(m_info.ID, slot_num); }
+		void gotoSlot(int slot_num)override { EFWSetPosition(m_cfw_id, slot_num); }
 
 		int currentSlot()const;
 	};
 }
-
-
-
-
-
-/*class Camera {
-	
-
-
-private:
-	CameraType m_type = CameraType::generic;
-
-	std::unique_ptr<qhy::Camera> m_qhy_camera;
-	std::unique_ptr<zwo::Camera> m_zwo_camera;
-
-public:
-	Camera(const CameraID& camera_id);
-
-	bool isConnected()const;
-
-	bool isSame(const CameraID& cid)const;
-
-	CameraType type()const { return m_type; }
-
-	//can be stored in common CameraInfo struct
-	std::string name()const;
-
-	bool isColor()const;
-
-	uint32_t width()const;
-
-	uint32_t height()const;
-
-	double pixelWidth()const;
-
-	double pixelHeight()const;
-	//
-
-	uint32_t gain()const;
-
-	void setGain(uint32_t gain);
-
-	uint32_t offset()const;
-
-	void setOffset(uint32_t offset);
-
-	uint32_t usbLimit()const;
-
-	//
-	Range exposureLengthRange()const;
-
-	Range gainRange()const;
-
-	Range offsetRange()const;
-
-	//Range usbLimitRange()const;
-
-
-	double minimumExposureLength_s()const;
-
-	double maximumExposureLength_s()const;
-	//
-
-
-	uint32_t exposureLength_ms()const;
-
-	uint32_t exposureLength_s()const;
-
-	void setExposureLength_ms(uint32_t msec);
-
-	void setExposureLength_s(uint32_t sec);
-
-	//
-	bool hasCooler()const;
-	//
-
-	float currentCoolerPower()const;
-
-	void setCoolerPower(float percentage);
-
-	float currentTemperature()const;
-
-	void setCoolerTemperature(float celsius);
-
-	void setBinMode(BinMode bin_mode);
-
-	BinMode maxBinSupported()const;
-
-	bool startExposure();
-
-	void stopExposure();
-
-	bool getImageData(RawImage& img);
-};*/
-
-
-
-
-class FilterWheel {
-
-private:
-	CFWType m_type = CFWType::generic;
-
-	std::unique_ptr<qhy::FilterWheel> m_qhy_fw;
-	std::unique_ptr<zwo::FilterWheel> m_zwo_fw;
-
-public:
-
-	FilterWheel(FilterWheelID fid);
-
-	CFWType type()const { return m_type; }
-
-	bool isConnected();
-
-	bool isSame(const FilterWheelID& fid)const;
-
-	std::string name()const;
-
-	int slotCount()const;
-
-	void moveToSlot(int slot_num);
-};

@@ -180,9 +180,7 @@ private:
 
 	void drawHistograms();
 
-	void onResolutionSelection();
-
-	void transformHistogram();
+	void transform_resampleHistograms();
 
 	void addHistogramSlider();
 
@@ -201,8 +199,5 @@ private:
 	void apply() override;
 
 	void applyPreview() override;
-
-	//works
-	//void atpTest()override { std::cout << "HistogramTransformation\n"; }
 };
 

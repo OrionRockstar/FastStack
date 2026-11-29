@@ -8,7 +8,7 @@
 #include "StarMatching.h"
 #include "ImageStacking.h"
 #include "ImageWindow.h"
-
+#include "QtConcurrent/qtconcurrentrun.h"
 
 
 FileLineEdit::FileLineEdit(QWidget* parent) : LineEdit(parent) {
@@ -27,13 +27,29 @@ FileLineEdit::FileLineEdit(QWidget* parent) : LineEdit(parent) {
 }
 
 
-FileSelectionDialog::FileSelectionDialog(const QString& name, int height, Workspace* parent) : ProcessDialog(name, QSize(540,height), parent, false, false) {
+StackingDialogBase::StackingDialogBase(const QString& name, int height, Workspace* parent) : ProcessDialog(name, QSize(540,height), parent, false, false) {
 
 	addFileSelection();
 	addMasterFrameSelection();
+	connect(this, &ImageStackingDialog::processFinished, this, &StackingDialogBase::onFinished, Qt::UniqueConnection);
 }
 
-void FileSelectionDialog::addFileSelection() {
+void StackingDialogBase::onFinished(Status status) {
+
+	if (!status)
+		QMessageBox::about(this, "FastStack", status.message);
+
+	else
+		ImageWindow32* iw32 = new ImageWindow32(std::move(m_output), m_output_name, reinterpret_cast<Workspace*>(workspace()));
+
+	if (m_output.exists())
+		m_output = Image32();
+
+	this->setEnabled(true);
+}
+
+
+void StackingDialogBase::addFileSelection() {
 
 	m_file_list_view = new ListWidget(drawArea());
 	m_file_list_view->move(10, 10);
@@ -60,7 +76,7 @@ void FileSelectionDialog::addFileSelection() {
 			m_file_list_view->addItem(QFileInfo(file).fileName());
 
 		for (int i = 0; i < file_paths.size(); ++i)
-			m_paths.push_back(file_paths[i].toStdString());
+			m_imagefiles.data.push_back(file_paths[i].toStdString());
 		};
 
 	auto removefile = [this]() {
@@ -71,15 +87,15 @@ void FileSelectionDialog::addFileSelection() {
 		int index = m_file_list_view->currentIndex().row();
 
 		if (index == -1)
-			index += m_paths.size();
+			index += m_imagefiles.data.size();
 
 		m_file_list_view->takeItem(index);
-		m_paths.erase(m_paths.begin() + index);
+		m_imagefiles.data.erase(m_imagefiles.data.begin() + index);
 		};
 
 	auto clearlist = [this]() {
 		m_file_list_view->clear();
-		m_paths.clear();
+		m_imagefiles.data.clear();
 		};
 
 	connect(m_add_files_pb, &QPushButton::pressed, this, addlightfiles);
@@ -87,7 +103,7 @@ void FileSelectionDialog::addFileSelection() {
 	connect(clear_list_pb, &QPushButton::pressed, this, clearlist);
 }
 
-void FileSelectionDialog::addMasterFrameSelection() {
+void StackingDialogBase::addMasterFrameSelection() {
 
 	m_dark_le = new FileLineEdit(drawArea());
 	m_dark_le->move(10, 320);
@@ -98,8 +114,11 @@ void FileSelectionDialog::addMasterFrameSelection() {
 
 	auto dark = [this]() {
 		QString file = QFileDialog::getOpenFileName(this, tr("Master Dark"), QString(), m_masterfile_typelist);
-		if (!file.isEmpty())
+		if (!file.isEmpty()) {
 			m_dark_le->setText(file);
+			m_imagefiles.dark = m_dark_le->path();
+		}
+
 		};
 	connect(add_dark_pb, &PushButton::released, this, dark);
 
@@ -112,15 +131,17 @@ void FileSelectionDialog::addMasterFrameSelection() {
 
 	auto flat = [this]() {
 		QString file = QFileDialog::getOpenFileName(this, tr("Master Flat"), QString(), m_masterfile_typelist);
-		if (!file.isEmpty())
+		if (!file.isEmpty()) {
 			m_flat_le->setText(file);
+			m_imagefiles.flat = m_flat_le->path();
+		}
 		};
 	connect(add_flat_pb, &PushButton::released, this, flat);
 }
 
-void FileSelectionDialog::resetDialog() {
+void StackingDialogBase::resetDialog() {
 
-	m_paths.clear();
+	m_imagefiles = ImageFiles();
 	m_file_list_view->clear();
 
 	m_dark_le->clear();
@@ -129,7 +150,7 @@ void FileSelectionDialog::resetDialog() {
 
 
 
-ImageStackingDialog::ImageStackingDialog(Workspace* parent): FileSelectionDialog("ImageStacking", 480, parent) {
+ImageStackingDialog::ImageStackingDialog(Workspace* parent): StackingDialogBase("ImageStacking", 480, parent) {
 
 	m_stardetection_cw = new StarDetectionCollapsable(m_iip.starDetector(), drawArea());
 	m_stardetection_cw->move(10, 400);
@@ -147,8 +168,8 @@ ImageStackingDialog::ImageStackingDialog(Workspace* parent): FileSelectionDialog
 	m_rejection_cb->move(425, 140);
 	m_rejection_cb->setStyle(new CenteredText(m_rejection_cb->style()));
 	m_rejection_cb->setDisabled(true);
-	connect(m_stacking_cw, &StackingCollapsable::rejectionSelected, this, [this](bool v) { m_rejection_cb->setEnabled(v); });
-	connect(m_rejection_cb, &QCheckBox::toggled, this, [this](bool v) { m_iip.setGenerateRejectionMaps(v); });
+	connect(m_stacking_cw, &StackingCollapsable::rejectionEnabled, this, [this](bool v) { m_rejection_cb->setEnabled(v); });
+	connect(m_rejection_cb, &QCheckBox::toggled, this, [this](bool v) { m_iip.imageStacker().createWeightMaps(v); });
 
 	this->show();
 }
@@ -168,7 +189,7 @@ void ImageStackingDialog::showTextDisplay() {
 
 void ImageStackingDialog::resetDialog() {
 
-	FileSelectionDialog::resetDialog();
+	StackingDialogBase::resetDialog();
 
 	m_iip.reset();
 	m_stardetection_cw->reset();
@@ -178,47 +199,22 @@ void ImageStackingDialog::resetDialog() {
 
 void ImageStackingDialog::apply() {
 
-	if (m_paths.empty())
+	if (m_imagefiles.data.empty())
 		return;
 
 	this->setEnabled(false);
 
 	showTextDisplay();
 
-	m_iip.setPaths(m_paths, m_dark_le->path(), m_flat_le->path());
-
-	auto funca = [this]() {
-
-		Status s = m_iip.integrateImages(m_output);
-		emit processFinished(s);
-	};
-
-	auto funcb = [this](Status status) {
-
-		if (!status)
-			QMessageBox::about(this, "FastStack", status.m_message);
-		
-		else
-			ImageWindow32* iw32 = new ImageWindow32(std::move(m_output), "StackedImage", reinterpret_cast<Workspace*>(workspace()));
-
-		if (m_output.exists())
-			m_output.~Image();
-
-		this->setEnabled(true);
-	};
-
-	if (!isSignalConnected(QMetaMethod::fromSignal(&ImageStackingDialog::processFinished)))
-		connect(this, &ImageStackingDialog::processFinished, this, funcb);
-	
-	//QtConcurrent::run(funca);
-	//QThread::create(funca)->start();
-	std::thread(funca).detach();	
+	QtConcurrent::run([this]() { emit processFinished(m_iip.integrateImages(m_imagefiles, m_output)); });
 }
 
 
 
-DrizzleIntegrationDialog::DrizzleIntegrationDialog(Workspace* parent) : FileSelectionDialog("Drizzle Integration", 480, parent) {
+DrizzleIntegrationDialog::DrizzleIntegrationDialog(Workspace* parent) : StackingDialogBase("Drizzle Integration", 480, parent) {
 
+
+	m_output_name = "DrizzledImage";
 	//only take in alignment files
 	m_typelist = QString::fromStdString(AlignmentFile::typelist);
 	m_add_files_pb->setText("Add Files");
@@ -257,6 +253,8 @@ void DrizzleIntegrationDialog::showTextDisplay() {
 
 void DrizzleIntegrationDialog::resetDialog() {
 
+	StackingDialogBase::resetDialog();
+
 	m_dip = DrizzleIntegrationProcesss();
 	m_rejection_cb->setChecked(true);
 	m_dropsize_inp->reset();
@@ -265,38 +263,12 @@ void DrizzleIntegrationDialog::resetDialog() {
 
 void DrizzleIntegrationDialog::apply() {
 
-	if (m_paths.empty())
+	if (m_imagefiles.data.empty())
 		return;
 
 	this->setEnabled(false);
 
 	showTextDisplay();
 
-	m_dip.setPaths(m_paths, m_dark_le->path(), m_flat_le->path());
-
-	auto funca = [this]() {
-
-		Status s = m_dip.drizzleImages(m_output);
-		emit processFinished(s);
-	};
-
-	auto funcb = [this](Status status) {
-
-		if (!status)
-			QMessageBox::about(this, "FastStack", status.m_message);
-
-		else
-			//increment title
-			ImageWindow32* iw32 = new ImageWindow32(std::move(m_output), "DrizzledImage", workspace());
-
-		if (m_output.exists())
-			m_output.~Image();
-
-		this->setEnabled(true);
-	};
-
-	if (!isSignalConnected(QMetaMethod::fromSignal(&DrizzleIntegrationDialog::processFinished)))
-		connect(this, &DrizzleIntegrationDialog::processFinished, this, funcb);
-
-	std::thread(funca).detach();
+	QtConcurrent::run([this]() { emit processFinished(m_dip.drizzleImages(m_imagefiles, m_output)); });
 }

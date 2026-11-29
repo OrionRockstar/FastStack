@@ -20,7 +20,7 @@ void ABED::addSampleGeneration() {
     gb->move(15, 15);
     gb->resize(500, 125);
 
-    m_sample_radius_le = new IntLineEdit(5, new IntValidator(1, 50), gb);
+    m_sample_radius_le = new IntLineEdit(5, 1, 50, gb);
     m_sample_radius_le->resize(60, 30);
     m_sample_radius_le->move(160, 30);
     addLabel(m_sample_radius_le, new QLabel("Sample Radius:   ", gb));
@@ -48,7 +48,7 @@ void ABED::addSampleGeneration() {
 
 
 
-    m_sample_seperation_le = new IntLineEdit(5, new IntValidator(1, 50), gb);
+    m_sample_seperation_le = new IntLineEdit(5, 1, 50, gb);
     m_sample_seperation_le->resize(60, 30);
     m_sample_seperation_le->move(160, 75);
     addLabel(m_sample_seperation_le, new QLabel("Sample Seperation:   ", gb));

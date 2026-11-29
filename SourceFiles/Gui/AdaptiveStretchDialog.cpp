@@ -62,7 +62,7 @@ ASD::AdaptiveStretchDialog(Workspace* parent) : ProcessDialog("AdaptiveStretch",
 	addNoiseThresholdInputs();
 	addContrastProtectionInputs();
 
-	m_curve_pts_le = new IntLineEdit(1000000, new IntValidator(100, 10'000'000), drawArea());
+	m_curve_pts_le = new IntLineEdit(1000000, 100, 10'000'000, drawArea());
 	//m_curve_pts_le->setFixedWidth(75);
 	m_curve_pts_le->move(360, 90);
 	addLabel(m_curve_pts_le, new QLabel("Maximum Curve Points:", drawArea()));

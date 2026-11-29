@@ -61,13 +61,10 @@
     <ClCompile Include="SourceFiles\Core\HistogramTransformation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\CurveInterpolation.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="SourceFiles\Core\CurvesTransformation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\ImageWindow.cpp">
+    <ClCompile Include="SourceFiles\Gui\ImageWindow.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Gui\MenuBar.cpp">
@@ -154,10 +151,10 @@
     <ClCompile Include="SourceFiles\StarAlignment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\ImageIntegrationProcess.cpp">
+    <ClCompile Include="SourceFiles\Core\ImageIntegrationProcess.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SourceFiles\Gui\Statistics.cpp">
+    <ClCompile Include="SourceFiles\Core\Statistics.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Core\ASinhStretch.cpp">
@@ -211,7 +208,7 @@
     <ClCompile Include="SourceFiles\Gui\WaveletLayersDialog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ImageWindowMenu.cpp">
+    <ClCompile Include="SourceFiles\Gui\ImageWindowMenu.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SourceFiles\Gui\ChannelCombinationDialog.cpp">
@@ -295,6 +292,18 @@
     <ClCompile Include="Camera.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SourceFiles\Gui\CurveScene.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Gui\EdgeDetectionDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Gui\UtilityDialogs.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SourceFiles\Core\HomographyTransform.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="HeaderFiles\Core\StarMatching.h">
@@ -372,7 +381,7 @@
     <ClInclude Include="HeaderFiles\Core\StarDetector.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HeaderFiles\ImageIntegrationProcess.h">
+    <ClInclude Include="HeaderFiles\Core\ImageIntegrationProcess.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Header Files\ASinhStretch.h">
@@ -519,10 +528,22 @@
     <ClInclude Include="HeaderFiles\Core\RawImage.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Cursors.h">
+    <ClInclude Include="HeaderFiles\Gui\Cursors.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Camera.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Gui\EdgeDetectionDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\Statistics.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\Utilities.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HeaderFiles\Core\HomographyTransform.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -530,7 +551,7 @@
     <QtMoc Include="HeaderFiles\Gui\MenuBar.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="HeaderFiles\ImageWindow.h">
+    <QtMoc Include="HeaderFiles\Gui\ImageWindow.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\SaveFileOptionsWindows.h">
@@ -546,12 +567,6 @@
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\Gui\ImageStackingDialog.h">
-      <Filter>Header Files</Filter>
-    </QtMoc>
-    <QtMoc Include="HeaderFiles\Gui\Statistics.h">
-      <Filter>Header Files</Filter>
-    </QtMoc>
-    <QtMoc Include="HeaderFiles\CurveInterpolation.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="CustomWidgets.h">
@@ -581,7 +596,7 @@
     <QtMoc Include="HeaderFiles\Gui\RangeMaskDialog.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="ImageWindowMenu.h">
+    <QtMoc Include="HeaderFiles\Gui\ImageWindowMenu.h">
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\MediaPlayerDialog.h">
@@ -612,6 +627,12 @@
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="HeaderFiles\Gui\StarMaskDialog.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="HeaderFiles\Gui\CurveScene.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="HeaderFiles\Gui\UtilityDialogs.h">
       <Filter>Header Files</Filter>
     </QtMoc>
   </ItemGroup>

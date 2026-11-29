@@ -8,6 +8,58 @@
 #include "qbarset.h"
 
 
+class Time {
+	uint32_t m_hours = 0;
+	uint8_t m_minutes = 0;
+	uint8_t m_seconds = 0;
+
+public:
+	Time(uint64_t seconds) {
+		m_hours = seconds / 3600;
+		seconds -= 3600 * m_hours;
+		m_minutes = seconds / 60;
+		m_seconds = seconds - 60 * m_minutes;
+	}
+
+	Time operator+(const Time& other) {
+
+		uint64_t seconds = (m_hours + other.m_hours) * 3600;
+		seconds += (m_minutes + other.m_minutes) * 60;
+		seconds += m_seconds + other.m_seconds;
+
+		return Time(seconds);
+	}
+
+	Time& operator+=(const Time& other) {
+
+		uint64_t seconds = (m_hours + other.m_hours) * 3600;
+		seconds += (m_minutes + other.m_minutes) * 60;
+		seconds += m_seconds + other.m_seconds;
+
+		m_hours = seconds / 3600;
+		seconds -= 3600 * m_hours;
+		m_minutes = seconds / 60;
+		m_seconds = seconds - 60 * m_minutes;
+
+		return *this;
+	}
+
+	/*Time operator-(const Time& other) {
+
+		return Time(this->asSeconds());
+	}*/
+	uint32_t hours()const { return m_hours; }
+
+	uint64_t asSeconds()const {
+
+		uint64_t seconds = m_hours * 3600;
+		seconds += m_minutes * 60;
+		seconds += m_seconds;
+		return seconds;
+	}
+};
+
+
 class ToolTip : public QLabel {
 
 	QTimer m_timer;
@@ -146,25 +198,7 @@ public:
 		m_duration = timePointFromSeconds(sf::Music(file_path).getDuration().asSeconds());
 	}
 
-	Song(const QString& file_path) : Song(file_path.toStdU16String()) {
-		
-		/*std::filesystem::path path = file_path.toStdU16String();
-		TagLib::FileRef file(file_path.toStdU16String());
-		auto tag = file.tag();
-
-		if (tag == nullptr || tag->isEmpty())
-			return;
-
-		m_path = file_path;
-		m_track_num = QString::number(tag->track());
-		m_title = tag->title().toCString(true);
-		if (m_title.isEmpty())
-			m_title = file_path.stem().string().c_str();
-		m_album = tag->album().toCString(true);
-		m_artist = tag->artist().toCString(true);
-
-		m_duration = timePointFromSeconds(sf::Music(file_path).getDuration().asSeconds());*/
-	}
+	Song(const QString& file_path) : Song(file_path.toStdU16String()) {}
 
 	Song() = default;
 
@@ -244,7 +278,7 @@ private:
 
 
 
-class SongList : public QTableWidget {
+class SongList : public TableWidget {
 	Q_OBJECT
 
 private:
@@ -262,9 +296,13 @@ public:
 	SongList(QWidget* parent = nullptr);
 
 signals:
-	void songSelected(Song* song);
+	void songSelected(Song* song, bool fade_in = true);
 
+private: 
+signals:
 	void rowDoubleClicked(int row);
+
+	void playNextSong();
 
 public:
 	static bool isAudioFile(const QString& file) {
@@ -286,6 +324,8 @@ public:
 	}
 
 	bool empty()const { return (this->rowCount() == 0); }
+
+	void selectFirstSong();
 
 	Song* songAt(int row);
 
@@ -311,7 +351,7 @@ public:
 				item(m_current_row, 0)->setIcon(QIcon());
 			return false;
 		}
-		emit rowDoubleClicked(m_current_row + 1);
+		emit playNextSong();
 		return true;
 	}
 
@@ -332,17 +372,15 @@ private:
 
 	void showContextMenu(const QPoint& pos);
 
-	void dragEnterEvent(QDragEnterEvent* e);
+	void dragEnterEvent(QDragEnterEvent* e)override;
 
-	void dragMoveEvent(QDragMoveEvent* e);
+	void dragMoveEvent(QDragMoveEvent* e)override;
 
-	void dropEvent(QDropEvent* e);
+	void dropEvent(QDropEvent* e)override;
 
-	bool eventFilter(QObject* obj, QEvent* e);
+	void mousePressEvent(QMouseEvent* e)override;
 
-	void mousePressEvent(QMouseEvent* e);
-
-	void mouseDoubleClickEvent(QMouseEvent* e);
+	void mouseDoubleClickEvent(QMouseEvent* e)override;
 
 	//QStringList mimeTypes() const { return { m_format, "application/x-qt-windows-mime" }; }
 };
@@ -456,7 +494,6 @@ public:
 	};
 
 private:
-	//std::array<std::array<std::unique_ptr<BiquadFilter>, 2>, filter_count> m_filters;
 	std::array<std::unique_ptr<BiquadFilter>, filter_count> m_left_filters;
 	std::array<std::unique_ptr<BiquadFilter>, filter_count> m_right_filters;
 
@@ -533,6 +570,7 @@ class MediaPlayer : public sf::Music {
 	std::vector<int16_t> m_samples;
 
 	using sf::Music::setVolume;
+
 public:
 	Equalizer& equalizer() { return m_eq; }
 
@@ -555,10 +593,10 @@ public:
 	Chunk& chunk() { return m_chunk; }
 
 private:
-
 	void fadeIn();
 
 	void fadeOut();
+
 public:
 	bool onGetData(Chunk& data)override;
 };
@@ -616,7 +654,7 @@ private:
 	MediaButton* m_eq_pb = nullptr;
 	std::unique_ptr<EqualizerDialog> m_eqd;
 
-	std::thread::id m_thread_id;
+	std::atomic<std::thread::id> m_thread_id;
 
 public:
 	MediaPlayerDialog(QWidget* widget = nullptr);
@@ -634,11 +672,11 @@ private:
 
 	void showEQDialog();
 
-	void songSelected(Song* song);
+	void songSelected(Song* song, bool fade_in = true);
 
 	void addMediaSlider();
 
 	void addMediaButtons();
 
-	void onPlay();
+	void onPlay(bool fade_in = true);
 };
